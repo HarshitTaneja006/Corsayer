@@ -1,9 +1,9 @@
 "use client";
 
-import { Anchor, Github, ShieldCheck, Server, Heart } from "lucide-react";
+import { Anchor, Github, ShieldCheck, Server, Heart, Keyboard } from "lucide-react";
 import { useNav } from "@/lib/store";
 
-export function Footer() {
+export function Footer({ onShortcuts }: { onShortcuts?: () => void }) {
   const setView = useNav((s) => s.setView);
   return (
     <footer className="mt-auto border-t border-border/60 bg-card/40">
@@ -109,6 +109,15 @@ export function Footer() {
             <span className="flex items-center gap-1.5">
               <ShieldCheck className="h-3.5 w-3.5 text-primary" /> AES-256-GCM at rest
             </span>
+            {onShortcuts && (
+              <button
+                onClick={onShortcuts}
+                className="flex items-center gap-1.5 transition-colors hover:text-primary"
+              >
+                <Keyboard className="h-3.5 w-3.5" /> Shortcuts
+                <kbd className="rounded border border-border/60 bg-muted px-1 py-0.5 font-mono text-[9px]">?</kbd>
+              </button>
+            )}
             <a
               href="https://github.com"
               target="_blank"

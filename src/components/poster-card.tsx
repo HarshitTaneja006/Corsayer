@@ -53,6 +53,11 @@ export function PosterCard({ title, index = 0, className, size = "md" }: PosterC
               )}
               {title.type === "tv" ? "Series" : "Film"}
             </span>
+            {Number(title.year) >= 2024 && (
+              <span className="inline-flex items-center rounded-md bg-primary px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-foreground shadow">
+                New
+              </span>
+            )}
           </div>
           <div className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] font-bold text-primary backdrop-blur">
             <Star className="h-3 w-3 fill-primary" />

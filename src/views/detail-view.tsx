@@ -14,6 +14,7 @@ import { SmartImage } from "@/components/smart-image";
 import { PosterCard } from "@/components/poster-card";
 import { ContentRail } from "@/components/content-rail";
 import { VideoPlayer } from "@/components/video-player";
+import { SourceHealthBadge } from "@/components/source-health-badge";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -273,13 +274,14 @@ export function DetailView() {
                             {s.resilient ? <Shield className="h-4 w-4" /> : <Server className="h-4 w-4" />}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <span className="text-sm font-semibold text-foreground">{s.label}</span>
                               {s.resilient && (
                                 <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-400">
                                   Resilient
                                 </span>
                               )}
+                              <SourceHealthBadge sourceKey={s.key} />
                             </div>
                             <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{s.description}</p>
                           </div>

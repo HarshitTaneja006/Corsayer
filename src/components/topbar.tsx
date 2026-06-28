@@ -1,13 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { Menu, Search, Anchor, X } from "lucide-react";
+import { Menu, Search, Anchor, X, Keyboard } from "lucide-react";
 import { useNav, useApp } from "@/lib/store";
 import { searchTitles } from "@/lib/catalog";
 import { PosterCard } from "./poster-card";
 import { cn } from "@/lib/utils";
 
-export function Topbar({ onMenu }: { onMenu: () => void }) {
+export function Topbar({ onMenu, onShortcuts }: { onMenu: () => void; onShortcuts: () => void }) {
   const setView = useNav((s) => s.setView);
   const setSearchQuery = useNav((s) => s.setSearchQuery);
   const openDetail = useNav((s) => s.openDetail);
@@ -136,6 +136,14 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
 
       {/* Right actions */}
       <div className="flex items-center gap-2">
+        <button
+          onClick={onShortcuts}
+          className="hidden rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:inline-flex"
+          aria-label="Keyboard shortcuts"
+          title="Keyboard shortcuts (?)"
+        >
+          <Keyboard className="h-5 w-5" />
+        </button>
         <button
           onClick={() => setView("watchlist")}
           className="relative rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"

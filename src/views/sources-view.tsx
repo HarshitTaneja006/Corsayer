@@ -4,6 +4,7 @@ import * as React from "react";
 import { Server, Shield, GripVertical, Star, StarOff } from "lucide-react";
 import { STREAM_SOURCES } from "@/lib/stream-sources";
 import { useApp } from "@/lib/store";
+import { SourceHealthBadge } from "@/components/source-health-badge";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { StreamSourceKey } from "@/lib/types";
@@ -96,7 +97,7 @@ export function SourcesView() {
               {s.resilient ? <Shield className="h-5 w-5" /> : <Server className="h-5 w-5" />}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-bold text-foreground">{s.label}</span>
                 {s.resilient && (
                   <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-400">Resilient</span>
@@ -104,6 +105,7 @@ export function SourcesView() {
                 {sourcePrefs.default === s.key && (
                   <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-primary">Default</span>
                 )}
+                <SourceHealthBadge sourceKey={s.key} />
               </div>
               <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{s.description}</p>
             </div>
