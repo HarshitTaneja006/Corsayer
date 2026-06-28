@@ -101,6 +101,12 @@ export function HeroCarousel({ titles }: HeroCarouselProps) {
       <div className="absolute inset-0 hero-fade-left" />
       <div className="absolute inset-0 hero-fade-bottom" />
 
+      {/* Film grain texture overlay */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.035]" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E\")" }} />
+
+      {/* Depth-of-field vignette with blur on edges */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ boxShadow: "inset 0 0 120px 40px rgba(0,0,0,0.6), inset 0 0 200px 80px rgba(0,0,0,0.3)" }} />
+
       {/* Floating bokeh particles */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
         <div className="animate-float-slow absolute left-[15%] top-[20%] h-3 w-3 rounded-full bg-primary/20 blur-sm" />
@@ -142,7 +148,7 @@ export function HeroCarousel({ titles }: HeroCarouselProps) {
                   ))}
                 </div>
 
-                <h1 className="text-balance text-3xl font-extrabold leading-tight tracking-tight text-white drop-shadow-lg sm:text-5xl lg:text-6xl">
+                <h1 className="text-balance text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl lg:text-6xl" style={{ textShadow: "0 2px 4px rgba(0,0,0,0.9), 0 0 30px rgba(0,0,0,0.6)" }}>
                   {current.title}
                 </h1>
 

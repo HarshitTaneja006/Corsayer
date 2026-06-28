@@ -120,6 +120,8 @@ export function VideoPlayer({
 
   // --- Subtitles ---
   const [subtitleIdx, setSubtitleIdx] = React.useState(-1);
+  // HLS-embedded subtitle tracks auto-detected from the stream.
+  const [hlsSubtitles, setHlsSubtitles] = React.useState<SubtitleTrack[]>([]);
 
   // --- Playback speed ---
   const [playbackRate, setPlaybackRate] = React.useState(1);
@@ -175,6 +177,7 @@ export function VideoPlayer({
     setEnded(false);
     setLevels([]);
     setEffectiveHeight(null);
+    setHlsSubtitles([]);
 
     let hls: Hls | null = null;
     if (kind === "hls") {
@@ -203,6 +206,28 @@ export function VideoPlayer({
             if (lvl) setEffectiveHeight(lvl.height);
           }
         });
+        // Auto-detect HLS-embedded subtitle tracks
+        hls.on(Hls.Events.SUBTITLE_TRACKS_LOADED, () => {
+          if (hls) {
+            const tracks = hls.subtitleTracks.map((t) => ({
+              url: t.url,
+              label: t.name || t.lang || `Track ${t.id + 1}`,
+              lang: t.lang || "und",
+              default: t.default ?? false,
+            }));
+            setHlsSubtitles(tracks);
+          }
+        });
+        // Also check if subtitle tracks are already available (for manifests that load quickly)
+        if (hls.subtitleTracks && hls.subtitleTracks.length > 0) {
+          const tracks = hls.subtitleTracks.map((t) => ({
+            url: t.url,
+            label: t.name || t.lang || `Track ${t.id + 1}`,
+            lang: t.lang || "und",
+            default: t.default ?? false,
+          }));
+          setHlsSubtitles(tracks);
+        }
         hls.on(Hls.Events.ERROR, (_e, data) => {
           if (data.fatal) {
             setError(`Playback error: ${data.details || data.type}`);
@@ -226,17 +251,25 @@ export function VideoPlayer({
     // inside the MANIFEST_PARSED handler and the selectQuality() callback.
   }, [src, kind]);
 
-  // Initialise subtitle selection from the prop (default track → Off).
+  // Resolved subtitles: merge prop-provided tracks with HLS-embedded tracks.
+  // HLS-embedded tracks are detected automatically via the SUBTITLE_TRACKS_LOADED event.
+  const resolvedSubtitles = React.useMemo(() => {
+    if (subtitles && subtitles.length > 0) return subtitles;
+    return hlsSubtitles;
+  }, [subtitles, hlsSubtitles]);
+
+  // Initialise subtitle selection from the resolved tracks (default track → Off).
   React.useEffect(() => {
-    if (subtitles && subtitles.length > 0) {
-      const defIdx = subtitles.findIndex((s) => s.default);
+    if (resolvedSubtitles.length > 0) {
+      const defIdx = resolvedSubtitles.findIndex((s) => s.default);
       setSubtitleIdx(defIdx >= 0 ? defIdx : -1);
     } else {
       setSubtitleIdx(-1);
     }
-  }, [subtitles]);
+  }, [resolvedSubtitles]);
 
   // Push subtitle mode changes to the underlying TextTracks.
+  // Also syncs HLS subtitle track selection for embedded tracks.
   React.useEffect(() => {
     const v = videoRef.current;
     if (!v) return;
@@ -244,7 +277,12 @@ export function VideoPlayer({
     for (let i = 0; i < tracks.length; i++) {
       tracks[i].mode = i === subtitleIdx ? "showing" : "disabled";
     }
-  }, [subtitleIdx, subtitles]);
+    // Sync hls.js subtitle track index for embedded subtitle tracks
+    const hls = hlsRef.current;
+    if (hls && hls.subtitleTracks.length > 0) {
+      hls.subtitleTrack = subtitleIdx >= 0 ? subtitleIdx : -1;
+    }
+  }, [subtitleIdx, resolvedSubtitles]);
 
   // Keep <video>.playbackRate in sync with state.
   React.useEffect(() => {
@@ -447,7 +485,7 @@ export function VideoPlayer({
           }
         }}
       >
-        {subtitles?.map((s, i) => (
+        {resolvedSubtitles.map((s, i) => (
           <track
             key={`${s.lang}-${i}-${s.url}`}
             kind="subtitles"
@@ -703,7 +741,7 @@ export function VideoPlayer({
                   <span>Off</span>
                   {subtitleIdx === -1 && <span className="text-primary">●</span>}
                 </button>
-                {subtitles?.map((s, i) => (
+                {resolvedSubtitles.map((s, i) => (
                   <button
                     key={`${s.lang}-${i}`}
                     onClick={() => {

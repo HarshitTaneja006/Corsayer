@@ -6,7 +6,7 @@ import {
   Users, Plus, LogIn, Copy, Check, Play, Pause, RefreshCw,
   LogOut, Send, Radio, Crown, AlertTriangle, MessageSquare,
   Video, Volume2, Maximize, SkipForward, Loader2, Circle, Wifi,
-  RefreshCcw, AlertCircle,
+  RefreshCcw, AlertCircle, Info, CheckCircle2, XCircle,
 } from "lucide-react";
 import { io, Socket } from "socket.io-client";
 import { useApp } from "@/lib/store";
@@ -23,6 +23,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
+  TooltipProvider,
+} from "@/components/ui/tooltip";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -563,6 +569,7 @@ export function WatchPartyView() {
                     onChange={(e) => setSessionLabel(e.target.value)}
                     placeholder="e.g. Friday Movie Night"
                     maxLength={60}
+                    className="transition-shadow focus:ring-2 focus:ring-primary/40 focus:shadow-[0_0_12px_var(--primary)/20]"
                   />
                 </Field>
                 <Field label="Your name (host)">
@@ -571,6 +578,7 @@ export function WatchPartyView() {
                     onChange={(e) => setCreateName(e.target.value)}
                     placeholder={displayName}
                     maxLength={32}
+                    className="transition-shadow focus:ring-2 focus:ring-primary/40 focus:shadow-[0_0_12px_var(--primary)/20]"
                   />
                 </Field>
                 <Field label="Max viewers">
@@ -588,6 +596,9 @@ export function WatchPartyView() {
                       {maxViewers}
                     </span>
                   </div>
+                  <p className="mt-1 text-[10px] text-muted-foreground">
+                    Up to <span className="font-bold text-foreground">{maxViewers}</span> viewers can join this session
+                  </p>
                 </Field>
                 <Button
                   onClick={handleCreate}
@@ -617,16 +628,46 @@ export function WatchPartyView() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <Field label="Session code">
-                  <Input
-                    value={joinCode}
-                    onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                    placeholder="e.g. CRSR-7K"
-                    className="font-mono uppercase tracking-widest"
-                    maxLength={10}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") handleJoin();
-                    }}
-                  />
+                  <div className="relative">
+                    <Input
+                      value={joinCode}
+                      onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                      placeholder="e.g. CRSR-7K"
+                      className={cn(
+                        "font-mono uppercase tracking-widest pr-16 transition-shadow focus:ring-2 focus:ring-primary/40 focus:shadow-[0_0_12px_var(--primary)/20]",
+                        joinCode.length > 0 && joinCode.length < 7 && "ring-1 ring-rose-500/50",
+                        joinCode.length >= 7 && "ring-1 ring-emerald-500/50"
+                      )}
+                      maxLength={10}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") handleJoin();
+                      }}
+                    />
+                    {/* Validation indicator */}
+                    {joinCode.length > 0 && (
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2">
+                        {joinCode.length >= 7 ? (
+                          <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                        ) : (
+                          <XCircle className="h-4 w-4 text-rose-400" />
+                        )}
+                      </span>
+                    )}
+                  </div>
+                  {/* Info tooltip below the field */}
+                  <div className="mt-1.5 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                    <TooltipProvider delayDuration={0}>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Info className="h-3 w-3 cursor-help text-primary/60 hover:text-primary" />
+                        </TooltipTrigger>
+                        <TooltipContent side="right" className="max-w-[220px] bg-popover text-popover-foreground border border-border/60 shadow-xl">
+                          <p className="text-xs">Ask the host for their 6-character session code (e.g. CRSR-7K). It&apos;s shown at the top of their session screen.</p>
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                    <span>Ask the host for their 6-character session code</span>
+                  </div>
                 </Field>
                 <Field label="Your name">
                   <Input
@@ -634,6 +675,7 @@ export function WatchPartyView() {
                     onChange={(e) => setJoinName(e.target.value)}
                     placeholder={displayName}
                     maxLength={32}
+                    className="transition-shadow focus:ring-2 focus:ring-primary/40 focus:shadow-[0_0_12px_var(--primary)/20]"
                     onKeyDown={(e) => {
                       if (e.key === "Enter") handleJoin();
                     }}
@@ -964,6 +1006,7 @@ export function WatchPartyView() {
                         onChange={(e) => setChatInput(e.target.value)}
                         placeholder="Type a message…"
                         maxLength={280}
+                        className="transition-shadow focus:ring-2 focus:ring-primary/40 focus:shadow-[0_0_12px_var(--primary)/20]"
                         onKeyDown={(e) => {
                           if (e.key === "Enter" && !e.shiftKey) {
                             e.preventDefault();

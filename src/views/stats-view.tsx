@@ -19,10 +19,17 @@ import {
   Film,
   Tv,
   Sparkles,
+  Info,
 } from "lucide-react";
 import { useApp, useNav } from "@/lib/store";
 import { getTitle, posterUrl } from "@/lib/catalog";
 import { SmartImage } from "@/components/smart-image";
+import {
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
+  TooltipProvider,
+} from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 /* ──────────────────────────── helpers ──────────────────────────── */
@@ -410,6 +417,7 @@ function GenreBreakdown({
   watchlist: { genres: string[] }[];
   continueWatching: { id: string }[];
 }) {
+  const [hoveredGenre, setHoveredGenre] = React.useState<string | null>(null);
   const { slices, total } = React.useMemo(
     () => buildSlices(computeGenreCounts(watchlist, continueWatching)),
     [watchlist, continueWatching]
@@ -440,52 +448,103 @@ function GenreBreakdown({
       ) : (
         <div className="flex flex-col items-center gap-8 lg:flex-row lg:items-center lg:gap-12">
           {/* Donut */}
-          <div className="relative h-[200px] w-[200px] shrink-0">
-            <div
-              className="h-full w-full rounded-full"
-              style={{ background: gradient }}
-              role="img"
-              aria-label="Genre breakdown donut chart"
-            />
-            {/* donut hole */}
-            <div className="absolute inset-0 m-auto flex h-[124px] w-[124px] flex-col items-center justify-center rounded-full bg-card text-center shadow-inner ring-1 ring-border/60">
-              <div className="text-3xl font-extrabold tabular-nums text-foreground">
-                <CountUp value={total} />
-              </div>
-              <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
-                titles
-              </div>
-            </div>
-          </div>
+          <TooltipProvider delayDuration={200}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div
+                  className={cn(
+                    "relative h-[200px] w-[200px] shrink-0 rounded-full transition-all duration-300",
+                    hoveredGenre !== null && "ring-2 ring-primary/30 shadow-lg shadow-primary/10"
+                  )}
+                >
+                  <div
+                    className="h-full w-full rounded-full transition-transform duration-300"
+                    style={{
+                      background: gradient,
+                      transform: hoveredGenre !== null ? "scale(1.02)" : "scale(1)",
+                    }}
+                    role="img"
+                    aria-label="Genre breakdown donut chart"
+                  />
+                  {/* donut hole */}
+                  <div className="absolute inset-0 m-auto flex h-[124px] w-[124px] flex-col items-center justify-center rounded-full bg-card text-center shadow-inner ring-1 ring-border/60">
+                    <div className="text-3xl font-extrabold tabular-nums text-foreground animate-pulse-subtle">
+                      <CountUp value={total} />
+                    </div>
+                    <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                      titles
+                    </div>
+                  </div>
+                </div>
+              </TooltipTrigger>
+              <TooltipContent
+                side="right"
+                className="bg-popover text-popover-foreground border border-border/60 shadow-xl"
+              >
+                <p className="text-xs font-semibold text-foreground">Genre Mix</p>
+                <p className="text-[11px] text-muted-foreground">
+                  {slices.length} genres · {total} titles total
+                </p>
+                <p className="mt-1 text-[10px] text-muted-foreground">
+                  Hover legend items for details
+                </p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
 
           {/* Legend */}
           <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 lg:flex-1">
             {slices.map((s) => {
               const pct = total > 0 ? (s.count / total) * 100 : 0;
+              const isHovered = hoveredGenre === s.genre;
               return (
-                <div
-                  key={s.genre}
-                  className="flex items-center gap-3 rounded-lg border border-border/40 bg-background/40 px-3 py-2"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="h-3 w-3 shrink-0 rounded-sm ring-1 ring-black/10"
-                    style={{ background: s.color }}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-semibold text-foreground">
-                      {s.genre}
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-sm font-bold tabular-nums text-foreground">
-                      {s.count}
-                    </div>
-                    <div className="text-[10px] tabular-nums text-muted-foreground">
-                      {pct.toFixed(0)}%
-                    </div>
-                  </div>
-                </div>
+                <TooltipProvider key={s.genre} delayDuration={100}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <div
+                        onMouseEnter={() => setHoveredGenre(s.genre)}
+                        onMouseLeave={() => setHoveredGenre(null)}
+                        className={cn(
+                          "flex items-center gap-3 rounded-lg border px-3 py-2 transition-all duration-200",
+                          isHovered
+                            ? "border-primary/40 bg-primary/8 shadow-md shadow-primary/10 -translate-y-0.5"
+                            : "border-border/40 bg-background/40"
+                        )}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "h-3 w-3 shrink-0 rounded-sm ring-1 ring-black/10 transition-transform duration-200",
+                            isHovered && "scale-125"
+                          )}
+                          style={{ background: s.color }}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-semibold text-foreground">
+                            {s.genre}
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-sm font-bold tabular-nums text-foreground">
+                            {s.count}
+                          </div>
+                          <div className="text-[10px] tabular-nums text-muted-foreground">
+                            {pct.toFixed(0)}%
+                          </div>
+                        </div>
+                      </div>
+                    </TooltipTrigger>
+                    <TooltipContent
+                      side="right"
+                      className="bg-popover text-popover-foreground border border-border/60 shadow-xl"
+                    >
+                      <p className="text-xs font-semibold text-foreground">{s.genre}</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {s.count} title{s.count !== 1 ? "s" : ""} · {pct.toFixed(1)}%
+                      </p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
               );
             })}
           </div>
@@ -502,6 +561,7 @@ function WatchingActivity({
 }: {
   continueWatching: { id: string; updatedAt: number }[];
 }) {
+  const [hoveredBar, setHoveredBar] = React.useState<number | null>(null);
   const days = React.useMemo(() => {
     const buckets = last7Days();
     for (const item of continueWatching) {
@@ -544,56 +604,111 @@ function WatchingActivity({
           desc="Start watching something — your activity will appear here."
         />
       ) : (
-        <div className="flex h-44 items-end justify-between gap-2 sm:gap-4">
-          {days.map((d, i) => {
-            const heightPct = (d.count / maxCount) * 100;
-            const isToday = i === todayIdx;
-            const barHeight = Math.max(4, heightPct);
-            return (
+        <div className="relative">
+          {/* Horizontal gridlines for scale reference */}
+          <div className="absolute inset-x-0 bottom-7 top-0 pointer-events-none">
+            {[25, 50, 75, 100].map((pct) => (
               <div
-                key={i}
-                className="flex flex-1 flex-col items-center gap-2"
-              >
-                <div className="relative flex w-full flex-1 items-end justify-center">
-                  <motion.div
-                    initial={{ height: 0 }}
-                    animate={{ height: `${barHeight}%` }}
-                    transition={{
-                      delay: 0.1 + i * 0.06,
-                      type: "spring",
-                      stiffness: 180,
-                      damping: 22,
-                    }}
-                    className={cn(
-                      "w-full max-w-[42px] rounded-md",
-                      isToday
-                        ? "bg-primary shadow-md shadow-primary/30"
-                        : "bg-primary/25"
-                    )}
-                    title={`${d.count} title${d.count !== 1 ? "s" : ""} on ${d.label}`}
-                  />
-                  {d.count > 0 && (
-                    <span
-                      className={cn(
-                        "absolute -top-5 text-[11px] font-bold tabular-nums",
-                        isToday ? "text-primary" : "text-muted-foreground"
-                      )}
+                key={pct}
+                className="absolute w-full border-t border-dashed border-border/40"
+                style={{ bottom: `${pct}%` }}
+              />
+            ))}
+          </div>
+
+          <div className="relative flex h-52 items-end justify-between gap-2 sm:gap-4">
+            {days.map((d, i) => {
+              const heightPct = (d.count / maxCount) * 100;
+              const isToday = i === todayIdx;
+              const barHeight = Math.max(4, heightPct);
+              const fullDate = d.date.toLocaleDateString("en", {
+                weekday: "short",
+                month: "short",
+                day: "numeric",
+              });
+              return (
+                <TooltipProvider key={i} delayDuration={100}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <div
+                        className="flex flex-1 flex-col items-center gap-2"
+                        onMouseEnter={() => setHoveredBar(i)}
+                        onMouseLeave={() => setHoveredBar(null)}
+                      >
+                        {/* Count pill badge above bar */}
+                        <div className="relative flex w-full flex-1 items-end justify-center">
+                          {d.count > 0 && (
+                            <span
+                              className={cn(
+                                "absolute -top-7 z-10 inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums transition-all duration-150",
+                                isToday
+                                  ? "bg-primary text-primary-foreground shadow-md shadow-primary/30"
+                                  : "bg-muted text-muted-foreground"
+                              )}
+                            >
+                              {d.count}
+                            </span>
+                          )}
+                          <motion.div
+                            initial={{ height: 0 }}
+                            animate={{ height: `${barHeight}%` }}
+                            transition={{
+                              delay: 0.1 + i * 0.06,
+                              type: "spring",
+                              stiffness: 180,
+                              damping: 22,
+                            }}
+                            className={cn(
+                              "w-full max-w-[42px] rounded-md transition-all duration-150",
+                              isToday
+                                ? "bg-primary shadow-md shadow-primary/30"
+                                : "bg-primary/25",
+                              hoveredBar === i && isToday && "shadow-lg shadow-primary/50",
+                              hoveredBar === i && !isToday && "bg-primary/40"
+                            )}
+                          />
+                          {/* Glow effect for today's bar */}
+                          {isToday && (
+                            <div
+                              className="pointer-events-none absolute inset-x-0 bottom-0 h-full max-w-[42px] mx-auto rounded-md opacity-30"
+                              style={{
+                                background:
+                                  "radial-gradient(ellipse at bottom, var(--primary) 0%, transparent 70%)",
+                              }}
+                            />
+                          )}
+                        </div>
+                        {/* Day label below bar */}
+                        <span
+                          className={cn(
+                            "text-xs font-bold transition-colors",
+                            isToday ? "text-primary" : "text-muted-foreground"
+                          )}
+                        >
+                          {d.label}
+                        </span>
+                        {/* Today indicator */}
+                        {isToday && (
+                          <span className="h-1 w-4 rounded-full bg-primary" />
+                        )}
+                      </div>
+                    </TooltipTrigger>
+                    <TooltipContent
+                      side="top"
+                      className="bg-popover text-popover-foreground border border-border/60 shadow-xl"
                     >
-                      {d.count}
-                    </span>
-                  )}
-                </div>
-                <span
-                  className={cn(
-                    "text-[11px] font-semibold",
-                    isToday ? "text-primary" : "text-muted-foreground"
-                  )}
-                >
-                  {d.label}
-                </span>
-              </div>
-            );
-          })}
+                      <p className="text-xs font-semibold text-foreground">
+                        {fullDate}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {d.count} title{d.count !== 1 ? "s" : ""} watched
+                      </p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              );
+            })}
+          </div>
         </div>
       )}
     </motion.div>
@@ -809,7 +924,8 @@ function WatchlistVsWatched({
         <EmptyInline
           icon={Scale}
           title="No watchlist yet"
-          desc="Bookmark titles to track your progress against your queue."
+          desc="Bookmark titles to track your progress against your queue — your watchlist is your personal screening room."
+          action={<EmptyCTAButton label="Browse titles →" view="home" />}
         />
       ) : (
         <div>
@@ -954,9 +1070,12 @@ function DiscoveryStats({
             Recent Searches
           </div>
           {recentSearches.length === 0 ? (
-            <p className="text-xs text-muted-foreground">
-              You haven&apos;t searched for anything yet. Try the search bar to discover new titles.
-            </p>
+            <div className="flex flex-col items-center gap-3 py-3">
+              <p className="text-xs text-muted-foreground">
+                You haven&apos;t searched for anything yet. Try the search bar to discover new titles.
+              </p>
+              <EmptyCTAButton label="Search for something →" view="search" />
+            </div>
           ) : (
             <div className="flex flex-wrap gap-2">
               {recentSearches.map((q, i) => (
@@ -1044,10 +1163,12 @@ function EmptyInline({
   icon: Icon,
   title,
   desc,
+  action,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   title: string;
   desc: string;
+  action?: React.ReactNode;
 }) {
   return (
     <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-primary/25 bg-gradient-to-br from-primary/5 via-card/40 to-card/40 px-6 py-10 text-center">
@@ -1058,6 +1179,7 @@ function EmptyInline({
         <div className="text-sm font-bold text-foreground">{title}</div>
         <p className="mt-1 max-w-sm text-xs text-muted-foreground">{desc}</p>
       </div>
+      {action && <div className="mt-1">{action}</div>}
     </div>
   );
 }
@@ -1076,10 +1198,10 @@ function EmptyStats() {
       </div>
       <div className="max-w-md">
         <p className="text-xl font-extrabold text-foreground">
-          No statistics yet
+          Your stats dashboard awaits
         </p>
         <p className="mt-2 text-sm text-muted-foreground">
-          Your statistics dashboard lights up as you browse, search, bookmark, and watch. Start exploring to see your watching habits come to life.
+          Watch a movie, bookmark a show, or search for something new — your statistics will come to life as you explore. The more you use Corsair, the richer your insights become.
         </p>
       </div>
       <div className="flex flex-wrap items-center justify-center gap-3">
@@ -1087,15 +1209,28 @@ function EmptyStats() {
           onClick={() => setView("home")}
           className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/30 transition-all hover:scale-[1.03]"
         >
-          <BarChart3 className="h-4 w-4" /> Browse titles
+          <Compass className="h-4 w-4" /> Browse Catalog
         </button>
         <button
           onClick={() => setView("search")}
           className="inline-flex items-center gap-2 rounded-xl border border-border/60 bg-card px-5 py-2.5 text-sm font-bold text-foreground transition-colors hover:bg-accent"
         >
-          <Search className="h-4 w-4 text-primary" /> Search something
+          <Search className="h-4 w-4 text-primary" /> Search Titles
         </button>
       </div>
     </motion.div>
+  );
+}
+
+/** Small CTA button used inside EmptyInline sections */
+function EmptyCTAButton({ label, view }: { label: string; view: "home" | "search" }) {
+  const setView = useNav((s) => s.setView);
+  return (
+    <button
+      onClick={() => setView(view)}
+      className="inline-flex items-center gap-1.5 rounded-lg bg-primary/12 px-3 py-1.5 text-xs font-bold text-primary ring-1 ring-primary/20 transition-all hover:bg-primary/20 hover:shadow-md hover:shadow-primary/10"
+    >
+      {label}
+    </button>
   );
 }

@@ -5,12 +5,12 @@ import { motion } from "framer-motion";
 import {
   ArrowLeft, ArrowRight, Play, Star, Plus, Check, Calendar, Clock, Film, Tv,
   Server, Shield, Loader2, Download, AlertCircle, ListVideo, ChevronDown,
-  Share2, Globe, Users, Zap, X,
+  Share2, Globe, Users, Zap, X, SkipForward,
 } from "lucide-react";
 import { useNav, useApp } from "@/lib/store";
 import { getTitle, similarTitles, fansAlsoWatched, backdropUrl, posterUrl, profileUrl } from "@/lib/catalog";
 import { STREAM_SOURCES, buildEmbedUrl } from "@/lib/stream-sources";
-import type { StreamSourceKey, Title, CastMember } from "@/lib/types";
+import type { StreamSourceKey, Title, CastMember, MediaType } from "@/lib/types";
 import { SmartImage } from "@/components/smart-image";
 import { PosterCard } from "@/components/poster-card";
 import { ContentRail } from "@/components/content-rail";
@@ -18,11 +18,12 @@ import { VideoPlayer } from "@/components/video-player";
 import { SourceHealthBadge } from "@/components/source-health-badge";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { getTMDBDetails, isLiveMode } from "@/lib/tmdb";
 
 export function DetailView() {
   const detailId = useNav((s) => s.detailId);
   const setView = useNav((s) => s.setView);
-  const title = detailId ? getTitle(detailId) : undefined;
+  const catalogTitle = detailId ? getTitle(detailId) : undefined;
   const defaultSourceKey = useApp((s) => s.sourcePrefs.default);
 
   const [sourceKey, setSourceKey] = React.useState<StreamSourceKey>("vidlink");
@@ -42,8 +43,48 @@ export function DetailView() {
   // source/title change.
   const [overlayDismissed, setOverlayDismissed] = React.useState(false);
 
+  // ─── TMDB Live Mode state ───
+  const [liveTitle, setLiveTitle] = React.useState<Title | null>(null);
+  const [liveActive, setLiveActive] = React.useState(false);
+
+  // Parse detailId to extract type and tmdbId (e.g. "movie-299534" → {type:"movie", tmdbId:299534})
+  const parsedDetail = React.useMemo(() => {
+    if (!detailId) return null;
+    const dashIdx = detailId.indexOf("-");
+    if (dashIdx < 0) return null;
+    const type = detailId.slice(0, dashIdx) as MediaType;
+    const tmdbId = parseInt(detailId.slice(dashIdx + 1), 10);
+    if (isNaN(tmdbId) || tmdbId <= 0) return null;
+    return { type, tmdbId };
+  }, [detailId]);
+
+  // Fetch live TMDB details when live mode is on
+  React.useEffect(() => {
+    if (!parsedDetail) return;
+    let cancelled = false;
+    setLiveTitle(null);
+    setLiveActive(false);
+
+    isLiveMode().then((live) => {
+      if (cancelled || !live) return;
+      getTMDBDetails(parsedDetail.tmdbId, parsedDetail.type).then((result) => {
+        if (cancelled) return;
+        if (result) {
+          setLiveTitle(result);
+          setLiveActive(true);
+        }
+      }).catch(() => {
+        // Graceful failure — keep using catalog data
+      });
+    }).catch(() => {
+      // Graceful failure — keep using catalog data
+    });
+
+    return () => { cancelled = true; };
+  }, [parsedDetail]);
+
   const toggleWatchlist = useApp((s) => s.toggleWatchlist);
-  const isInWatchlist = useApp((s) => s.watchlist.some((x) => x.id === (title?.id ?? "")));
+  const isInWatchlist = useApp((s) => s.watchlist.some((x) => x.id === (catalogTitle?.id ?? "")));
   const recordWatch = useApp((s) => s.recordWatch);
   const autoplayNext = useApp((s) => s.sourcePrefs.autoplayNext);
   const defaultQuality = useApp((s) => s.sourcePrefs.defaultQuality);
@@ -76,7 +117,7 @@ export function DetailView() {
 
   // Fetch native stream when native source selected
   React.useEffect(() => {
-    if (!title || sourceKey !== "native-hls") {
+    if (!catalogTitle || sourceKey !== "native-hls") {
       setNativeStream(null);
       return;
     }
@@ -86,7 +127,7 @@ export function DetailView() {
     fetch("/api/stream/resolve", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tmdbId: title.tmdbId, type: title.type, season, episode }),
+      body: JSON.stringify({ tmdbId: catalogTitle.tmdbId, type: catalogTitle.type, season, episode }),
     })
       .then((r) => r.json())
       .then((j) => {
@@ -101,9 +142,9 @@ export function DetailView() {
       .catch(() => !cancelled && toast.error("Network error resolving stream."))
       .finally(() => !cancelled && setResolving(false));
     return () => { cancelled = true; };
-  }, [title, sourceKey, season, episode]);
+  }, [catalogTitle, sourceKey, season, episode]);
 
-  if (!title) {
+  if (!catalogTitle) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-6 text-center">
         <AlertCircle className="h-12 w-12 text-muted-foreground" />
@@ -114,6 +155,27 @@ export function DetailView() {
       </div>
     );
   }
+
+  // ─── Merge catalog + live TMDB data ───
+  // Prefer live data for: cast, seasons, runtime, tagline, status, overview
+  // Keep catalog fallback for any missing fields
+  const title: Title = liveTitle
+    ? {
+        ...catalogTitle,
+        cast: liveTitle.cast ?? catalogTitle.cast,
+        seasons: liveTitle.seasons ?? catalogTitle.seasons,
+        runtime: liveTitle.runtime ?? catalogTitle.runtime,
+        tagline: liveTitle.tagline ?? catalogTitle.tagline,
+        status: liveTitle.status ?? catalogTitle.status,
+        overview: liveTitle.overview || catalogTitle.overview,
+        voteAverage: liveTitle.voteAverage || catalogTitle.voteAverage,
+        voteCount: liveTitle.voteCount || catalogTitle.voteCount,
+        genres: liveTitle.genres.length > 0 ? liveTitle.genres : catalogTitle.genres,
+        director: liveTitle.director ?? catalogTitle.director,
+        posterPath: liveTitle.posterPath ?? catalogTitle.posterPath,
+        backdropPath: liveTitle.backdropPath ?? catalogTitle.backdropPath,
+      }
+    : catalogTitle;
 
   const source = STREAM_SOURCES.find((s) => s.key === sourceKey)!;
   const embedUrl =
@@ -148,6 +210,72 @@ export function DetailView() {
     }
   };
 
+  // ─── Episode auto-advance toast handler ───
+  const handleVideoEnded = () => {
+    if (title.type !== "tv" || !canAdvanceEpisode(title, season, episode)) return;
+    const next = nextEpisode(title, season, episode);
+    if (!next) return;
+
+    const advanceToNext = () => {
+      setSeason(next.season);
+      setEpisode(next.episode);
+    };
+
+    if (autoplayNext) {
+      // Auto-advance with 5-second countdown toast
+      let countdown = 5;
+      const toastId = "auto-advance-countdown";
+
+      const advance = () => {
+        clearInterval(intervalRef);
+        toast.dismiss(toastId);
+        advanceToNext();
+      };
+
+      toast("Next Episode Available", {
+        id: toastId,
+        description: `S${next.season}E${next.episode} — Auto-playing in ${countdown}s`,
+        icon: <SkipForward className="h-4 w-4 text-primary" />,
+        duration: 10000,
+        action: {
+          label: "Play Next",
+          onClick: advance,
+        },
+      });
+
+      const intervalRef = setInterval(() => {
+        countdown--;
+        if (countdown <= 0) {
+          clearInterval(intervalRef);
+          toast.dismiss(toastId);
+          advanceToNext();
+        } else {
+          toast("Next Episode Available", {
+            id: toastId,
+            description: `S${next.season}E${next.episode} — Auto-playing in ${countdown}s`,
+            icon: <SkipForward className="h-4 w-4 text-primary" />,
+            duration: 10000,
+            action: {
+              label: "Play Next",
+              onClick: advance,
+            },
+          });
+        }
+      }, 1000);
+    } else {
+      // Just show the toast with "Play Next" action, no auto-advance
+      toast("Next Episode Available", {
+        description: `S${next.season}E${next.episode} — Click to continue watching`,
+        icon: <SkipForward className="h-4 w-4 text-primary" />,
+        duration: 10000,
+        action: {
+          label: "Play Next",
+          onClick: advanceToNext,
+        },
+      });
+    }
+  };
+
   return (
     <div className="pb-12">
       {/* Backdrop hero */}
@@ -156,6 +284,20 @@ export function DetailView() {
           src={backdropUrl(title.backdropPath, "original")}
           alt={title.title}
           className="h-full w-full object-cover"
+        />
+        {/* Cinematic gradient mesh overlay — multiple organic gradient stops */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: [
+              "radial-gradient(ellipse 120% 80% at 10% 90%, oklch(0.135 0.006 95 / 95%) 0%, transparent 60%)",
+              "radial-gradient(ellipse 80% 60% at 90% 20%, oklch(0.83 0.14 95 / 8%) 0%, transparent 50%)",
+              "radial-gradient(ellipse 100% 100% at 50% 120%, oklch(0.135 0.006 95 / 98%) 0%, transparent 70%)",
+              "linear-gradient(to top, oklch(0.135 0.006 95 / 95%) 0%, oklch(0.135 0.006 95 / 60%) 30%, oklch(0.135 0.006 95 / 25%) 60%, transparent 100%)",
+              "linear-gradient(to right, oklch(0.135 0.006 95 / 85%) 0%, oklch(0.135 0.006 95 / 40%) 40%, transparent 80%)",
+            ].join(", "),
+          }}
         />
         {/* Subtle dot-pattern noise overlay for texture depth */}
         <div
@@ -166,8 +308,12 @@ export function DetailView() {
             backgroundSize: "3px 3px",
           }}
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-background/30" />
-        <div className="absolute inset-0 bg-gradient-to-r from-background/80 to-transparent" />
+        {/* Animated gold sparkle particles */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="detail-sparkle detail-sparkle-1 absolute h-1.5 w-1.5 rounded-full bg-primary/60 shadow-[0_0_8px_oklch(0.83_0.14_95/50%)]" />
+          <div className="detail-sparkle detail-sparkle-2 absolute h-1 w-1 rounded-full bg-primary/40 shadow-[0_0_6px_oklch(0.83_0.14_95/35%)]" />
+          <div className="detail-sparkle detail-sparkle-3 absolute h-1.5 w-1.5 rounded-full bg-primary/50 shadow-[0_0_10px_oklch(0.83_0.14_95/45%)]" />
+        </div>
         <div className="absolute left-4 top-4 sm:left-6 lg:left-8">
           <button
             onClick={() => setView("home")}
@@ -176,6 +322,14 @@ export function DetailView() {
             <ArrowLeft className="h-4 w-4" /> Back
           </button>
         </div>
+        {/* Frosted-glass separator between hero and content below */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-0 left-0 right-0 h-16 backdrop-blur-sm"
+          style={{
+            background: "linear-gradient(to top, oklch(0.135 0.006 95 / 90%) 0%, transparent 100%)",
+          }}
+        />
       </div>
 
       <div className="relative mx-auto -mt-40 w-full max-w-7xl px-4 sm:-mt-48 sm:px-6 lg:px-8">
@@ -191,7 +345,7 @@ export function DetailView() {
             animate={{ opacity: 1, y: 0 }}
             className="mx-auto w-40 shrink-0 sm:mx-0 sm:w-56"
           >
-            <div className="overflow-hidden rounded-2xl border border-border/60 shadow-2xl shadow-black/50">
+            <div className="detail-poster-wrap overflow-hidden rounded-2xl border border-border/60 shadow-2xl shadow-black/60 ring-1 ring-black/30 transition-all duration-300 hover:shadow-[0_0_20px_oklch(0.83_0.14_95/25%),0_20px_50px_oklch(0_0_0/60%)] hover:ring-primary/40">
               <SmartImage
                 src={posterUrl(title.posterPath, "w500")}
                 alt={title.title}
@@ -230,11 +384,26 @@ export function DetailView() {
               )}
             </div>
 
-            <h1 className="text-balance text-3xl font-extrabold tracking-tight text-foreground drop-shadow-[0_2px_8px_oklch(0_0_0/60%)] sm:text-4xl lg:text-5xl">
+            <h1
+              className="text-balance text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl lg:text-5xl"
+              style={{
+                textShadow: [
+                  "0 2px 4px oklch(0 0 0 / 80%)",
+                  "0 0 30px oklch(0.83 0.14 95 / 25%)",
+                ].join(", "),
+              }}
+            >
               {title.title}
+              {/* Live badge — green pulsing dot + "TMDB" */}
+              {liveActive && (
+                <span className="ml-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-400 ring-1 ring-emerald-500/30">
+                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400 pulse-dot" />
+                  TMDB
+                </span>
+              )}
             </h1>
             {title.tagline && (
-              <p className="mt-2 bg-gradient-to-r from-primary via-primary to-primary/60 bg-clip-text text-sm font-medium italic text-transparent sm:text-base">
+              <p className="mt-2.5 border-l-2 border-primary/60 pl-3 text-sm italic text-primary/80 sm:text-base">
                 {title.tagline}
               </p>
             )}
@@ -263,13 +432,16 @@ export function DetailView() {
 
             <div className="mt-3 flex flex-wrap gap-2">
               {title.genres.map((g) => (
-                <span key={g} className="rounded-md border border-border/60 bg-card/60 px-2 py-0.5 text-xs font-medium text-foreground">
+                <span
+                  key={g}
+                  className="genre-pill rounded-md border border-border/60 bg-card/60 px-2.5 py-0.5 text-xs font-medium text-foreground shadow-[inset_0_1px_3px_oklch(0_0_0/30%)] transition-all duration-200 hover:shadow-[0_0_10px_oklch(0.83_0.14_95/20%),inset_0_1px_3px_oklch(0_0_0/30%)] hover:border-primary/30 hover:text-primary"
+                >
                   {g}
                 </span>
               ))}
             </div>
 
-            <p className="mt-4 line-clamp-4 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+            <p className="mt-4 line-clamp-4 max-w-2xl text-sm leading-relaxed text-foreground/90 sm:text-base">
               {title.overview}
             </p>
 
@@ -445,7 +617,7 @@ export function DetailView() {
                     kind={nativeStream.kind}
                     poster={backdropUrl(title.backdropPath, "w1280")}
                     autoPlay
-                    hasNext={autoplayNext && title.type === "tv" && canAdvanceEpisode(title, season, episode)}
+                    hasNext={title.type === "tv" && canAdvanceEpisode(title, season, episode)}
                     nextLabel={nextEpisodeLabel(title, season, episode)}
                     quality={defaultQuality}
                     // Placeholder — no subtitle sources wired yet. The CC popover
@@ -459,17 +631,7 @@ export function DetailView() {
                         progress: pct, season, episode, source: sourceKey, updatedAt: Date.now(),
                       });
                     }}
-                    onEnded={() => {
-                      // Auto-advance to next episode for TV when autoplayNext is on.
-                      if (autoplayNext && title.type === "tv" && canAdvanceEpisode(title, season, episode)) {
-                        const next = nextEpisode(title, season, episode);
-                        if (next) {
-                          setSeason(next.season);
-                          setEpisode(next.episode);
-                          toast.success(`Up next: S${next.season} E${next.episode}`);
-                        }
-                      }
-                    }}
+                    onEnded={handleVideoEnded}
                   />
                 ) : (
                   <div className="flex aspect-video w-full items-center justify-center bg-black text-sm text-white/60">
@@ -577,7 +739,7 @@ export function DetailView() {
           </div>
         </div>
 
-        {/* Metadata grid */}
+        {/* Metadata grid — glassmorphism effect */}
         <div className="mt-10 grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
           <MetaCard label="Status" value={title.status || "—"} />
           <MetaCard label={title.type === "tv" ? "Seasons" : "Runtime"} value={title.type === "tv" ? `${title.seasons?.length ?? 0} season(s)` : title.runtime ? `${title.runtime} min` : "—"} />
@@ -649,7 +811,7 @@ function MetaCard({ label, value, subtitle, icon, hint, onClick }: {
     <Comp
       onClick={onClick}
       className={cn(
-        "group/meta relative flex flex-col overflow-hidden rounded-xl border border-border/60 bg-card/40 p-4 text-left transition-all duration-200",
+        "group/meta relative flex flex-col overflow-hidden rounded-xl border border-white/5 bg-card/60 p-4 text-left backdrop-blur-sm transition-all duration-200",
         isClickable &&
           "cursor-pointer hover:border-primary/40 hover:bg-accent hover:shadow-[0_0_0_1px_oklch(0.83_0.14_95/40%),0_4px_16px_oklch(0.83_0.14_95/15%)]"
       )}
@@ -695,7 +857,7 @@ function CastCard({ member, index }: { member: CastMember; index: number }) {
       transition={{ duration: 0.4, delay: Math.min(index * 0.05, 0.3) }}
       className="group w-32 shrink-0 sm:w-36"
     >
-      <div className="cast-card-hover flex flex-col items-center gap-2.5 rounded-xl border border-border/60 bg-card/40 p-3.5 group-hover:border-primary/50 group-hover:bg-card/60">
+      <div className="cast-card-hover flex flex-col items-center gap-2.5 rounded-xl border border-border/60 bg-card/40 p-3.5 backdrop-blur-sm group-hover:border-primary/50 group-hover:bg-card/60">
         {member.profilePath ? (
           <SmartImage
             src={profileUrl(member.profilePath)}

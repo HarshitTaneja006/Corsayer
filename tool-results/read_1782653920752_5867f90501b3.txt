@@ -1,0 +1,1102 @@
+     1→"use client";
+     2→
+     3→import * as React from "react";
+     4→import { motion } from "framer-motion";
+     5→import {
+     6→  BarChart3,
+     7→  Bookmark,
+     8→  History,
+     9→  Search,
+    10→  Star,
+    11→  PieChart,
+    12→  Activity,
+    13→  Trophy,
+    14→  ListChecks,
+    15→  Scale,
+    16→  Compass,
+    17→  Clapperboard,
+    18→  Clock,
+    19→  Film,
+    20→  Tv,
+    21→  Sparkles,
+    22→} from "lucide-react";
+    23→import { useApp, useNav } from "@/lib/store";
+    24→import { getTitle, posterUrl } from "@/lib/catalog";
+    25→import { SmartImage } from "@/components/smart-image";
+    26→import { cn } from "@/lib/utils";
+    27→
+    28→/* ──────────────────────────── helpers ──────────────────────────── */
+    29→
+    30→function timeAgo(ts: number): string {
+    31→  const diff = Date.now() - ts;
+    32→  const sec = Math.floor(diff / 1000);
+    33→  const min = Math.floor(sec / 60);
+    34→  const hr = Math.floor(min / 60);
+    35→  const day = Math.floor(hr / 24);
+    36→  if (sec < 60) return "just now";
+    37→  if (min < 60) return `${min}m ago`;
+    38→  if (hr < 24) return `${hr}h ago`;
+    39→  if (day === 1) return "yesterday";
+    40→  if (day < 7) return `${day}d ago`;
+    41→  return new Date(ts).toLocaleDateString();
+    42→}
+    43→
+    44→interface DayBucket {
+    45→  label: string;
+    46→  date: Date;
+    47→  count: number;
+    48→}
+    49→
+    50→function last7Days(): DayBucket[] {
+    51→  const days: DayBucket[] = [];
+    52→  const today = new Date();
+    53→  today.setHours(0, 0, 0, 0);
+    54→  for (let i = 6; i >= 0; i--) {
+    55→    const d = new Date(today);
+    56→    d.setDate(d.getDate() - i);
+    57→    days.push({
+    58→      label: d.toLocaleDateString("en", { weekday: "short" }),
+    59→      date: d,
+    60→      count: 0,
+    61→    });
+    62→  }
+    63→  return days;
+    64→}
+    65→
+    66→function sameDay(a: Date, b: Date): boolean {
+    67→  return (
+    68→    a.getFullYear() === b.getFullYear() &&
+    69→    a.getMonth() === b.getMonth() &&
+    70→    a.getDate() === b.getDate()
+    71→  );
+    72→}
+    73→
+    74→function formatDuration(mins: number): string {
+    75→  if (mins <= 0) return "0m";
+    76→  if (mins < 60) return `${Math.round(mins)}m`;
+    77→  const h = Math.floor(mins / 60);
+    78→  const m = Math.round(mins % 60);
+    79→  if (h < 24) return m > 0 ? `${h}h ${m}m` : `${h}h`;
+    80→  const d = Math.floor(h / 24);
+    81→  const rh = h % 24;
+    82→  return rh > 0 ? `${d}d ${rh}h` : `${d}d`;
+    83→}
+    84→
+    85→/** Map a value (0..max) to a CSS chart color variable name. */
+    86→const CHART_COLORS = [
+    87→  "var(--chart-1)",
+    88→  "var(--chart-2)",
+    89→  "var(--chart-3)",
+    90→  "var(--chart-4)",
+    91→  "var(--chart-5)",
+    92→];
+    93→
+    94→/* ──────────────────────────── count-up ──────────────────────────── */
+    95→
+    96→/**
+    97→ * useCountUp — animates a number from 0 to `target` over `duration` ms
+    98→ * using an easeOutCubic curve. Re-runs whenever `target` changes.
+    99→ */
+   100→function useCountUp(target: number, duration = 900): number {
+   101→  const [val, setVal] = React.useState(0);
+   102→  const fromRef = React.useRef(0);
+   103→  React.useEffect(() => {
+   104→    let raf = 0;
+   105→    const start = performance.now();
+   106→    const from = fromRef.current;
+   107→    const delta = target - from;
+   108→    if (delta === 0) {
+   109→      setVal(target);
+   110→      return;
+   111→    }
+   112→    const tick = (now: number) => {
+   113→      const t = Math.min(1, (now - start) / duration);
+   114→      const eased = 1 - Math.pow(1 - t, 3);
+   115→      setVal(from + delta * eased);
+   116→      if (t < 1) {
+   117→        raf = requestAnimationFrame(tick);
+   118→      } else {
+   119→        fromRef.current = target;
+   120→      }
+   121→    };
+   122→    raf = requestAnimationFrame(tick);
+   123→    return () => cancelAnimationFrame(raf);
+   124→  }, [target, duration]);
+   125→  return val;
+   126→}
+   127→
+   128→function CountUp({
+   129→  value,
+   130→  decimals = 0,
+   131→  suffix = "",
+   132→  prefix = "",
+   133→  duration = 900,
+   134→}: {
+   135→  value: number;
+   136→  decimals?: number;
+   137→  suffix?: string;
+   138→  prefix?: string;
+   139→  duration?: number;
+   140→}) {
+   141→  const v = useCountUp(value, duration);
+   142→  return (
+   143→    <span>
+   144→      {prefix}
+   145→      {v.toLocaleString(undefined, {
+   146→        minimumFractionDigits: decimals,
+   147→        maximumFractionDigits: decimals,
+   148→      })}
+   149→      {suffix}
+   150→    </span>
+   151→  );
+   152→}
+   153→
+   154→/* ──────────────────────────── motion variants ──────────────────────────── */
+   155→
+   156→const containerStagger = {
+   157→  hidden: { opacity: 0 },
+   158→  show: {
+   159→    opacity: 1,
+   160→    transition: { staggerChildren: 0.08, delayChildren: 0.05 },
+   161→  },
+   162→};
+   163→
+   164→const itemFade = {
+   165→  hidden: { opacity: 0, y: 18 },
+   166→  show: {
+   167→    opacity: 1,
+   168→    y: 0,
+   169→    transition: { type: "spring" as const, stiffness: 220, damping: 26 },
+   170→  },
+   171→};
+   172→
+   173→/* ──────────────────────────── main view ──────────────────────────── */
+   174→
+   175→export function StatsView() {
+   176→  const watchlist = useApp((s) => s.watchlist);
+   177→  const continueWatching = useApp((s) => s.continueWatching);
+   178→  const recentSearches = useApp((s) => s.recentSearches);
+   179→
+   180→  const hasData =
+   181→    watchlist.length > 0 ||
+   182→    continueWatching.length > 0 ||
+   183→    recentSearches.length > 0;
+   184→
+   185→  return (
+   186→    <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+   187→      <motion.div
+   188→        initial={{ opacity: 0, y: -8 }}
+   189→        animate={{ opacity: 1, y: 0 }}
+   190→        transition={{ duration: 0.35 }}
+   191→        className="mb-8"
+   192→      >
+   193→        <h1 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight sm:text-3xl">
+   194→          <BarChart3 className="h-6 w-6 text-primary" /> Your Statistics
+   195→        </h1>
+   196→        <p className="mt-1 text-sm text-muted-foreground">
+   197→          Insights into your watching habits
+   198→        </p>
+   199→      </motion.div>
+   200→
+   201→      {!hasData ? (
+   202→        <EmptyStats />
+   203→      ) : (
+   204→        <motion.div
+   205→          variants={containerStagger}
+   206→          initial="hidden"
+   207→          animate="show"
+   208→          className="space-y-6"
+   209→        >
+   210→          <OverviewKPIs
+   211→            watchedCount={continueWatching.length}
+   212→            watchlistCount={watchlist.length}
+   213→            searchCount={recentSearches.length}
+   214→            avgRating={
+   215→              watchlist.length > 0
+   216→                ? watchlist.reduce((s, t) => s + t.voteAverage, 0) /
+   217→                  watchlist.length
+   218→                : 0
+   219→            }
+   220→          />
+   221→
+   222→          <GenreBreakdown
+   223→            watchlist={watchlist}
+   224→            continueWatching={continueWatching}
+   225→          />
+   226→
+   227→          <WatchingActivity continueWatching={continueWatching} />
+   228→
+   229→          <TopGenres watchlist={watchlist} continueWatching={continueWatching} />
+   230→
+   231→          <RecentTimeline continueWatching={continueWatching} />
+   232→
+   233→          <WatchlistVsWatched
+   234→            watchlist={watchlist}
+   235→            continueWatching={continueWatching}
+   236→          />
+   237→
+   238→          <DiscoveryStats
+   239→            watchlist={watchlist}
+   240→            continueWatching={continueWatching}
+   241→            recentSearches={recentSearches}
+   242→          />
+   243→        </motion.div>
+   244→      )}
+   245→    </div>
+   246→  );
+   247→}
+   248→
+   249→/* ──────────────────────────── Section 1: KPI cards ──────────────────────────── */
+   250→
+   251→function OverviewKPIs({
+   252→  watchedCount,
+   253→  watchlistCount,
+   254→  searchCount,
+   255→  avgRating,
+   256→}: {
+   257→  watchedCount: number;
+   258→  watchlistCount: number;
+   259→  searchCount: number;
+   260→  avgRating: number;
+   261→}) {
+   262→  const cards = [
+   263→    {
+   264→      icon: History,
+   265→      label: "Total Watched",
+   266→      value: watchedCount,
+   267→      decimals: 0,
+   268→      accent: "text-primary",
+   269→    },
+   270→    {
+   271→      icon: Bookmark,
+   272→      label: "Watchlist Size",
+   273→      value: watchlistCount,
+   274→      decimals: 0,
+   275→      accent: "text-primary",
+   276→    },
+   277→    {
+   278→      icon: Search,
+   279→      label: "Total Searches",
+   280→      value: searchCount,
+   281→      decimals: 0,
+   282→      accent: "text-primary",
+   283→    },
+   284→    {
+   285→      icon: Star,
+   286→      label: "Avg Rating",
+   287→      value: avgRating,
+   288→      decimals: 1,
+   289→      accent: "text-primary",
+   290→      suffix: "/10",
+   291→    },
+   292→  ];
+   293→
+   294→  return (
+   295→    <motion.div
+   296→      variants={itemFade}
+   297→      className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+   298→    >
+   299→      {cards.map((c, i) => {
+   300→        const Icon = c.icon;
+   301→        return (
+   302→          <div
+   303→            key={c.label}
+   304→            className={cn(
+   305→              "relative overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-primary/8 via-card to-card p-5 shadow-sm",
+   306→              "transition-transform hover:-translate-y-0.5"
+   307→            )}
+   308→          >
+   309→            {/* subtle gold corner accent */}
+   310→            <div
+   311→              aria-hidden="true"
+   312→              className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-primary/10 blur-2xl"
+   313→            />
+   314→            <div className="flex items-center justify-between">
+   315→              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/15 text-primary ring-1 ring-primary/20">
+   316→                <Icon className="h-5 w-5" />
+   317→              </div>
+   318→              <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground/70">
+   319→                {String(i + 1).padStart(2, "0")}
+   320→              </span>
+   321→            </div>
+   322→            <div className="mt-4 text-4xl font-extrabold tabular-nums text-foreground">
+   323→              <CountUp
+   324→                value={c.value}
+   325→                decimals={c.decimals}
+   326→                suffix={c.suffix ?? ""}
+   327→              />
+   328→            </div>
+   329→            <div className="mt-1 text-sm font-medium text-muted-foreground">
+   330→              {c.label}
+   331→            </div>
+   332→          </div>
+   333→        );
+   334→      })}
+   335→    </motion.div>
+   336→  );
+   337→}
+   338→
+   339→/* ──────────────────────────── Section 2: Genre donut ──────────────────────────── */
+   340→
+   341→interface GenreSlice {
+   342→  genre: string;
+   343→  count: number;
+   344→  color: string;
+   345→}
+   346→
+   347→function computeGenreCounts(
+   348→  watchlist: { genres: string[] }[],
+   349→  continueWatching: { id: string }[]
+   350→): Map<string, number> {
+   351→  const counts = new Map<string, number>();
+   352→  for (const t of watchlist) {
+   353→    for (const g of t.genres) {
+   354→      counts.set(g, (counts.get(g) || 0) + 1);
+   355→    }
+   356→  }
+   357→  for (const item of continueWatching) {
+   358→    const title = getTitle(item.id);
+   359→    if (title) {
+   360→      for (const g of title.genres) {
+   361→        counts.set(g, (counts.get(g) || 0) + 1);
+   362→      }
+   363→    }
+   364→  }
+   365→  return counts;
+   366→}
+   367→
+   368→function buildSlices(counts: Map<string, number>): {
+   369→  slices: GenreSlice[];
+   370→  total: number;
+   371→} {
+   372→  const entries = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+   373→  const total = entries.reduce((s, [, n]) => s + n, 0);
+   374→  if (total === 0) return { slices: [], total: 0 };
+   375→
+   376→  const top = entries.slice(0, 5);
+   377→  const restCount = entries.slice(5).reduce((s, [, n]) => s + n, 0);
+   378→
+   379→  const slices: GenreSlice[] = top.map((e, i) => ({
+   380→    genre: e[0],
+   381→    count: e[1],
+   382→    color: CHART_COLORS[i % CHART_COLORS.length],
+   383→  }));
+   384→  if (restCount > 0) {
+   385→    slices.push({
+   386→      genre: "Other",
+   387→      count: restCount,
+   388→      color: "var(--muted-foreground)",
+   389→    });
+   390→  }
+   391→  return { slices, total };
+   392→}
+   393→
+   394→function buildConicGradient(slices: GenreSlice[], total: number): string {
+   395→  if (slices.length === 0 || total === 0) return "var(--muted)";
+   396→  let cumulative = 0;
+   397→  const stops = slices.map((s) => {
+   398→    const start = (cumulative / total) * 100;
+   399→    cumulative += s.count;
+   400→    const end = (cumulative / total) * 100;
+   401→    return `${s.color} ${start}% ${end}%`;
+   402→  });
+   403→  return `conic-gradient(${stops.join(", ")})`;
+   404→}
+   405→
+   406→function GenreBreakdown({
+   407→  watchlist,
+   408→  continueWatching,
+   409→}: {
+   410→  watchlist: { genres: string[] }[];
+   411→  continueWatching: { id: string }[];
+   412→}) {
+   413→  const { slices, total } = React.useMemo(
+   414→    () => buildSlices(computeGenreCounts(watchlist, continueWatching)),
+   415→    [watchlist, continueWatching]
+   416→  );
+   417→  const gradient = React.useMemo(
+   418→    () => buildConicGradient(slices, total),
+   419→    [slices, total]
+   420→  );
+   421→
+   422→  return (
+   423→    <motion.div
+   424→      variants={itemFade}
+   425→      className="rounded-2xl border border-border/60 bg-card/40 p-5"
+   426→    >
+   427→      <div className="mb-4 flex items-center gap-2">
+   428→        <PieChart className="h-4 w-4 text-primary" />
+   429→        <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
+   430→          Genre Breakdown
+   431→        </h2>
+   432→      </div>
+   433→
+   434→      {slices.length === 0 ? (
+   435→        <EmptyInline
+   436→          icon={PieChart}
+   437→          title="No genre data yet"
+   438→          desc="Add titles to your watchlist or start watching to see your genre mix."
+   439→        />
+   440→      ) : (
+   441→        <div className="flex flex-col items-center gap-8 lg:flex-row lg:items-center lg:gap-12">
+   442→          {/* Donut */}
+   443→          <div className="relative h-[200px] w-[200px] shrink-0">
+   444→            <div
+   445→              className="h-full w-full rounded-full"
+   446→              style={{ background: gradient }}
+   447→              role="img"
+   448→              aria-label="Genre breakdown donut chart"
+   449→            />
+   450→            {/* donut hole */}
+   451→            <div className="absolute inset-0 m-auto flex h-[124px] w-[124px] flex-col items-center justify-center rounded-full bg-card text-center shadow-inner ring-1 ring-border/60">
+   452→              <div className="text-3xl font-extrabold tabular-nums text-foreground">
+   453→                <CountUp value={total} />
+   454→              </div>
+   455→              <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+   456→                titles
+   457→              </div>
+   458→            </div>
+   459→          </div>
+   460→
+   461→          {/* Legend */}
+   462→          <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 lg:flex-1">
+   463→            {slices.map((s) => {
+   464→              const pct = total > 0 ? (s.count / total) * 100 : 0;
+   465→              return (
+   466→                <div
+   467→                  key={s.genre}
+   468→                  className="flex items-center gap-3 rounded-lg border border-border/40 bg-background/40 px-3 py-2"
+   469→                >
+   470→                  <span
+   471→                    aria-hidden="true"
+   472→                    className="h-3 w-3 shrink-0 rounded-sm ring-1 ring-black/10"
+   473→                    style={{ background: s.color }}
+   474→                  />
+   475→                  <div className="min-w-0 flex-1">
+   476→                    <div className="truncate text-sm font-semibold text-foreground">
+   477→                      {s.genre}
+   478→                    </div>
+   479→                  </div>
+   480→                  <div className="text-right">
+   481→                    <div className="text-sm font-bold tabular-nums text-foreground">
+   482→                      {s.count}
+   483→                    </div>
+   484→                    <div className="text-[10px] tabular-nums text-muted-foreground">
+   485→                      {pct.toFixed(0)}%
+   486→                    </div>
+   487→                  </div>
+   488→                </div>
+   489→              );
+   490→            })}
+   491→          </div>
+   492→        </div>
+   493→      )}
+   494→    </motion.div>
+   495→  );
+   496→}
+   497→
+   498→/* ──────────────────────────── Section 3: Watching activity (last 7 days) ──────────────────────────── */
+   499→
+   500→function WatchingActivity({
+   501→  continueWatching,
+   502→}: {
+   503→  continueWatching: { id: string; updatedAt: number }[];
+   504→}) {
+   505→  const days = React.useMemo(() => {
+   506→    const buckets = last7Days();
+   507→    for (const item of continueWatching) {
+   508→      const d = new Date(item.updatedAt);
+   509→      for (const b of buckets) {
+   510→        if (sameDay(d, b.date)) {
+   511→          b.count++;
+   512→          break;
+   513→        }
+   514→      }
+   515→    }
+   516→    return buckets;
+   517→  }, [continueWatching]);
+   518→
+   519→  const maxCount = Math.max(1, ...days.map((d) => d.count));
+   520→  const totalActivity = days.reduce((s, d) => s + d.count, 0);
+   521→  const todayIdx = days.length - 1;
+   522→
+   523→  return (
+   524→    <motion.div
+   525→      variants={itemFade}
+   526→      className="rounded-2xl border border-border/60 bg-card/40 p-5"
+   527→    >
+   528→      <div className="mb-4 flex items-center justify-between gap-2">
+   529→        <div className="flex items-center gap-2">
+   530→          <Activity className="h-4 w-4 text-primary" />
+   531→          <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
+   532→            Watching Activity
+   533→          </h2>
+   534→        </div>
+   535→        <span className="text-[11px] font-semibold text-muted-foreground">
+   536→          Last 7 days · {totalActivity} title{totalActivity !== 1 ? "s" : ""} watched
+   537→        </span>
+   538→      </div>
+   539→
+   540→      {totalActivity === 0 ? (
+   541→        <EmptyInline
+   542→          icon={Activity}
+   543→          title="No activity in the last 7 days"
+   544→          desc="Start watching something — your activity will appear here."
+   545→        />
+   546→      ) : (
+   547→        <div className="flex h-44 items-end justify-between gap-2 sm:gap-4">
+   548→          {days.map((d, i) => {
+   549→            const heightPct = (d.count / maxCount) * 100;
+   550→            const isToday = i === todayIdx;
+   551→            const barHeight = Math.max(4, heightPct);
+   552→            return (
+   553→              <div
+   554→                key={i}
+   555→                className="flex flex-1 flex-col items-center gap-2"
+   556→              >
+   557→                <div className="relative flex w-full flex-1 items-end justify-center">
+   558→                  <motion.div
+   559→                    initial={{ height: 0 }}
+   560→                    animate={{ height: `${barHeight}%` }}
+   561→                    transition={{
+   562→                      delay: 0.1 + i * 0.06,
+   563→                      type: "spring",
+   564→                      stiffness: 180,
+   565→                      damping: 22,
+   566→                    }}
+   567→                    className={cn(
+   568→                      "w-full max-w-[42px] rounded-md",
+   569→                      isToday
+   570→                        ? "bg-primary shadow-md shadow-primary/30"
+   571→                        : "bg-primary/25"
+   572→                    )}
+   573→                    title={`${d.count} title${d.count !== 1 ? "s" : ""} on ${d.label}`}
+   574→                  />
+   575→                  {d.count > 0 && (
+   576→                    <span
+   577→                      className={cn(
+   578→                        "absolute -top-5 text-[11px] font-bold tabular-nums",
+   579→                        isToday ? "text-primary" : "text-muted-foreground"
+   580→                      )}
+   581→                    >
+   582→                      {d.count}
+   583→                    </span>
+   584→                  )}
+   585→                </div>
+   586→                <span
+   587→                  className={cn(
+   588→                    "text-[11px] font-semibold",
+   589→                    isToday ? "text-primary" : "text-muted-foreground"
+   590→                  )}
+   591→                >
+   592→                  {d.label}
+   593→                </span>
+   594→              </div>
+   595→            );
+   596→          })}
+   597→        </div>
+   598→      )}
+   599→    </motion.div>
+   600→  );
+   601→}
+   602→
+   603→/* ──────────────────────────── Section 4: Top genres (horizontal bars) ──────────────────────────── */
+   604→
+   605→function TopGenres({
+   606→  watchlist,
+   607→  continueWatching,
+   608→}: {
+   609→  watchlist: { genres: string[] }[];
+   610→  continueWatching: { id: string }[];
+   611→}) {
+   612→  const top = React.useMemo(() => {
+   613→    const counts = computeGenreCounts(watchlist, continueWatching);
+   614→    return Array.from(counts.entries())
+   615→      .sort((a, b) => b[1] - a[1])
+   616→      .slice(0, 5)
+   617→      .map(([genre, count], i) => ({
+   618→        genre,
+   619→        count,
+   620→        color: CHART_COLORS[i % CHART_COLORS.length],
+   621→      }));
+   622→  }, [watchlist, continueWatching]);
+   623→
+   624→  const max = Math.max(1, ...top.map((t) => t.count));
+   625→
+   626→  return (
+   627→    <motion.div
+   628→      variants={itemFade}
+   629→      className="rounded-2xl border border-border/60 bg-card/40 p-5"
+   630→    >
+   631→      <div className="mb-4 flex items-center gap-2">
+   632→        <Trophy className="h-4 w-4 text-primary" />
+   633→        <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
+   634→          Top Genres
+   635→        </h2>
+   636→      </div>
+   637→
+   638→      {top.length === 0 ? (
+   639→        <EmptyInline
+   640→          icon={Trophy}
+   641→          title="No top genres yet"
+   642→          desc="Add or watch titles to see which genres you gravitate toward."
+   643→        />
+   644→      ) : (
+   645→        <div className="space-y-3">
+   646→          {top.map((g, i) => (
+   647→            <div key={g.genre} className="flex items-center gap-3">
+   648→              <div className="w-24 shrink-0 truncate text-sm font-semibold text-foreground sm:w-32">
+   649→                <span className="mr-1.5 text-[10px] font-bold tabular-nums text-muted-foreground">
+   650→                  #{i + 1}
+   651→                </span>
+   652→                {g.genre}
+   653→              </div>
+   654→              <div className="relative h-3 flex-1 overflow-hidden rounded-full bg-border/60">
+   655→                <motion.div
+   656→                  initial={{ width: 0 }}
+   657→                  animate={{ width: `${(g.count / max) * 100}%` }}
+   658→                  transition={{
+   659→                    delay: 0.15 + i * 0.08,
+   660→                    type: "spring",
+   661→                    stiffness: 180,
+   662→                    damping: 24,
+   663→                  }}
+   664→                  className="h-full rounded-full"
+   665→                  style={{ background: g.color }}
+   666→                />
+   667→              </div>
+   668→              <div className="w-8 shrink-0 text-right text-sm font-bold tabular-nums text-foreground">
+   669→                {g.count}
+   670→              </div>
+   671→            </div>
+   672→          ))}
+   673→        </div>
+   674→      )}
+   675→    </motion.div>
+   676→  );
+   677→}
+   678→
+   679→/* ──────────────────────────── Section 5: Recently watched timeline ──────────────────────────── */
+   680→
+   681→function RecentTimeline({
+   682→  continueWatching,
+   683→}: {
+   684→  continueWatching: {
+   685→    id: string;
+   686→    title: string;
+   687→    posterPath: string | null;
+   688→    progress: number;
+   689→    season?: number;
+   690→    episode?: number;
+   691→    updatedAt: number;
+   692→  }[];
+   693→}) {
+   694→  const items = React.useMemo(
+   695→    () =>
+   696→      [...continueWatching]
+   697→        .sort((a, b) => b.updatedAt - a.updatedAt)
+   698→        .slice(0, 8),
+   699→    [continueWatching]
+   700→  );
+   701→
+   702→  const openDetail = useNav((s) => s.openDetail);
+   703→
+   704→  return (
+   705→    <motion.div
+   706→      variants={itemFade}
+   707→      className="rounded-2xl border border-border/60 bg-card/40 p-5"
+   708→    >
+   709→      <div className="mb-4 flex items-center gap-2">
+   710→        <ListChecks className="h-4 w-4 text-primary" />
+   711→        <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
+   712→          Recently Watched
+   713→        </h2>
+   714→      </div>
+   715→
+   716→      {items.length === 0 ? (
+   717→        <EmptyInline
+   718→          icon={ListChecks}
+   719→          title="No watch history yet"
+   720→          desc="Pick something to watch — your timeline will fill in as you go."
+   721→        />
+   722→      ) : (
+   723→        <ol className="relative ml-2 border-l border-primary/30 pl-6">
+   724→          {items.map((item, i) => (
+   725→            <motion.li
+   726→              key={item.id}
+   727→              initial={{ opacity: 0, x: -8 }}
+   728→              animate={{ opacity: 1, x: 0 }}
+   729→              transition={{ delay: 0.1 + i * 0.05 }}
+   730→              className="relative mb-4 last:mb-0"
+   731→            >
+   732→              {/* gold dot */}
+   733→              <span
+   734→                aria-hidden="true"
+   735→                className="absolute -left-[31px] top-3 flex h-3 w-3 items-center justify-center rounded-full bg-primary ring-2 ring-card"
+   736→              />
+   737→              <button
+   738→                onClick={() => openDetail(item.id)}
+   739→                className="group flex w-full items-center gap-3 rounded-xl border border-border/40 bg-background/40 p-2.5 text-left transition-colors hover:border-primary/40 hover:bg-accent"
+   740→              >
+   741→                <div className="relative h-16 w-11 shrink-0 overflow-hidden rounded">
+   742→                  <SmartImage
+   743→                    src={posterUrl(item.posterPath, "w200")}
+   744→                    alt={item.title}
+   745→                    className="h-full w-full object-cover"
+   746→                  />
+   747→                </div>
+   748→                <div className="min-w-0 flex-1">
+   749→                  <div className="truncate text-sm font-semibold text-foreground">
+   750→                    {item.title}
+   751→                  </div>
+   752→                  <div className="mt-1 text-[11px] text-muted-foreground">
+   753→                    watched {Math.round(item.progress)}% · {timeAgo(item.updatedAt)}
+   754→                    {item.season ? ` · S${item.season}E${item.episode ?? 1}` : ""}
+   755→                  </div>
+   756→                  <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-border">
+   757→                    <div
+   758→                      className="h-full rounded-full bg-primary transition-[width] duration-500"
+   759→                      style={{ width: `${item.progress}%` }}
+   760→                    />
+   761→                  </div>
+   762→                </div>
+   763→              </button>
+   764→            </motion.li>
+   765→          ))}
+   766→        </ol>
+   767→      )}
+   768→    </motion.div>
+   769→  );
+   770→}
+   771→
+   772→/* ──────────────────────────── Section 6: Watchlist vs Watched ──────────────────────────── */
+   773→
+   774→function WatchlistVsWatched({
+   775→  watchlist,
+   776→  continueWatching,
+   777→}: {
+   778→  watchlist: { id: string }[];
+   779→  continueWatching: { id: string }[];
+   780→}) {
+   781→  const { watchedFromList, ratio, message } = React.useMemo(() => {
+   782→    const watchlistIds = new Set(watchlist.map((t) => t.id));
+   783→    const watchedIds = new Set(continueWatching.map((w) => w.id));
+   784→    const watched = Array.from(watchlistIds).filter((id) =>
+   785→      watchedIds.has(id)
+   786→    ).length;
+   787→    const r =
+   788→      watchlistIds.size === 0 ? 0 : (watched / watchlistIds.size) * 100;
+   789→    let msg = "Just getting started!";
+   790→    if (r >= 75) msg = "Almost caught up!";
+   791→    else if (r >= 50) msg = "Halfway there!";
+   792→    else if (r >= 25) msg = "Making progress!";
+   793→    return { watchedFromList: watched, ratio: r, message: msg };
+   794→  }, [watchlist, continueWatching]);
+   795→
+   796→  return (
+   797→    <motion.div
+   798→      variants={itemFade}
+   799→      className="rounded-2xl border border-border/60 bg-card/40 p-5"
+   800→    >
+   801→      <div className="mb-4 flex items-center gap-2">
+   802→        <Scale className="h-4 w-4 text-primary" />
+   803→        <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
+   804→          Watchlist vs Watched
+   805→        </h2>
+   806→      </div>
+   807→
+   808→      {watchlist.length === 0 ? (
+   809→        <EmptyInline
+   810→          icon={Scale}
+   811→          title="No watchlist yet"
+   812→          desc="Bookmark titles to track your progress against your queue."
+   813→        />
+   814→      ) : (
+   815→        <div>
+   816→          <div className="grid grid-cols-2 gap-4">
+   817→            <div className="rounded-xl border border-border/40 bg-background/40 p-4 text-center">
+   818→              <div className="text-3xl font-extrabold tabular-nums text-foreground">
+   819→                <CountUp value={watchlist.length} />
+   820→              </div>
+   821→              <div className="mt-1 text-xs font-medium text-muted-foreground">
+   822→                In Watchlist
+   823→              </div>
+   824→            </div>
+   825→            <div className="rounded-xl border border-primary/30 bg-primary/8 p-4 text-center">
+   826→              <div className="text-3xl font-extrabold tabular-nums text-primary">
+   827→                <CountUp value={watchedFromList} />
+   828→              </div>
+   829→              <div className="mt-1 text-xs font-medium text-muted-foreground">
+   830→                Actually Watched
+   831→              </div>
+   832→            </div>
+   833→          </div>
+   834→
+   835→          <div className="mt-5">
+   836→            <div className="mb-2 flex items-center justify-between text-xs">
+   837→              <span className="font-semibold text-muted-foreground">
+   838→                You&apos;ve watched{" "}
+   839→                <span className="font-extrabold text-primary">
+   840→                  {ratio.toFixed(0)}%
+   841→                </span>{" "}
+   842→                of your watchlist
+   843→              </span>
+   844→              <span className="inline-flex items-center gap-1 rounded-full bg-primary/12 px-2 py-0.5 font-bold text-primary">
+   845→                <Sparkles className="h-3 w-3" />
+   846→                {message}
+   847→              </span>
+   848→            </div>
+   849→            <div className="h-3 w-full overflow-hidden rounded-full bg-border">
+   850→              <motion.div
+   851→                initial={{ width: 0 }}
+   852→                animate={{ width: `${ratio}%` }}
+   853→                transition={{
+   854→                  delay: 0.2,
+   855→                  type: "spring",
+   856→                  stiffness: 180,
+   857→                  damping: 24,
+   858→                }}
+   859→                className="h-full rounded-full bg-gradient-to-r from-primary/70 to-primary shadow-md shadow-primary/20"
+   860→              />
+   861→            </div>
+   862→          </div>
+   863→        </div>
+   864→      )}
+   865→    </motion.div>
+   866→  );
+   867→}
+   868→
+   869→/* ──────────────────────────── Section 7: Discovery stats ──────────────────────────── */
+   870→
+   871→function DiscoveryStats({
+   872→  watchlist,
+   873→  continueWatching,
+   874→  recentSearches,
+   875→}: {
+   876→  watchlist: { id: string; type: "movie" | "tv"; genres: string[] }[];
+   877→  continueWatching: {
+   878→    id: string;
+   879→    type: "movie" | "tv";
+   880→    progress: number;
+   881→  }[];
+   882→  recentSearches: string[];
+   883→}) {
+   884→  const { favType, favTypeCount, otherCount, totalMinutes } = React.useMemo(() => {
+   885→    // Combine unique ids from watchlist + continueWatching
+   886→    const seen = new Map<string, "movie" | "tv">();
+   887→    for (const t of watchlist) seen.set(t.id, t.type);
+   888→    for (const c of continueWatching) {
+   889→      if (!seen.has(c.id)) seen.set(c.id, c.type);
+   890→    }
+   891→    let movies = 0;
+   892→    let tv = 0;
+   893→    seen.forEach((ty) => {
+   894→      if (ty === "movie") movies++;
+   895→      else tv++;
+   896→    });
+   897→    const fav: "movie" | "tv" | "tie" =
+   898→      movies === tv
+   899→        ? "tie"
+   900→        : movies > tv
+   901→        ? "movie"
+   902→        : "tv";
+   903→
+   904→    // Total time invested (minutes)
+   905→    // - Movies: runtime × (progress/100) — actual time spent on this movie
+   906→    // - TV: 45 × episodeCount × 0.25 — assume ~25% of available episodes watched
+   907→    //   per series in history (full-series estimate would wildly over-count)
+   908→    let mins = 0;
+   909→    const countedTv = new Set<string>();
+   910→    for (const item of continueWatching) {
+   911→      const title = getTitle(item.id);
+   912→      if (!title) continue;
+   913→      if (title.type === "movie") {
+   914→        const runtime = title.runtime ?? 0;
+   915→        mins += runtime * (Math.min(100, Math.max(0, item.progress)) / 100);
+   916→      } else if (!countedTv.has(title.id)) {
+   917→        countedTv.add(title.id);
+   918→        const epCount = (title.seasons || []).reduce(
+   919→          (s, ss) => s + (ss.episodeCount || 0),
+   920→          0
+   921→        );
+   922→        mins += 45 * epCount * 0.25;
+   923→      }
+   924→    }
+   925→    return {
+   926→      favType: fav,
+   927→      favTypeCount: Math.max(movies, tv),
+   928→      otherCount: Math.min(movies, tv),
+   929→      totalMinutes: mins,
+   930→    };
+   931→  }, [watchlist, continueWatching]);
+   932→
+   933→  const favTypeLabel =
+   934→    favType === "movie" ? "Movies" : favType === "tv" ? "TV Series" : "Tied";
+   935→  const FavIcon = favType === "tv" ? Tv : Film;
+   936→
+   937→  return (
+   938→    <motion.div
+   939→      variants={itemFade}
+   940→      className="rounded-2xl border border-border/60 bg-card/40 p-5"
+   941→    >
+   942→      <div className="mb-4 flex items-center gap-2">
+   943→        <Compass className="h-4 w-4 text-primary" />
+   944→        <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
+   945→          Discovery Stats
+   946→        </h2>
+   947→      </div>
+   948→
+   949→      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+   950→        {/* Most searched queries */}
+   951→        <div className="rounded-xl border border-border/40 bg-background/40 p-4">
+   952→          <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+   953→            <Search className="h-3.5 w-3.5 text-primary" />
+   954→            Recent Searches
+   955→          </div>
+   956→          {recentSearches.length === 0 ? (
+   957→            <p className="text-xs text-muted-foreground">
+   958→              You haven&apos;t searched for anything yet. Try the search bar to discover new titles.
+   959→            </p>
+   960→          ) : (
+   961→            <div className="flex flex-wrap gap-2">
+   962→              {recentSearches.map((q, i) => (
+   963→                <span
+   964→                  key={q}
+   965→                  className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-card px-3 py-1 text-xs font-medium text-foreground"
+   966→                  title={i === 0 ? "Most recent search" : `${i + 1} searches ago`}
+   967→                >
+   968→                  {i === 0 && (
+   969→                    <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+   970→                  )}
+   971→                  {q}
+   972→                </span>
+   973→              ))}
+   974→            </div>
+   975→          )}
+   976→          <p className="mt-3 text-[10px] text-muted-foreground/70">
+   977→            Shown newest first · frequency tracking coming soon
+   978→          </p>
+   979→        </div>
+   980→
+   981→        {/* Favorite type */}
+   982→        <div className="rounded-xl border border-border/40 bg-background/40 p-4">
+   983→          <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+   984→            <FavIcon className="h-3.5 w-3.5 text-primary" />
+   985→            Favorite Type
+   986→          </div>
+   987→          <div className="flex items-center gap-3">
+   988→            <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary/15 text-primary ring-1 ring-primary/20">
+   989→              <FavIcon className="h-7 w-7" />
+   990→            </div>
+   991→            <div className="min-w-0 flex-1">
+   992→              <div className="text-2xl font-extrabold text-foreground">
+   993→                {favTypeLabel}
+   994→              </div>
+   995→              <div className="mt-0.5 text-xs text-muted-foreground">
+   996→                {favType === "tie"
+   997→                  ? `Even split: ${favTypeCount} each`
+   998→                  : `${favTypeCount} vs ${otherCount} ${favType === "movie" ? "TV" : "movies"}`}
+   999→              </div>
+  1000→            </div>
+  1001→          </div>
+  1002→          <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-border">
+  1003→            <div
+  1004→              className="h-full rounded-full bg-primary"
+  1005→              style={{
+  1006→                width: `${
+  1007→                  favType === "tie"
+  1008→                    ? 50
+  1009→                    : (favTypeCount / Math.max(1, favTypeCount + otherCount)) *
+  1010→                      100
+  1011→                }%`,
+  1012→              }}
+  1013→            />
+  1014→          </div>
+  1015→        </div>
+  1016→
+  1017→        {/* Total time invested */}
+  1018→        <div className="rounded-xl border border-border/40 bg-background/40 p-4">
+  1019→          <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+  1020→            <Clock className="h-3.5 w-3.5 text-primary" />
+  1021→            Total Time Invested
+  1022→          </div>
+  1023→          <div className="flex items-end gap-2">
+  1024→            <div className="text-3xl font-extrabold tabular-nums text-foreground">
+  1025→              {formatDuration(totalMinutes)}
+  1026→            </div>
+  1027→          </div>
+  1028→          <p className="mt-2 text-xs text-muted-foreground">
+  1029→            Estimated watch time across {continueWatching.length} title
+  1030→            {continueWatching.length !== 1 ? "s" : ""} in your history.
+  1031→          </p>
+  1032→          <p className="mt-1 text-[10px] text-muted-foreground/70">
+  1033→            Estimate: movie runtime × progress · 45min × TV episodes
+  1034→          </p>
+  1035→        </div>
+  1036→      </div>
+  1037→    </motion.div>
+  1038→  );
+  1039→}
+  1040→
+  1041→/* ──────────────────────────── Empty states ──────────────────────────── */
+  1042→
+  1043→function EmptyInline({
+  1044→  icon: Icon,
+  1045→  title,
+  1046→  desc,
+  1047→}: {
+  1048→  icon: React.ComponentType<{ className?: string }>;
+  1049→  title: string;
+  1050→  desc: string;
+  1051→}) {
+  1052→  return (
+  1053→    <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-primary/25 bg-gradient-to-br from-primary/5 via-card/40 to-card/40 px-6 py-10 text-center">
+  1054→      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/12 text-primary ring-1 ring-primary/20">
+  1055→        <Icon className="h-6 w-6" />
+  1056→      </div>
+  1057→      <div>
+  1058→        <div className="text-sm font-bold text-foreground">{title}</div>
+  1059→        <p className="mt-1 max-w-sm text-xs text-muted-foreground">{desc}</p>
+  1060→      </div>
+  1061→    </div>
+  1062→  );
+  1063→}
+  1064→
+  1065→function EmptyStats() {
+  1066→  const setView = useNav((s) => s.setView);
+  1067→  return (
+  1068→    <motion.div
+  1069→      initial={{ opacity: 0, y: 12 }}
+  1070→      animate={{ opacity: 1, y: 0 }}
+  1071→      transition={{ duration: 0.4 }}
+  1072→      className="flex flex-col items-center justify-center gap-5 rounded-2xl border border-dashed border-primary/30 bg-gradient-to-br from-primary/5 via-card to-card px-6 py-20 text-center"
+  1073→    >
+  1074→      <div className="flex h-24 w-24 items-center justify-center rounded-full bg-primary/12 ring-2 ring-primary/30 shadow-lg shadow-primary/10">
+  1075→        <Clapperboard className="h-12 w-12 text-primary" />
+  1076→      </div>
+  1077→      <div className="max-w-md">
+  1078→        <p className="text-xl font-extrabold text-foreground">
+  1079→          No statistics yet
+  1080→        </p>
+  1081→        <p className="mt-2 text-sm text-muted-foreground">
+  1082→          Your statistics dashboard lights up as you browse, search, bookmark, and watch. Start exploring to see your watching habits come to life.
+  1083→        </p>
+  1084→      </div>
+  1085→      <div className="flex flex-wrap items-center justify-center gap-3">
+  1086→        <button
+  1087→          onClick={() => setView("home")}
+  1088→          className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/30 transition-all hover:scale-[1.03]"
+  1089→        >
+  1090→          <BarChart3 className="h-4 w-4" /> Browse titles
+  1091→        </button>
+  1092→        <button
+  1093→          onClick={() => setView("search")}
+  1094→          className="inline-flex items-center gap-2 rounded-xl border border-border/60 bg-card px-5 py-2.5 text-sm font-bold text-foreground transition-colors hover:bg-accent"
+  1095→        >
+  1096→          <Search className="h-4 w-4 text-primary" /> Search something
+  1097→        </button>
+  1098→      </div>
+  1099→    </motion.div>
+  1100→  );
+  1101→}
+  1102→

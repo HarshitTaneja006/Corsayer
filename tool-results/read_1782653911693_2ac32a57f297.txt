@@ -1,0 +1,744 @@
+     1→"use client";
+     2→
+     3→import * as React from "react";
+     4→import Hls from "hls.js";
+     5→import { motion, AnimatePresence } from "framer-motion";
+     6→import {
+     7→  AlertCircle, Loader2, Maximize2, Minimize2, Volume2, VolumeX,
+     8→  Play, Pause, SkipForward, Rewind, FastForward,
+     9→  Captions, Gauge, Settings2,
+    10→} from "lucide-react";
+    11→import { cn } from "@/lib/utils";
+    12→
+    13→interface SubtitleTrack {
+    14→  url: string;
+    15→  label: string;
+    16→  lang: string;
+    17→  default?: boolean;
+    18→}
+    19→
+    20→export type VideoQuality = "auto" | "4k" | "1080p" | "720p" | "480p";
+    21→
+    22→interface SkipIntroWindow {
+    23→  start: number;
+    24→  end: number;
+    25→}
+    26→
+    27→interface VideoPlayerProps {
+    28→  src: string;
+    29→  kind: "hls" | "mp4";
+    30→  poster?: string;
+    31→  autoPlay?: boolean;
+    32→  className?: string;
+    33→  /** Called with playback percentage (0-100) on time update. */
+    34→  onProgress?: (pct: number) => void;
+    35→  /** Called when the media ends (e.g. to auto-advance to the next episode). */
+    36→  onEnded?: () => void;
+    37→  /** Whether there's a next episode available (controls the "Next" button visibility). */
+    38→  hasNext?: boolean;
+    39→  /** Optional label for the next-episode action (e.g. "S1 E2"). */
+    40→  nextLabel?: string;
+    41→  /** VTT subtitle tracks. When omitted/empty, the CC popover shows only "Off". */
+    42→  subtitles?: SubtitleTrack[];
+    43→  /** Initial quality preference for HLS streams. Auto by default. */
+    44→  quality?: VideoQuality;
+    45→  /** Show a "Skip Intro" button during this time window. `true` defaults to {start:0,end:30}. */
+    46→  skipIntro?: SkipIntroWindow | boolean;
+    47→}
+    48→
+    49→const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
+    50→
+    51→const QUALITY_HEIGHTS: Record<Exclude<VideoQuality, "auto">, number> = {
+    52→  "4k": 2160,
+    53→  "1080p": 1080,
+    54→  "720p": 720,
+    55→  "480p": 480,
+    56→};
+    57→
+    58→const QUALITY_ORDER: Exclude<VideoQuality, "auto">[] = ["4k", "1080p", "720p", "480p"];
+    59→
+    60→const QUALITY_LABELS: Record<VideoQuality, string> = {
+    61→  auto: "Auto",
+    62→  "4k": "4K",
+    63→  "1080p": "1080p",
+    64→  "720p": "720p",
+    65→  "480p": "480p",
+    66→};
+    67→
+    68→function heightToLabel(h: number): string {
+    69→  if (h >= 2160) return "4K";
+    70→  if (h >= 1080) return "1080p";
+    71→  if (h >= 720) return "720p";
+    72→  if (h >= 480) return "480p";
+    73→  return `${h}p`;
+    74→}
+    75→
+    76→type PopoverKind = "subtitles" | "speed" | "quality" | null;
+    77→
+    78→/**
+    79→ * Native HTML5 player with HLS.js for .m3u8 streams.
+    80→ * Used by the "OS Scraper" / "Debrid" branches — no third-party web player,
+    81→ * no ads. Pure direct-stream playback.
+    82→ *
+    83→ * Keyboard shortcuts (when player is focus/hovered):
+    84→ *   Space / K  — play / pause
+    85→ *   ← / →       — seek ±5s
+    86→ *   J / L       — seek ±10s
+    87→ *   F           — toggle fullscreen
+    88→ *   M           — mute / unmute
+    89→ *   N           — next episode (if `onNext` provided)
+    90→ *   < / >       — decrease / increase playback speed
+    91→ *   Esc         — close any open popover
+    92→ */
+    93→export function VideoPlayer({
+    94→  src,
+    95→  kind,
+    96→  poster,
+    97→  autoPlay,
+    98→  className,
+    99→  onProgress,
+   100→  onEnded,
+   101→  hasNext,
+   102→  nextLabel,
+   103→  subtitles,
+   104→  quality,
+   105→  skipIntro,
+   106→}: VideoPlayerProps) {
+   107→  const containerRef = React.useRef<HTMLDivElement>(null);
+   108→  const videoRef = React.useRef<HTMLVideoElement>(null);
+   109→  const hlsRef = React.useRef<Hls | null>(null);
+   110→  const [loading, setLoading] = React.useState(true);
+   111→  const [error, setError] = React.useState<string | null>(null);
+   112→  const [muted, setMuted] = React.useState(false);
+   113→  const [playing, setPlaying] = React.useState(false);
+   114→  const [isFs, setIsFs] = React.useState(false);
+   115→  const [ended, setEnded] = React.useState(false);
+   116→
+   117→  // Track whether the user has hovered/focused the player — keyboard shortcuts
+   118→  // only fire when the player region is "active" to avoid hijacking global keys.
+   119→  const [playerActive, setPlayerActive] = React.useState(false);
+   120→
+   121→  // --- Subtitles ---
+   122→  const [subtitleIdx, setSubtitleIdx] = React.useState(-1);
+   123→
+   124→  // --- Playback speed ---
+   125→  const [playbackRate, setPlaybackRate] = React.useState(1);
+   126→
+   127→  // --- Quality (HLS) ---
+   128→  const [selectedQuality, setSelectedQuality] = React.useState<VideoQuality>(quality ?? "auto");
+   129→  const [levels, setLevels] = React.useState<{ height: number; index: number }[]>([]);
+   130→  const [effectiveHeight, setEffectiveHeight] = React.useState<number | null>(null);
+   131→
+   132→  // --- Popover state (only one open at a time) ---
+   133→  const [openPopover, setOpenPopover] = React.useState<PopoverKind>(null);
+   134→  const popoverRefs = React.useRef<Array<HTMLDivElement | null>>([]);
+   135→
+   136→  // --- Skip intro ---
+   137→  const introWindow: SkipIntroWindow | null = React.useMemo(() => {
+   138→    if (skipIntro === true) return { start: 0, end: 30 };
+   139→    if (skipIntro === false || skipIntro == null) return null;
+   140→    return skipIntro;
+   141→  }, [skipIntro]);
+   142→  const [inIntro, setInIntro] = React.useState(false);
+   143→
+   144→  // Apply a quality selection to the underlying hls.js instance.
+   145→  const applyQuality = React.useCallback(
+   146→    (q: VideoQuality, lvls?: { height: number; index: number }[]) => {
+   147→      const hls = hlsRef.current;
+   148→      if (!hls) return;
+   149→      const useLevels = lvls ?? levels;
+   150→      if (q === "auto") {
+   151→        hls.currentLevel = -1;
+   152→        return;
+   153→      }
+   154→      const targetHeight = QUALITY_HEIGHTS[q];
+   155→      // Prefer an exact height match.
+   156→      const exact = useLevels.find((l) => l.height === targetHeight);
+   157→      if (exact) {
+   158→        hls.currentLevel = exact.index;
+   159→        return;
+   160→      }
+   161→      // Otherwise fall back to the closest available lower level, then lowest.
+   162→      const sortedDesc = [...useLevels].sort((a, b) => b.height - a.height);
+   163→      const lower = sortedDesc.find((l) => l.height <= targetHeight);
+   164→      const pick = lower ?? sortedDesc[sortedDesc.length - 1];
+   165→      if (pick) hls.currentLevel = pick.index;
+   166→    },
+   167→    [levels],
+   168→  );
+   169→
+   170→  React.useEffect(() => {
+   171→    const video = videoRef.current;
+   172→    if (!video) return;
+   173→    setLoading(true);
+   174→    setError(null);
+   175→    setEnded(false);
+   176→    setLevels([]);
+   177→    setEffectiveHeight(null);
+   178→
+   179→    let hls: Hls | null = null;
+   180→    if (kind === "hls") {
+   181→      if (video.canPlayType("application/vnd.apple.mpegurl")) {
+   182→        // Safari native HLS — no hls.js levels API available.
+   183→        video.src = src;
+   184→        setLoading(false);
+   185→      } else if (Hls.isSupported()) {
+   186→        hls = new Hls({ enableWorker: true, lowLatencyMode: false });
+   187→        hlsRef.current = hls;
+   188→        hls.loadSource(src);
+   189→        hls.attachMedia(video);
+   190→        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+   191→          setLoading(false);
+   192→          if (hls) {
+   193→            const lvls = hls.levels
+   194→              .map((l, i) => ({ height: l.height, index: i }))
+   195→              .filter((l) => l.height > 0);
+   196→            setLevels(lvls);
+   197→            applyQuality(selectedQuality, lvls);
+   198→          }
+   199→        });
+   200→        hls.on(Hls.Events.LEVEL_SWITCHED, (_e, data) => {
+   201→          if (hls) {
+   202→            const lvl = hls.levels[data.level];
+   203→            if (lvl) setEffectiveHeight(lvl.height);
+   204→          }
+   205→        });
+   206→        hls.on(Hls.Events.ERROR, (_e, data) => {
+   207→          if (data.fatal) {
+   208→            setError(`Playback error: ${data.details || data.type}`);
+   209→            setLoading(false);
+   210→          }
+   211→        });
+   212→      } else {
+   213→        setError("HLS not supported in this browser.");
+   214→        setLoading(false);
+   215→      }
+   216→    } else {
+   217→      video.src = src;
+   218→    }
+   219→
+   220→    return () => {
+   221→      if (hls) hls.destroy();
+   222→      hlsRef.current = null;
+   223→    };
+   224→    // Intentionally only re-init on src/kind change — re-running on quality
+   225→    // changes would restart playback. Quality is applied via applyQuality()
+   226→    // inside the MANIFEST_PARSED handler and the selectQuality() callback.
+   227→  }, [src, kind]);
+   228→
+   229→  // Initialise subtitle selection from the prop (default track → Off).
+   230→  React.useEffect(() => {
+   231→    if (subtitles && subtitles.length > 0) {
+   232→      const defIdx = subtitles.findIndex((s) => s.default);
+   233→      setSubtitleIdx(defIdx >= 0 ? defIdx : -1);
+   234→    } else {
+   235→      setSubtitleIdx(-1);
+   236→    }
+   237→  }, [subtitles]);
+   238→
+   239→  // Push subtitle mode changes to the underlying TextTracks.
+   240→  React.useEffect(() => {
+   241→    const v = videoRef.current;
+   242→    if (!v) return;
+   243→    const tracks = v.textTracks;
+   244→    for (let i = 0; i < tracks.length; i++) {
+   245→      tracks[i].mode = i === subtitleIdx ? "showing" : "disabled";
+   246→    }
+   247→  }, [subtitleIdx, subtitles]);
+   248→
+   249→  // Keep <video>.playbackRate in sync with state.
+   250→  React.useEffect(() => {
+   251→    const v = videoRef.current;
+   252→    if (v) v.playbackRate = playbackRate;
+   253→  }, [playbackRate]);
+   254→
+   255→  // Fullscreen change listener
+   256→  React.useEffect(() => {
+   257→    const onFs = () => setIsFs(!!document.fullscreenElement);
+   258→    document.addEventListener("fullscreenchange", onFs);
+   259→    return () => document.removeEventListener("fullscreenchange", onFs);
+   260→  }, []);
+   261→
+   262→  // Click-outside handler for popovers.
+   263→  React.useEffect(() => {
+   264→    if (!openPopover) return;
+   265→    const onDown = (e: MouseEvent) => {
+   266→      const target = e.target as Node | null;
+   267→      if (!target) return;
+   268→      const inside = popoverRefs.current.some((r) => r && r.contains(target));
+   269→      if (!inside) setOpenPopover(null);
+   270→    };
+   271→    document.addEventListener("mousedown", onDown);
+   272→    return () => document.removeEventListener("mousedown", onDown);
+   273→  }, [openPopover]);
+   274→
+   275→  const enterFullscreen = () => {
+   276→    const el = containerRef.current;
+   277→    if (!el) return;
+   278→    if (el.requestFullscreen) el.requestFullscreen();
+   279→  };
+   280→  const exitFullscreen = () => {
+   281→    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
+   282→  };
+   283→  const toggleFullscreen = () => (document.fullscreenElement ? exitFullscreen() : enterFullscreen());
+   284→
+   285→  const togglePlay = () => {
+   286→    const v = videoRef.current;
+   287→    if (!v) return;
+   288→    if (v.paused) {
+   289→      v.play().catch(() => {});
+   290→    } else {
+   291→      v.pause();
+   292→    }
+   293→  };
+   294→
+   295→  const seekBy = (sec: number) => {
+   296→    const v = videoRef.current;
+   297→    if (!v || !v.duration) return;
+   298→    v.currentTime = Math.max(0, Math.min(v.duration, v.currentTime + sec));
+   299→  };
+   300→
+   301→  const changeSpeed = (dir: -1 | 1) => {
+   302→    setPlaybackRate((cur) => {
+   303→      const idx = SPEEDS.indexOf(cur as (typeof SPEEDS)[number]);
+   304→      const baseIdx = idx >= 0 ? idx : SPEEDS.indexOf(1);
+   305→      const newIdx = Math.max(0, Math.min(SPEEDS.length - 1, baseIdx + dir));
+   306→      return SPEEDS[newIdx];
+   307→    });
+   308→  };
+   309→
+   310→  const selectQuality = (q: VideoQuality) => {
+   311→    setSelectedQuality(q);
+   312→    applyQuality(q);
+   313→    setOpenPopover(null);
+   314→  };
+   315→
+   316→  const isQualityAvailable = (q: Exclude<VideoQuality, "auto">): boolean => {
+   317→    const targetHeight = QUALITY_HEIGHTS[q];
+   318→    return levels.some((l) => l.height === targetHeight);
+   319→  };
+   320→
+   321→  // HD badge label: shows the effective playing quality.
+   322→  const hdBadgeLabel = React.useMemo(() => {
+   323→    if (selectedQuality !== "auto") {
+   324→      return QUALITY_LABELS[selectedQuality];
+   325→    }
+   326→    if (effectiveHeight) return heightToLabel(effectiveHeight);
+   327→    return "AUTO";
+   328→  }, [selectedQuality, effectiveHeight]);
+   329→
+   330→  // Keyboard shortcuts (only when player region is active)
+   331→  React.useEffect(() => {
+   332→    if (!playerActive) return;
+   333→    const onKey = (e: KeyboardEvent) => {
+   334→      const v = videoRef.current;
+   335→      if (!v) return;
+   336→      // Don't hijack modifier combos (Cmd/Ctrl/Alt) — let the browser handle them.
+   337→      if (e.metaKey || e.ctrlKey || e.altKey) return;
+   338→      switch (e.key.toLowerCase()) {
+   339→        case " ":
+   340→        case "k":
+   341→          e.preventDefault();
+   342→          togglePlay();
+   343→          break;
+   344→        case "arrowleft":
+   345→          e.preventDefault();
+   346→          seekBy(-5);
+   347→          break;
+   348→        case "arrowright":
+   349→          e.preventDefault();
+   350→          seekBy(5);
+   351→          break;
+   352→        case "j":
+   353→          e.preventDefault();
+   354→          seekBy(-10);
+   355→          break;
+   356→        case "l":
+   357→          e.preventDefault();
+   358→          seekBy(10);
+   359→          break;
+   360→        case "f":
+   361→          e.preventDefault();
+   362→          toggleFullscreen();
+   363→          break;
+   364→        case "m":
+   365→          e.preventDefault();
+   366→          setMuted((m) => {
+   367→            if (v) v.muted = !m;
+   368→            return !m;
+   369→          });
+   370→          break;
+   371→        case "n":
+   372→          if (hasNext && onEnded && ended) {
+   373→            e.preventDefault();
+   374→            onEnded();
+   375→          }
+   376→          break;
+   377→        case "<":
+   378→          e.preventDefault();
+   379→          changeSpeed(-1);
+   380→          break;
+   381→        case ">":
+   382→          e.preventDefault();
+   383→          changeSpeed(1);
+   384→          break;
+   385→        case "escape":
+   386→          if (openPopover) {
+   387→            e.preventDefault();
+   388→            setOpenPopover(null);
+   389→          }
+   390→          break;
+   391→      }
+   392→    };
+   393→    window.addEventListener("keydown", onKey);
+   394→    return () => window.removeEventListener("keydown", onKey);
+   395→  }, [playerActive, hasNext, ended, onEnded, openPopover]);
+   396→
+   397→  const togglePopover = (k: PopoverKind) =>
+   398→    setOpenPopover((cur) => (cur === k ? null : k));
+   399→
+   400→  const popoverItemCls = (active: boolean) =>
+   401→    cn(
+   402→      "flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-white/80 transition-colors hover:bg-white/10",
+   403→      active && "bg-primary/20 text-primary",
+   404→    );
+   405→
+   406→  return (
+   407→    <div
+   408→      ref={containerRef}
+   409→      className={cn("group relative aspect-video w-full overflow-hidden rounded-xl bg-black", className)}
+   410→      onMouseEnter={() => setPlayerActive(true)}
+   411→      onMouseLeave={() => {
+   412→        setPlayerActive(false);
+   413→        setOpenPopover(null);
+   414→      }}
+   415→      onFocus={() => setPlayerActive(true)}
+   416→      onBlur={() => setPlayerActive(false)}
+   417→      tabIndex={0}
+   418→    >
+   419→      <video
+   420→        ref={videoRef}
+   421→        poster={poster}
+   422→        autoPlay={autoPlay}
+   423→        muted={muted}
+   424→        playsInline
+   425→        controls={false}
+   426→        className="h-full w-full"
+   427→        onLoadedData={() => setLoading(false)}
+   428→        onPlay={() => { setPlaying(true); setEnded(false); }}
+   429→        onPause={() => setPlaying(false)}
+   430→        onEnded={() => {
+   431→          setEnded(true);
+   432→          setPlaying(false);
+   433→          onEnded?.();
+   434→        }}
+   435→        onError={() => {
+   436→          setError("Failed to load stream.");
+   437→          setLoading(false);
+   438→        }}
+   439→        onTimeUpdate={(e) => {
+   440→          const v = e.currentTarget;
+   441→          if (v.duration && onProgress) {
+   442→            onProgress((v.currentTime / v.duration) * 100);
+   443→          }
+   444→          if (introWindow) {
+   445→            const inside = v.currentTime >= introWindow.start && v.currentTime < introWindow.end;
+   446→            setInIntro((prev) => (prev !== inside ? inside : prev));
+   447→          }
+   448→        }}
+   449→      >
+   450→        {subtitles?.map((s, i) => (
+   451→          <track
+   452→            key={`${s.lang}-${i}-${s.url}`}
+   453→            kind="subtitles"
+   454→            src={s.url}
+   455→            srcLang={s.lang}
+   456→            label={s.label}
+   457→            default={i === subtitleIdx && subtitleIdx >= 0}
+   458→          />
+   459→        ))}
+   460→      </video>
+   461→
+   462→      {/* Skip Intro button — slides in from the right while inside the intro window */}
+   463→      <AnimatePresence>
+   464→        {inIntro && introWindow && (
+   465→          <motion.button
+   466→            type="button"
+   467→            initial={{ opacity: 0, x: 48 }}
+   468→            animate={{ opacity: 1, x: 0 }}
+   469→            exit={{ opacity: 0, x: 48 }}
+   470→            transition={{ duration: 0.25, ease: "easeOut" }}
+   471→            onClick={() => {
+   472→              const v = videoRef.current;
+   473→              if (v) v.currentTime = introWindow.end;
+   474→              setInIntro(false);
+   475→            }}
+   476→            className="absolute bottom-24 right-4 z-30 inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-xs font-bold text-primary-foreground shadow-xl shadow-primary/30"
+   477→            aria-label="Skip intro"
+   478→          >
+   479→            <SkipForward className="h-4 w-4" />
+   480→            Skip Intro
+   481→          </motion.button>
+   482→        )}
+   483→      </AnimatePresence>
+   484→
+   485→      {/* Center play/pause click target — toggles play, hides on fullscreen native controls */}
+   486→      <button
+   487→        onClick={togglePlay}
+   488→        aria-label={playing ? "Pause" : "Play"}
+   489→        className="absolute inset-0 flex items-center justify-center bg-transparent"
+   490→      >
+   491→        {!playing && !loading && !error && (
+   492→          <span className="pointer-events-none flex h-16 w-16 items-center justify-center rounded-full bg-black/60 text-white opacity-0 backdrop-blur transition-opacity duration-200 group-hover:opacity-100">
+   493→            <Play className="h-7 w-7 translate-x-0.5 fill-white" />
+   494→          </span>
+   495→        )}
+   496→      </button>
+   497→
+   498→      {loading && !error && (
+   499→        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40">
+   500→          <div className="flex items-center gap-2 rounded-full bg-black/70 px-4 py-2 text-sm text-white backdrop-blur">
+   501→            <Loader2 className="h-4 w-4 animate-spin" />
+   502→            Buffering stream…
+   503→          </div>
+   504→        </div>
+   505→      )}
+   506→
+   507→      {error && (
+   508→        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/80 p-6 text-center">
+   509→          <AlertCircle className="h-10 w-10 text-destructive" />
+   510→          <div className="max-w-sm text-sm text-white/90">{error}</div>
+   511→          <p className="max-w-sm text-xs text-white/50">
+   512→            Try a different source from the selector. The native resolver falls back to
+   513→            a scraper demo stream when no debrid provider resolves the title.
+   514→          </p>
+   515→        </div>
+   516→      )}
+   517→
+   518→      {/* Bottom control bar — always visible at lower opacity, brightens on hover */}
+   519→      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-3 pb-3 pt-12 opacity-70 transition-opacity duration-200 group-hover:opacity-100">
+   520→        <button
+   521→          onClick={togglePlay}
+   522→          className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white backdrop-blur transition-colors hover:bg-white/20"
+   523→          aria-label={playing ? "Pause" : "Play"}
+   524→        >
+   525→          {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 translate-x-0.5" />}
+   526→        </button>
+   527→        <button
+   528→          onClick={() => seekBy(-10)}
+   529→          className="pointer-events-auto hidden h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white backdrop-blur transition-colors hover:bg-white/20 sm:flex"
+   530→          aria-label="Rewind 10s"
+   531→          title="Rewind 10s (J)"
+   532→        >
+   533→          <Rewind className="h-4 w-4" />
+   534→        </button>
+   535→        <button
+   536→          onClick={() => seekBy(10)}
+   537→          className="pointer-events-auto hidden h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white backdrop-blur transition-colors hover:bg-white/20 sm:flex"
+   538→          aria-label="Forward 10s"
+   539→          title="Forward 10s (L)"
+   540→        >
+   541→          <FastForward className="h-4 w-4" />
+   542→        </button>
+   543→
+   544→        {hasNext && (
+   545→          <button
+   546→            onClick={() => onEnded?.()}
+   547→            className="pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary/90 px-3 text-xs font-bold text-primary-foreground backdrop-blur transition-colors hover:bg-primary"
+   548→            aria-label={`Next episode${nextLabel ? ` (${nextLabel})` : ""}`}
+   549→            title={`Next episode (N)${nextLabel ? ` — ${nextLabel}` : ""}`}
+   550→          >
+   551→            <SkipForward className="h-3.5 w-3.5" />
+   552→            <span className="hidden sm:inline">Next</span>
+   553→            {nextLabel && <span className="hidden text-[10px] font-medium opacity-80 md:inline">{nextLabel}</span>}
+   554→          </button>
+   555→        )}
+   556→
+   557→        <div className="ml-auto flex items-center gap-2">
+   558→          <span className="pointer-events-none hidden text-[10px] font-semibold uppercase tracking-wider text-white/70 lg:inline">
+   559→            {playerActive ? "Space · ←→ · F · M · N · < >" : ""}
+   560→          </span>
+   561→
+   562→          {/* Playback speed — hidden on mobile (<640px) */}
+   563→          <div
+   564→            ref={(el) => { popoverRefs.current[0] = el; }}
+   565→            className="relative hidden sm:block"
+   566→          >
+   567→            <button
+   568→              onClick={() => togglePopover("speed")}
+   569→              className={cn(
+   570→                "pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-lg bg-white/10 px-2.5 text-white backdrop-blur transition-colors hover:bg-white/20",
+   571→                openPopover === "speed" && "bg-white/20",
+   572→                playbackRate !== 1 && "text-primary",
+   573→              )}
+   574→              aria-label={`Playback speed: ${playbackRate}x`}
+   575→              title="Playback speed (< >)"
+   576→            >
+   577→              <Gauge className="h-4 w-4" />
+   578→              <span className="text-[11px] font-bold">{playbackRate}x</span>
+   579→            </button>
+   580→            {openPopover === "speed" && (
+   581→              <div className="absolute bottom-12 right-0 z-30 w-44 rounded-xl border border-white/15 bg-black/85 p-1.5 backdrop-blur-xl shadow-2xl">
+   582→                <div className="px-3 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/50">
+   583→                  Speed
+   584→                </div>
+   585→                {SPEEDS.map((s) => (
+   586→                  <button
+   587→                    key={s}
+   588→                    onClick={() => {
+   589→                      setPlaybackRate(s);
+   590→                      setOpenPopover(null);
+   591→                    }}
+   592→                    className={popoverItemCls(playbackRate === s)}
+   593→                  >
+   594→                    <span>{s}x</span>
+   595→                    {playbackRate === s && <span className="text-primary">●</span>}
+   596→                  </button>
+   597→                ))}
+   598→              </div>
+   599→            )}
+   600→          </div>
+   601→
+   602→          {/* Quality selector — HLS only, hidden on mobile (<640px) */}
+   603→          {kind === "hls" && (
+   604→            <div
+   605→              ref={(el) => { popoverRefs.current[1] = el; }}
+   606→              className="relative hidden sm:block"
+   607→            >
+   608→              <button
+   609→                onClick={() => togglePopover("quality")}
+   610→                className={cn(
+   611→                  "pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-lg bg-white/10 px-2.5 text-white backdrop-blur transition-colors hover:bg-white/20",
+   612→                  openPopover === "quality" && "bg-white/20",
+   613→                  selectedQuality !== "auto" && "text-primary",
+   614→                )}
+   615→                aria-label={`Quality: ${hdBadgeLabel}`}
+   616→                title="Stream quality"
+   617→              >
+   618→                <Settings2 className="h-4 w-4" />
+   619→                <span className="text-[10px] font-bold">{hdBadgeLabel}</span>
+   620→              </button>
+   621→              {openPopover === "quality" && (
+   622→                <div className="absolute bottom-12 right-0 z-30 w-44 rounded-xl border border-white/15 bg-black/85 p-1.5 backdrop-blur-xl shadow-2xl">
+   623→                  <div className="px-3 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/50">
+   624→                    Quality
+   625→                  </div>
+   626→                  <button
+   627→                    onClick={() => selectQuality("auto")}
+   628→                    className={popoverItemCls(selectedQuality === "auto")}
+   629→                  >
+   630→                    <span>Auto</span>
+   631→                    {selectedQuality === "auto" && <span className="text-primary">●</span>}
+   632→                  </button>
+   633→                  {QUALITY_ORDER.map((q) => {
+   634→                    const avail = isQualityAvailable(q);
+   635→                    return (
+   636→                      <button
+   637→                        key={q}
+   638→                        disabled={!avail}
+   639→                        onClick={() => avail && selectQuality(q)}
+   640→                        className={
+   641→                          avail
+   642→                            ? popoverItemCls(selectedQuality === q)
+   643→                            : "flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-white/30"
+   644→                        }
+   645→                      >
+   646→                        <span>{QUALITY_LABELS[q]}</span>
+   647→                        {avail ? (
+   648→                          selectedQuality === q ? <span className="text-primary">●</span> : null
+   649→                        ) : (
+   650→                          <span className="text-white/30">—</span>
+   651→                        )}
+   652→                      </button>
+   653→                    );
+   654→                  })}
+   655→                </div>
+   656→              )}
+   657→            </div>
+   658→          )}
+   659→
+   660→          <button
+   661→            onClick={() => {
+   662→              const v = videoRef.current;
+   663→              if (!v) return;
+   664→              v.muted = !muted;
+   665→              setMuted((m) => !m);
+   666→            }}
+   667→            className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white backdrop-blur transition-colors hover:bg-white/20"
+   668→            aria-label={muted ? "Unmute" : "Mute"}
+   669→            title={muted ? "Unmute (M)" : "Mute (M)"}
+   670→          >
+   671→            {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+   672→          </button>
+   673→
+   674→          {/* Subtitles / CC */}
+   675→          <div
+   676→            ref={(el) => { popoverRefs.current[2] = el; }}
+   677→            className="relative"
+   678→          >
+   679→            <button
+   680→              onClick={() => togglePopover("subtitles")}
+   681→              className={cn(
+   682→                "pointer-events-auto flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white backdrop-blur transition-colors hover:bg-white/20",
+   683→                openPopover === "subtitles" && "bg-white/20",
+   684→                subtitleIdx >= 0 && "bg-primary/90 text-primary-foreground hover:bg-primary",
+   685→              )}
+   686→              aria-label={subtitleIdx >= 0 ? "Subtitles on" : "Subtitles off"}
+   687→              title="Subtitles (CC)"
+   688→            >
+   689→              <Captions className="h-4 w-4" />
+   690→            </button>
+   691→            {openPopover === "subtitles" && (
+   692→              <div className="absolute bottom-12 right-0 z-30 w-44 rounded-xl border border-white/15 bg-black/85 p-1.5 backdrop-blur-xl shadow-2xl">
+   693→                <div className="px-3 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/50">
+   694→                  Subtitles
+   695→                </div>
+   696→                <button
+   697→                  onClick={() => {
+   698→                    setSubtitleIdx(-1);
+   699→                    setOpenPopover(null);
+   700→                  }}
+   701→                  className={popoverItemCls(subtitleIdx === -1)}
+   702→                >
+   703→                  <span>Off</span>
+   704→                  {subtitleIdx === -1 && <span className="text-primary">●</span>}
+   705→                </button>
+   706→                {subtitles?.map((s, i) => (
+   707→                  <button
+   708→                    key={`${s.lang}-${i}`}
+   709→                    onClick={() => {
+   710→                      setSubtitleIdx(i);
+   711→                      setOpenPopover(null);
+   712→                    }}
+   713→                    className={popoverItemCls(subtitleIdx === i)}
+   714→                  >
+   715→                    <span className="truncate">{s.label}</span>
+   716→                    {subtitleIdx === i && <span className="text-primary">●</span>}
+   717→                  </button>
+   718→                ))}
+   719→              </div>
+   720→            )}
+   721→          </div>
+   722→
+   723→          <button
+   724→            onClick={toggleFullscreen}
+   725→            className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white backdrop-blur transition-colors hover:bg-white/20"
+   726→            aria-label={isFs ? "Exit fullscreen" : "Fullscreen"}
+   727→            title={isFs ? "Exit fullscreen (F)" : "Fullscreen (F)"}
+   728→          >
+   729→            {isFs ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+   730→          </button>
+   731→        </div>
+   732→      </div>
+   733→
+   734→      {/* "Up next" toast when media ends and a next episode is available */}
+   735→      {ended && hasNext && (
+   736→        <div className="pointer-events-none absolute bottom-20 right-4 z-10 flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-primary-foreground shadow-xl shadow-primary/30 overlay-fade">
+   737→          <SkipForward className="h-4 w-4" />
+   738→          <span>Up next: {nextLabel ?? "Next episode"}</span>
+   739→        </div>
+   740→      )}
+   741→    </div>
+   742→  );
+   743→}
+   744→

@@ -331,6 +331,11 @@
     animation: pulse-dot 1.6s ease-in-out infinite;
   }
 
+  /* Subtle pulse for donut chart center count */
+  .animate-pulse-subtle {
+    animation: pulse-subtle 2.4s ease-in-out infinite;
+  }
+
   /* Topbar scan line decoration (static) */
   .topbar-scan-line {
     background: linear-gradient(
@@ -405,7 +410,29 @@
     border: 1px solid oklch(1 0 0 / 6%);
     box-shadow: 0 8px 32px oklch(0 0 0 / 40%), inset 0 1px 0 oklch(1 0 0 / 4%);
   }
-}
+
+  /* Detail hero sparkle particles — 3 gold dots that float slowly */
+  .detail-sparkle-1 {
+    top: 15%;
+    left: 20%;
+    animation: detail-sparkle-float-1 12s ease-in-out infinite;
+  }
+  .detail-sparkle-2 {
+    top: 40%;
+    right: 15%;
+    animation: detail-sparkle-float-2 16s ease-in-out infinite;
+  }
+  .detail-sparkle-3 {
+    bottom: 30%;
+    left: 60%;
+    animation: detail-sparkle-float-3 14s ease-in-out infinite;
+  }
+
+  /* Detail poster wrap — dramatic shadow + gold border glow on hover */
+  .detail-poster-wrap {
+    transition: box-shadow 300ms ease-out, ring-color 300ms ease-out;
+  }
+};
 
 @keyframes overlay-fade {
   0% { opacity: 0; backdrop-filter: blur(0); }
@@ -432,10 +459,58 @@
   50% { opacity: 0.5; transform: scale(0.85); }
 }
 
+@keyframes pulse-subtle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
 @keyframes float-slow {
   0%, 100% { transform: translateY(0) translateX(0); }
   33% { transform: translateY(-12px) translateX(6px); }
   66% { transform: translateY(8px) translateX(-4px); }
+}
+
+@keyframes detail-sparkle-float-1 {
+  0%, 100% { transform: translate(0, 0); opacity: 0.6; }
+  25% { transform: translate(30px, -20px); opacity: 0.9; }
+  50% { transform: translate(-10px, 15px); opacity: 0.5; }
+  75% { transform: translate(20px, 10px); opacity: 0.8; }
+}
+
+@keyframes detail-sparkle-float-2 {
+  0%, 100% { transform: translate(0, 0); opacity: 0.5; }
+  30% { transform: translate(-25px, 18px); opacity: 0.8; }
+  60% { transform: translate(15px, -25px); opacity: 0.6; }
+  80% { transform: translate(-10px, -10px); opacity: 0.9; }
+}
+
+@keyframes detail-sparkle-float-3 {
+  0%, 100% { transform: translate(0, 0); opacity: 0.7; }
+  20% { transform: translate(20px, 15px); opacity: 0.5; }
+  50% { transform: translate(-20px, -10px); opacity: 0.9; }
+  70% { transform: translate(10px, -20px); opacity: 0.6; }
+}
+
+/* Corsair shimmer text animation — used by IframeLoader and branded elements */
+@keyframes corsair-shimmer {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+.corsair-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.5) 0%,
+    rgba(255, 255, 255, 0.8) 25%,
+    oklch(0.83 0.14 95) 50%,
+    rgba(255, 255, 255, 0.8) 75%,
+    rgba(255, 255, 255, 0.5) 100%
+  );
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: corsair-shimmer 3s linear infinite;
 }
 
 /* Framer-motion friendly focus ring */
@@ -454,7 +529,7 @@
   font-family: var(--font-geist-sans), system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
   font-size: 1.05em;
   line-height: 1.3;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.5);
   border-radius: 2px;
   padding: 0.1em 0.35em;
 }

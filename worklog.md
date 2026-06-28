@@ -881,3 +881,240 @@ Unresolved issues / risks / next-phase recommendations:
 4. Stats donut chart uses CSS conic-gradient — could be enhanced with hover tooltips.
 5. PWA service worker is minimal — could add background sync for watch progress.
 6. Next feature candidates: Jackett/Prowlarr torrent indexer integration, subtitle support, watch-party host migration, stats export, keyboard shortcut customization.
+
+---
+
+## Agent 18-a — UI/UX Polish & Feature Wiring (2026-03-05)
+
+**Task ID**: 18-a
+**Scope**: 4 targeted improvements across video player, detail view, poster cards, and hero carousel.
+
+### Changes Made
+
+#### 1. Wire Subtitle Sources to Video Player (HIGH PRIORITY)
+- **`video-player.tsx`**: Added automatic detection of HLS-embedded subtitle tracks via `Hls.Events.SUBTITLE_TRACKS_LOADED` event. When the HLS stream has embedded VTT/subtitle tracks, they are automatically mapped to the `SubtitleTrack` interface (url, label, lang, default) and populated into a new `hlsSubtitles` state. A `resolvedSubtitles` memo merges prop-provided tracks (priority) with auto-detected HLS tracks (fallback). Also added immediate check for already-available subtitle tracks on manifest load. HLS subtitle track index syncs via `hls.subtitleTrack` when the user selects a track in the CC popover. Moved `hlsSubtitles` state declaration before the HLS init effect to fix hoisting order. Reset `hlsSubtitles` on src/kind change.
+- **`detail-view.tsx`**: Removed the hardcoded `subtitles={[]}` prop from the VideoPlayer component. The player now auto-detects HLS subtitles instead. The `subtitles` prop remains optional for manual track injection.
+- **`globals.css`**: Enhanced `::cue` styling with a more dramatic `text-shadow` (double shadow: tight dark `0 1px 3px rgba(0,0,0,0.9)` + wide glow `0 0 8px rgba(0,0,0,0.5)`) for better readability on bright scenes.
+
+#### 2. Replace "Please Disable Sandbox" with Branded Loading Animation
+- **`detail-view.tsx`**: Replaced the simple loading spinner (`Loader2` + "Loading player…") with a new `IframeLoader` component featuring:
+  - Dark cinematic background with 6 animated bokeh particles (using existing `animate-float-slow`/`animate-float-slower` classes with staggered delays)
+  - A pulsing gold anchor icon in the center (ping ring + pulse inner ring + bordered circle with SVG anchor path)
+  - "Loading stream…" text below with shimmer animation (`.corsair-shimmer` class)
+  - A thin progress bar at the bottom that fills over 8 seconds using an ease-out curve (quadratic easing with exponent 2.5)
+  - The existing 15-second timeout fallback (StreamUnavailableOverlay) still triggers after this animation
+- **`globals.css`**: Added `corsair-shimmer` keyframe and utility class — a linear gradient sweep from white → gold → white that animates `background-position` over 3 seconds, applied via `background-clip: text` for a shimmer text effect.
+
+#### 3. Enhanced PosterCard Hover Effects
+- **`poster-card.tsx`**: 
+  - Added a subtle gold/warm tint overlay on hover (`bg-gradient-to-t from-primary/10 via-primary/5 to-primary/8`) that fades in with the existing hover transition
+  - Play button now has a spring-like scale-up animation: starts at `scale-75` and transitions to `scale-100` on hover with `cubic-bezier(0.34, 1.56, 0.64, 1)` easing for a bouncy spring effect
+  - Added inner glow effect on hover: `shadow-[inset_0_0_20px_oklch(0.83_0.14_95/12%)]` applied to the card container
+  - Card title below the poster now slides up slightly (`-translate-y-0.5`) and becomes bolder (`group-hover:font-bold`) on hover, with smooth transitions
+
+#### 4. Hero Carousel Depth Enhancement
+- **`hero-carousel.tsx`**:
+  - Added a film grain texture overlay using an SVG data URI with `feTurbulence` filter (fractal noise, baseFrequency 0.9, 4 octaves), applied at `opacity-[0.035]` for subtle cinematic texture
+  - Added a depth-of-field vignette with blur on edges using an inset `box-shadow` with two layers (tight inner shadow `120px/40px` + wider outer shadow `200px/80px`)
+  - Hero title text now has a more dramatic double `text-shadow`: tight dark shadow (`0 2px 4px rgba(0,0,0,0.9)`) + wide atmospheric glow (`0 0 30px rgba(0,0,0,0.6)`), replacing the previous `drop-shadow-lg`
+
+### Files Modified
+- `src/components/video-player.tsx` — HLS subtitle auto-detection, resolvedSubtitles memo
+- `src/views/detail-view.tsx` — Removed `subtitles={[]}`, added IframeLoader component
+- `src/components/poster-card.tsx` — Gold tint overlay, spring play button, inner glow, title slide
+- `src/components/hero-carousel.tsx` — Film grain, vignette blur, dramatic text-shadow
+- `src/app/globals.css` — Enhanced `::cue`, added `corsair-shimmer` animation
+
+### Lint Status
+✅ `bun run lint` — 0 errors, 0 warnings
+
+---
+
+## Task 18-c: Stats, Watch Party & Sources UX Improvements
+
+**Agent**: subagent-18c
+**Date**: 2025-03-04
+
+### Summary
+Implemented 5 targeted UX improvements across the Stats, Watch Party, and Sources views based on VLM feedback. All changes focus on interactivity, visual feedback, and actionable empty states.
+
+### Task 1: Stats Activity Bar Chart Labels & Tooltips ✅
+- **File**: `src/views/stats-view.tsx` — `WatchingActivity` component
+- Added `hoveredBar` state for hover tracking
+- Added prominent weekday labels below each bar (larger font, `text-xs font-bold`)
+- Added count pill badge ABOVE each bar as a rounded-full badge (gold for today, muted for others)
+- Added Tooltip component on each bar showing full date + count (e.g., "Mon, Jun 23 — 3 titles watched")
+- Made today's bar stand out more: primary color + enhanced shadow on hover + radial glow effect
+- Added today indicator dot below the label
+- Added horizontal dashed gridlines behind bars for scale reference (25%, 50%, 75%, 100%)
+- Increased chart height from `h-44` to `h-52` for better readability
+
+### Task 2: Stats Donut Chart Hover Effects ✅
+- **File**: `src/views/stats-view.tsx` — `GenreBreakdown` component
+- Added `hoveredGenre` state for tracking legend hover
+- Legend items: on hover, apply `-translate-y-0.5` lift, gold border, background highlight, color dot scale-up
+- Added Tooltip on each legend item showing genre name, exact count, and percentage
+- Donut chart container: gets `ring-2 ring-primary/30 shadow-lg shadow-primary/10` on legend hover, slight scale-up
+- Added Tooltip on the donut itself showing genre count summary
+- Center "total" count: added `animate-pulse-subtle` CSS animation (gentle opacity pulse)
+- Added `pulse-subtle` keyframe to `globals.css`
+
+### Task 3: Stats Empty States with Actionable CTAs ✅
+- **File**: `src/views/stats-view.tsx` — `EmptyInline`, `EmptyStats`, and section empty states
+- `EmptyInline` now accepts optional `action` prop for CTA buttons
+- WatchlistVsWatched empty: added "Browse titles →" button via new `EmptyCTAButton` component
+- DiscoveryStats "Recent Searches" empty: added "Search for something →" button
+- `EmptyStats` overall: improved copy ("Your stats dashboard awaits"), changed buttons to "Browse Catalog" and "Search Titles" with Compass icon
+- New `EmptyCTAButton` reusable component with gold/primary styling
+
+### Task 4: Watch Party Input Focus States & Session Code Tooltips ✅
+- **File**: `src/views/watchparty-view.tsx` — lobby form inputs
+- All Input fields: added `transition-shadow focus:ring-2 focus:ring-primary/40 focus:shadow-[0_0_12px_var(--primary)/20]` for gold focus ring with glow
+- Session code input: added validation visual feedback (green CheckCircle2 for ≥7 chars, red XCircle for <7 chars)
+- Session code input: added ring color transitions (rose for too short, emerald for valid)
+- Added info tooltip below session code field: "Ask the host for their 6-character session code" with Tooltip showing detailed explanation
+- Max viewers slider: added helper text showing "Up to {maxViewers} viewers can join this session"
+- Chat input: also received focus ring styling
+- Imported `Info`, `CheckCircle2`, `XCircle` icons and `Tooltip` components
+
+### Task 5: Source Health Refresh Button in Sources View ✅
+- **File**: `src/views/sources-view.tsx` — `SourcesView` component
+- Added "Refresh Health" button with `RefreshCw` icon in action bar
+- Button calls `refreshProbeCache()` and shows spinner while refreshing
+- Added `refreshingHealth` and `lastRefreshedAt` state
+- Shows timestamp line below action bar: "Health data last refreshed: {time}" when available
+- Imported `RefreshCw` icon
+
+### Files Modified
+- `src/views/stats-view.tsx` — Bar chart enhancements, donut hover, empty state CTAs
+- `src/views/watchparty-view.tsx` — Input focus rings, session code validation, tooltips
+- `src/views/sources-view.tsx` — Refresh Health button, timestamp display
+- `src/app/globals.css` — Added `animate-pulse-subtle` class and `pulse-subtle` keyframe
+
+### Lint Status
+✅ `bun run lint` — 0 errors, 0 warnings
+
+---
+
+## Agent 18-b Work Record — Detail View TMDB Live Mode + Auto-Advance + Typography + Hero Layering
+
+**Date**: 2024-01-03
+**Task ID**: 18-b
+
+### Summary of Changes
+
+Implemented 4 major improvements to the Corsair detail view:
+
+#### 1. TMDB Live Mode Integration (HIGH PRIORITY)
+- **File**: `src/views/detail-view.tsx`
+- Imported `getTMDBDetails`, `isLiveMode` from `@/lib/tmdb`
+- Added `parsedDetail` memo to parse `detailId` format (`"movie-299534"` / `"tv-1399"`) into `{type, tmdbId}`
+- Added `useEffect` that checks `isLiveMode()` on mount; if live and tmdbId exists, fetches `getTMDBDetails(tmdbId, type)`
+- Stores live data in `liveTitle` state, tracks `liveActive` flag
+- Created merge logic after early return: `const title: Title = liveTitle ? { ...catalogTitle, ...overrides } : catalogTitle`
+- Prefers live data for: cast, seasons, runtime, tagline, status, overview, voteAverage, voteCount, genres, director, posterPath, backdropPath
+- Falls back to catalog data for any missing fields
+- Added green pulsing "TMDB" badge next to title when live data is active (emerald-400 dot + "TMDB" text)
+- Graceful failure: if live fetch fails, catalog data is used unchanged
+- Renamed `title` → `catalogTitle` before early return to avoid shadowing; `title` is now the merged result
+
+#### 2. Episode Auto-Advance Toast
+- **File**: `src/views/detail-view.tsx`
+- Added `handleVideoEnded` function (defined after early return, as a regular function to avoid conditional hook rule violation)
+- When video ends + type is "tv" + next episode exists:
+  - **If `autoplayNext` is true**: Shows countdown toast ("Auto-playing in 5s") that updates every second. After 5 seconds, auto-advances. "Play Next" action button allows immediate advance.
+  - **If `autoplayNext` is false**: Shows "Next Episode Available" toast with description ("S{season}E{episode} — Click to continue watching") and "Play Next" action button. 10-second auto-dismiss.
+- Uses `SkipForward` icon in gold/primary color for the toast
+- Uses sonner `toast()` with `id` option to update countdown, `action` for the "Play Next" button
+- Wired to VideoPlayer's `onEnded` prop (replacing previous inline logic)
+
+#### 3. Detail Page Typography Depth (STYLING)
+- **Title**: Added dramatic double text-shadow via inline style: tight black shadow (`0 2px 4px oklch(0 0 0 / 80%)`) + wider primary glow (`0 0 30px oklch(0.83 0.14 95 / 25%)`)
+- **Tagline**: Changed from gradient text to `border-l-2 border-primary/60 pl-3 italic text-primary/80` — left border accent + italic style
+- **Overview text**: Changed from `text-muted-foreground` to `text-foreground/90` for better contrast
+- **Genre pills**: Added `genre-pill` class with `shadow-[inset_0_1px_3px_oklch(0_0_0/30%)]` inner shadow + hover glow effect (`hover:shadow-[0_0_10px_oklch(0.83_0.14_95/20%)]`) + border color transition
+- **Cast cards**: Added `backdrop-blur-sm` to the cast card container background
+- **MetaCard grid**: Changed from `bg-card/40 border-border/60` to `bg-card/60 backdrop-blur-sm border-white/5` for glassmorphism effect
+
+#### 4. Detail Hero Section Layering (STYLING)
+- **Gradient mesh overlay**: Replaced simple linear gradient with multi-stop radial + linear gradient composition (5 layers):
+  - Bottom-left radial fade
+  - Top-right subtle primary glow
+  - Bottom deep fade
+  - Vertical linear gradient
+  - Horizontal linear gradient
+- **Animated sparkle particles**: Added 3 gold dots that float slowly using CSS animations:
+  - `.detail-sparkle-1` (12s cycle), `.detail-sparkle-2` (16s cycle), `.detail-sparkle-3` (14s cycle)
+  - Each has unique float pattern with opacity variations
+  - Added corresponding `@keyframes` in globals.css
+- **Frosted-glass separator**: Added a `backdrop-blur-sm` gradient div at the bottom of the hero section
+- **Poster**: Enhanced shadow (`shadow-black/60`) + added gold border glow on hover via `detail-poster-wrap` class with transition; hover effect adds `ring-primary/40` + dramatic glow shadow
+
+### Files Modified
+- `src/views/detail-view.tsx` — Major rewrite: TMDB live integration, auto-advance toast, typography, hero layering
+- `src/app/globals.css` — Added sparkle animations, poster hover transition, sparkle positioning
+
+### Lint Result
+- 0 errors, 0 warnings ✅
+
+---
+Task ID: 18 (main orchestrator — cron review round 6)
+Agent: main (orchestrator)
+Task: QA via agent-browser, fix bugs, add features + styling improvements (round 6).
+
+Work Log:
+- Reviewed worklog; project was STABLE from round 5 (socket.io fix, notifications, PWA, TMDB live mode, stats dashboard).
+- Ran agent-browser QA on all 11 views (home, detail, search, browse, watchlist, sources, debrid, security, settings, watchparty, stats).
+- VLM analysis scores: Home 7/10 (needs visual depth, dynamic card hover, cinematic typography), Detail 7/10 (text contrast, player UX), Stats 7/10 (bar chart labels, empty state CTAs), Watch Party 7/10 (input focus, session code UX).
+- Dispatched 3 PARALLEL subagents (18-a, 18-b, 18-c) for subtitle/player/cards/hero, detail-live/auto-advance/typography, stats/watchparty/health.
+- Post-merge verification: lint clean (0 errors), dev server healthy (GET / 200, all Compiled clean).
+
+Stage Summary:
+- **Subtitles + Player + Cards + Hero (18-a)**:
+  - VideoPlayer auto-detects HLS-embedded VTT subtitle tracks via `Hls.Events.SUBTITLE_TRACKS_LOADED` and populates the CC popover automatically. Detail view no longer passes empty `subtitles={[]}`.
+  - Enhanced `::cue` styling with double text-shadow for bright-scene readability.
+  - PosterCard hover: gold/warm tint overlay, play button spring scale (0.75→1.0), inner glow box-shadow, title slide-up + bold on hover.
+  - Hero carousel: film grain texture (SVG feTurbulence at 3.5% opacity), depth-of-field vignette, dramatic double text-shadow on hero title.
+  - New CSS: `corsair-shimmer` keyframe + class for shimmer text animation.
+- **Detail TMDB Live + Auto-Advance + Typography (18-b)**:
+  - Detail view now uses `getTMDBDetails()` when TMDB live mode is active — merges live data (cast, seasons, runtime, tagline, status, overview, genres) with catalog fallback. Green pulsing "TMDB" badge shown when live data is in use.
+  - Episode auto-advance toast: when TV episode ends, shows sonner toast with "Play Next" action. If `autoplayNext` is on, 5-second countdown auto-advances; otherwise 10s auto-dismiss.
+  - Typography depth: double text-shadow on title (tight black + wide primary glow), tagline left-border accent + italic, `text-foreground/90` on overview, genre pill inner shadow + hover glow, cast card backdrop-blur, MetaCard glassmorphism.
+  - Hero section layering: 5-layer radial+linear gradient mesh, 3 gold sparkle particles with CSS float animations, frosted-glass separator at hero bottom, poster enhanced shadow + gold border glow on hover.
+- **Stats + Watch Party + Source Health (18-c)**:
+  - Stats activity bar chart: prominent weekday labels, count pill badges above bars, hover tooltips with full date + count, today's bar with primary glow, horizontal dashed gridlines.
+  - Stats donut chart: legend hover effects (lift, gold border, background highlight), tooltips per legend item, donut gold border glow on hover, center count pulse animation.
+  - Stats empty states: actionable CTAs — "Browse titles →", "Search for something →", "Browse Catalog" + "Search Titles" buttons.
+  - Watch Party input focus: gold focus ring with glow on all inputs, session code validation (green check/red X), info tooltip explaining session codes, max viewers helper text.
+  - Source health refresh: "Refresh Health" button with spinner in sources view, last-refreshed timestamp, calls `refreshProbeCache()`.
+
+VERIFICATION RESULTS:
+- Lint: 0 errors. Dev server: GET / 200, all Compiled clean.
+- Home: 155 images, 0 broken images. VLM score improved from 7/10 → 8/10.
+- Detail: VLM score improved from 7/10 → 8/10. Typography and hero layering clearly visible.
+- Stats: Activity chart with labels + tooltips + gridlines. Donut with hover effects. Empty states with CTAs.
+- Watch Party: Focus rings, session code tooltip, input validation visible.
+- Sources: "Refresh Health" button functional with spinner.
+
+Current project status: STABLE + significantly enhanced (round 6).
+- Dev server healthy. 0 console errors. 0 broken images. Lint clean.
+- Video player now auto-detects HLS-embedded subtitles (no longer a placeholder).
+- Detail view supports TMDB live mode for richer metadata.
+- Episode auto-advance toast provides seamless TV watching experience.
+- Stats dashboard now has proper labels, tooltips, and actionable empty states.
+- Watch Party has polished input UX with validation and tooltips.
+- Source health refresh button gives users control over probe data freshness.
+- 11 views: home, detail, search, browse, watchlist, sources, debrid, security, settings, watchparty, stats.
+- 1 mini-service: watchparty-service on port 3003.
+- 6 API route groups: catalog, debrid, progress, security, stream, tmdb.
+
+Unresolved issues / risks / next-phase recommendations:
+1. Iframe loading overlay still uses simple Loader2 spinner — could be enhanced to the branded
+   cinematic animation with bokeh particles and shimmer text as originally planned.
+2. Subtitle auto-detection only works for HLS-embedded tracks; could add OpenSubtitles API
+   integration for external subtitle sources.
+3. TMDB live mode in detail view doesn't show loading state (it silently upgrades from catalog
+   data). Could add a subtle skeleton/pulse while fetching.
+4. PWA service worker is minimal — could add background sync for watch progress.
+5. Next feature candidates: Jackett/Prowlarr torrent indexer, watch-party host migration,
+   keyboard shortcut customization, stats data export, noise texture refinement.

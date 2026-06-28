@@ -1,0 +1,1116 @@
+     1→"use client";
+     2→
+     3→import * as React from "react";
+     4→import { motion, AnimatePresence } from "framer-motion";
+     5→import {
+     6→  Users, Plus, LogIn, Copy, Check, Play, Pause, RefreshCw,
+     7→  LogOut, Send, Radio, Crown, AlertTriangle, MessageSquare,
+     8→  Video, Volume2, Maximize, SkipForward, Loader2, Circle, Wifi,
+     9→  RefreshCcw, AlertCircle,
+    10→} from "lucide-react";
+    11→import { io, Socket } from "socket.io-client";
+    12→import { useApp } from "@/lib/store";
+    13→import { CATALOG, posterUrl, backdropUrl } from "@/lib/catalog";
+    14→import type { Title } from "@/lib/types";
+    15→import { SmartImage } from "@/components/smart-image";
+    16→import { Badge } from "@/components/ui/badge";
+    17→import { Button } from "@/components/ui/button";
+    18→import { Input } from "@/components/ui/input";
+    19→import {
+    20→  Card,
+    21→  CardContent,
+    22→  CardDescription,
+    23→  CardHeader,
+    24→  CardTitle,
+    25→} from "@/components/ui/card";
+    26→import { toast } from "sonner";
+    27→import { cn } from "@/lib/utils";
+    28→
+    29→/* ─────────────────────────────── types ─────────────────────────────── */
+    30→
+    31→type ParticipantStatus = "synced" | "buffering" | "paused";
+    32→interface Participant {
+    33→  id: string;
+    34→  name: string;
+    35→  status: ParticipantStatus;
+    36→  isHost: boolean;
+    37→  color: string;
+    38→}
+    39→interface ChatMessage {
+    40→  id: string;
+    41→  author: string;
+    42→  text: string;
+    43→  at: number;
+    44→  mine: boolean;
+    45→  color: string;
+    46→}
+    47→type Mode = "lobby" | "session";
+    48→
+    49→/* server‑sent participant shape */
+    50→interface ServerParticipant {
+    51→  id: string;
+    52→  name: string;
+    53→}
+    54→
+    55→/* ───────────────────────────── helpers ────────────────────────────── */
+    56→
+    57→const AVATAR_COLORS = [
+    58→  "from-rose-500 to-pink-500",
+    59→  "from-amber-500 to-orange-500",
+    60→  "from-emerald-500 to-teal-500",
+    61→  "from-violet-500 to-purple-500",
+    62→  "from-sky-500 to-cyan-500",
+    63→  "from-lime-500 to-green-500",
+    64→];
+    65→
+    66→function makeSessionCode(): string {
+    67→  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    68→  const pick = (n: number) =>
+    69→    Array.from({ length: n }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+    70→  return `${pick(4)}-${pick(2)}`;
+    71→}
+    72→
+    73→function pickRandomTitle(): Title {
+    74→  return CATALOG[Math.floor(Math.random() * CATALOG.length)];
+    75→}
+    76→
+    77→function initials(name: string): string {
+    78→  const parts = name.trim().split(/\s+/).filter(Boolean);
+    79→  if (parts.length === 0) return "?";
+    80→  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    81→  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    82→}
+    83→
+    84→function statusPill(status: ParticipantStatus) {
+    85→  switch (status) {
+    86→    case "synced":
+    87→      return { label: "Synced", className: "bg-emerald-500/15 text-emerald-500 border-emerald-500/30", dot: "bg-emerald-500" };
+    88→    case "buffering":
+    89→      return { label: "Buffering", className: "bg-amber-500/15 text-amber-500 border-amber-500/30", dot: "bg-amber-500 animate-pulse" };
+    90→    case "paused":
+    91→      return { label: "Paused", className: "bg-rose-500/15 text-rose-500 border-rose-500/30", dot: "bg-rose-500" };
+    92→  }
+    93→}
+    94→
+    95→/**
+    96→ * Build the socket.io URL.
+    97→ *
+    98→ * In the sandbox/dev environment the browser is served from the Next.js dev
+    99→ * server on port 3000. The Caddy gateway (port 81) is what actually routes
+   100→ * `XTransformPort` queries to the watchparty mini-service on port 3003.
+   101→ * socket.io-client emits requests to `/socket.io/?…` against its origin, so
+   102→ * if the origin is port 3000 the request 404s — Next.js doesn't handle that
+   103→ * path. We therefore explicitly point socket.io at the gateway origin when
+   104→ * the user is not already on the gateway.
+   105→ */
+   106→function getSocketUrl(): string {
+   107→  if (typeof window === "undefined") return "";
+   108→  const { protocol, hostname, port } = window.location;
+   109→  // Already on the gateway port (sandbox preview) or production (no port).
+   110→  if (port === "81" || port === "") return "";
+   111→  // Dev/sandbox: hit the gateway port explicitly.
+   112→  return `${protocol}//${hostname}:81`;
+   113→}
+   114→
+   115→/** Common socket.io options shared by every connect attempt. */
+   116→function socketOptions() {
+   117→  return {
+   118→    path: "/socket.io",
+   119→    transports: ["polling" as const, "websocket" as const],
+   120→    forceNew: true,
+   121→    reconnection: true,
+   122→    reconnectionAttempts: 5,
+   123→    reconnectionDelay: 1000,
+   124→    timeout: 10000,
+   125→    // Custom query — picked up by the Caddy gateway to route to port 3003.
+   126→    query: { XTransformPort: "3003" },
+   127→  };
+   128→}
+   129→
+   130→/* ─────────────────────────────── view ─────────────────────────────── */
+   131→
+   132→export function WatchPartyView() {
+   133→  const displayName = useApp((s) => s.displayName);
+   134→  const [mode, setMode] = React.useState<Mode>("lobby");
+   135→
+   136→  // Session state
+   137→  const [sessionCode, setSessionCode] = React.useState<string>("");
+   138→  const [hostName, setHostName] = React.useState<string>("");
+   139→  const [participants, setParticipants] = React.useState<Participant[]>([]);
+   140→  const [nowPlaying, setNowPlaying] = React.useState<Title | null>(null);
+   141→  const [progress, setProgress] = React.useState<number>(35);
+   142→  const [isPlaying, setIsPlaying] = React.useState<boolean>(true);
+   143→  const [messages, setMessages] = React.useState<ChatMessage[]>([]);
+   144→
+   145→  // Socket state
+   146→  const socketRef = React.useRef<Socket | null>(null);
+   147→  const [isConnected, setIsConnected] = React.useState<boolean>(false);
+   148→  const [isConnecting, setIsConnecting] = React.useState<boolean>(false);
+   149→  const [connectError, setConnectError] = React.useState<string>("");
+   150→  const [mySocketId, setMySocketId] = React.useState<string>("");
+   151→
+   152→  // Track the last session info so the retry button can re-join the same room.
+   153→  const sessionInfoRef = React.useRef<{ code: string; name: string; host: string } | null>(null);
+   154→
+   155→  // Lobby form state
+   156→  const [createName, setCreateName] = React.useState<string>(displayName);
+   157→  const [sessionLabel, setSessionLabel] = React.useState<string>("");
+   158→  const [maxViewers, setMaxViewers] = React.useState<number>(8);
+   159→  const [joinCode, setJoinCode] = React.useState<string>("");
+   160→  const [joinName, setJoinName] = React.useState<string>(displayName);
+   161→  const [copied, setCopied] = React.useState<boolean>(false);
+   162→  const [creating, setCreating] = React.useState<boolean>(false);
+   163→  const [joining, setJoining] = React.useState<boolean>(false);
+   164→
+   165→  // Chat input
+   166→  const [chatInput, setChatInput] = React.useState<string>("");
+   167→  const chatScrollRef = React.useRef<HTMLDivElement | null>(null);
+   168→
+   169→  // Keep create/join name in sync if displayName changes externally
+   170→  React.useEffect(() => {
+   171→    setCreateName((cur) => (cur === "" ? displayName : cur));
+   172→    setJoinName((cur) => (cur === "" ? displayName : cur));
+   173→  }, [displayName]);
+   174→
+   175→  // Auto-scroll chat to bottom when a new message arrives
+   176→  React.useEffect(() => {
+   177→    if (chatScrollRef.current) {
+   178→      chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
+   179→    }
+   180→  }, [messages.length]);
+   181→
+   182→  // Clean up socket on unmount
+   183→  React.useEffect(() => {
+   184→    return () => {
+   185→      if (socketRef.current) {
+   186→        socketRef.current.disconnect();
+   187→        socketRef.current = null;
+   188→      }
+   189→    };
+   190→  }, []);
+   191→
+   192→  // Advance progress slowly while "playing" (kept from original)
+   193→  React.useEffect(() => {
+   194→    if (mode !== "session" || !isPlaying) return;
+   195→    const id = setInterval(() => {
+   196→      setProgress((p) => (p >= 100 ? 0 : Math.min(100, p + 0.4)));
+   197→    }, 1500);
+   198→    return () => clearInterval(id);
+   199→  }, [mode, isPlaying]);
+   200→
+   201→  /* ─── helper: convert server participants to UI participants ─── */
+   202→  const mapServerParticipants = React.useCallback(
+   203→    (serverList: ServerParticipant[], host: string, myId: string): Participant[] => {
+   204→      return serverList.map((p, i) => ({
+   205→        id: p.id,
+   206→        name: p.name,
+   207→        status: p.id === myId ? (isPlaying ? "synced" : "paused") : "synced",
+   208→        isHost: p.name === host,
+   209→        color: AVATAR_COLORS[i % AVATAR_COLORS.length],
+   210→      }));
+   211→    },
+   212→    [isPlaying]
+   213→  );
+   214→
+   215→  /* ─── helper: connect socket and set up listeners ─── */
+   216→  const connectSocket = React.useCallback(
+   217→    (code: string, name: string, host: string) => {
+   218→      // Disconnect any existing socket
+   219→      if (socketRef.current) {
+   220→        socketRef.current.disconnect();
+   221→        socketRef.current = null;
+   222→      }
+   223→
+   224→      // Remember the session so the manual "retry" button can re-join.
+   225→      sessionInfoRef.current = { code, name, host };
+   226→      setIsConnecting(true);
+   227→      setConnectError("");
+   228→
+   229→      const socketUrl = getSocketUrl();
+   230→      const socket = socketUrl
+   231→        ? io(socketUrl, socketOptions())
+   232→        : io(socketOptions());
+   233→
+   234→      socketRef.current = socket;
+   235→
+   236→      const joinRoom = () => {
+   237→        socket.emit("join-session", { sessionCode: code, name });
+   238→      };
+   239→
+   240→      socket.on("connect", () => {
+   241→        const sid = socket.id ?? "";
+   242→        setMySocketId(sid);
+   243→        setIsConnected(true);
+   244→        setIsConnecting(false);
+   245→        setConnectError("");
+   246→        // Join the session once connected
+   247→        joinRoom();
+   248→      });
+   249→
+   250→      socket.on("disconnect", (reason: string) => {
+   251→        setIsConnected(false);
+   252→        setIsConnecting(false);
+   253→        // Stale reasons (e.g. server restart) — keep error message actionable.
+   254→        if (reason === "io server disconnect" || reason === "transport close" || reason === "transport error") {
+   255→          setConnectError("Connection lost to sync server.");
+   256→        }
+   257→      });
+   258→
+   259→      socket.on("connect_error", (err: { message?: string } & Error) => {
+   260→        setIsConnected(false);
+   261→        setIsConnecting(false);
+   262→        const msg = err?.message || "Unable to reach the sync gateway.";
+   263→        setConnectError(
+   264→          `Sync server unreachable — ${msg}. Use Retry to reconnect.`
+   265→        );
+   266→      });
+   267→
+   268→      socket.on("reconnect_attempt", () => {
+   269→        setIsConnecting(true);
+   270→      });
+   271→
+   272→      socket.on("reconnect_failed", () => {
+   273→        setIsConnecting(false);
+   274→        setConnectError(
+   275→          "Reconnect attempts exhausted. Click Retry to try again."
+   276→        );
+   277→      });
+   278→
+   279→      socket.on("participant-joined", (data: { participants: ServerParticipant[]; joined: ServerParticipant }) => {
+   280→        const sid = socket.id ?? "";
+   281→        setMySocketId(sid);
+   282→        setParticipants(mapServerParticipants(data.participants, host, sid));
+   283→        if (data.joined.id !== sid) {
+   284→          toast.info(`${data.joined.name} joined the party`);
+   285→        }
+   286→      });
+   287→
+   288→      socket.on("participant-left", (data: { participants: ServerParticipant[]; left: ServerParticipant }) => {
+   289→        const sid = socket.id ?? "";
+   290→        setMySocketId(sid);
+   291→        setParticipants(mapServerParticipants(data.participants, host, sid));
+   292→        toast.info(`${data.left.name} left the party`);
+   293→      });
+   294→
+   295→      socket.on("chat-message", (msg: { id: string; author: string; text: string; at: number }) => {
+   296→        const mine = msg.author === name;
+   297→        // Find the author's color from participants
+   298→        const authorP = participants.find((p) => p.name === msg.author);
+   299→        setMessages((prev) => [
+   300→          ...prev,
+   301→          {
+   302→            id: msg.id,
+   303→            author: msg.author,
+   304→            text: msg.text,
+   305→            at: msg.at,
+   306→            mine,
+   307→            color: authorP?.color ?? AVATAR_COLORS[0],
+   308→          },
+   309→        ]);
+   310→      });
+   311→
+   312→      socket.on("play", (data: { time: number }) => {
+   313→        setIsPlaying(true);
+   314→        setProgress(data.time);
+   315→        toast.success("Host pressed Play — syncing");
+   316→      });
+   317→
+   318→      socket.on("pause", (data: { time: number }) => {
+   319→        setIsPlaying(false);
+   320→        setProgress(data.time);
+   321→        toast.info("Host paused playback");
+   322→      });
+   323→
+   324→      socket.on("seek", (data: { time: number }) => {
+   325→        setProgress(data.time);
+   326→        toast.info(`Host seeked to ${Math.round(data.time)}%`);
+   327→      });
+   328→
+   329→      socket.on("title-change", (data: { tmdbId: number; type: string; title: string }) => {
+   330→        // Find title from catalog by name (tmdbId matching would need API, so match by title string)
+   331→        const found = CATALOG.find((t) => t.title === data.title);
+   332→        if (found) {
+   333→          setNowPlaying(found);
+   334→          setProgress(0);
+   335→          setIsPlaying(true);
+   336→          toast.success(`Now playing: ${found.title}`);
+   337→        } else {
+   338→          toast.info(`Title changed to: ${data.title}`);
+   339→        }
+   340→      });
+   341→    },
+   342→    [mapServerParticipants, participants]
+   343→  );
+   344→
+   345→  /* ─── retry: re-create the socket using the last session info ─── */
+   346→  const handleRetryConnect = React.useCallback(() => {
+   347→    const info = sessionInfoRef.current;
+   348→    if (!info) {
+   349→      toast.error("No active session to reconnect.");
+   350→      return;
+   351→    }
+   352→    toast.info("Reconnecting to sync server…");
+   353→    connectSocket(info.code, info.name, info.host);
+   354→  }, [connectSocket]);
+   355→
+   356→  /* ─── create ─── */
+   357→  const handleCreate = () => {
+   358→    const name = (createName || displayName).trim();
+   359→    if (!name) {
+   360→      toast.error("Enter a host name");
+   361→      return;
+   362→    }
+   363→    setCreating(true);
+   364→    const code = makeSessionCode();
+   365→    const title = pickRandomTitle();
+   366→
+   367→    setSessionCode(code);
+   368→    setHostName(name);
+   369→    setNowPlaying(title);
+   370→    setProgress(35);
+   371→    setIsPlaying(true);
+   372→    setMessages([]);
+   373→    setMode("session");
+   374→    setCreating(false);
+   375→
+   376→    // Connect socket and join the room
+   377→    connectSocket(code, name, name);
+   378→    toast.success(`Session ${code} created`);
+   379→  };
+   380→
+   381→  /* ─── join ─── */
+   382→  const handleJoin = () => {
+   383→    const code = joinCode.trim().toUpperCase();
+   384→    const name = (joinName || displayName).trim();
+   385→    if (code.length < 4) {
+   386→      toast.error("Enter a valid session code (4+ chars)");
+   387→      return;
+   388→    }
+   389→    if (!name) {
+   390→      toast.error("Enter your name");
+   391→      return;
+   392→    }
+   393→    setJoining(true);
+   394→    const title = pickRandomTitle();
+   395→
+   396→    setSessionCode(code);
+   397→    setHostName(""); // We don't know the host yet — will be set from participants
+   398→    setNowPlaying(title);
+   399→    setProgress(20);
+   400→    setIsPlaying(true);
+   401→    setMessages([]);
+   402→    setMode("session");
+   403→    setJoining(false);
+   404→
+   405→    // Connect socket and join the room — host will be determined from participant list
+   406→    connectSocket(code, name, "");
+   407→    toast.success(`Joining session ${code}…`);
+   408→  };
+   409→
+   410→  /* ─── leave ─── */
+   411→  const handleLeave = () => {
+   412→    if (socketRef.current) {
+   413→      const myName = participants.find((p) => p.id === mySocketId)?.name ?? "";
+   414→      socketRef.current.emit("leave-session", { sessionCode, name: myName });
+   415→      socketRef.current.disconnect();
+   416→      socketRef.current = null;
+   417→    }
+   418→    setIsConnected(false);
+   419→    setIsConnecting(false);
+   420→    setConnectError("");
+   421→    setMySocketId("");
+   422→    sessionInfoRef.current = null;
+   423→    setMode("lobby");
+   424→    setSessionCode("");
+   425→    setHostName("");
+   426→    setParticipants([]);
+   427→    setNowPlaying(null);
+   428→    setMessages([]);
+   429→    setChatInput("");
+   430→    setJoinCode("");
+   431→    toast.info("Left session");
+   432→  };
+   433→
+   434→  /* ─── copy code ─── */
+   435→  const handleCopyCode = async () => {
+   436→    try {
+   437→      await navigator.clipboard.writeText(sessionCode);
+   438→      setCopied(true);
+   439→      toast.success("Session code copied");
+   440→      setTimeout(() => setCopied(false), 1500);
+   441→    } catch {
+   442→      toast.error("Copy failed — select the code manually");
+   443→    }
+   444→  };
+   445→
+   446→  /* ─── chat ─── */
+   447→  const handleSend = () => {
+   448→    const text = chatInput.trim();
+   449→    if (!text || !socketRef.current) return;
+   450→    const me = participants.find((p) => p.id === mySocketId);
+   451→    socketRef.current.emit("chat-message", {
+   452→      sessionCode,
+   453→      name: me?.name ?? "You",
+   454→      text,
+   455→    });
+   456→    setChatInput("");
+   457→  };
+   458→
+   459→  /* ─── sync controls ─── */
+   460→  const handleSync = () => {
+   461→    if (socketRef.current) {
+   462→      socketRef.current.emit("sync-seek", { sessionCode, time: progress });
+   463→    }
+   464→    setParticipants((ps) =>
+   465→      ps.map((p) => (p.id === mySocketId ? { ...p, status: "synced" } : p))
+   466→    );
+   467→    toast.success("Synced everyone to host position");
+   468→  };
+   469→
+   470→  const handleSeekAll = () => {
+   471→    if (socketRef.current) {
+   472→      socketRef.current.emit("sync-seek", { sessionCode, time: progress });
+   473→    }
+   474→    toast.success(`Seek everyone to ${Math.round(progress)}%`);
+   475→  };
+   476→
+   477→  const handlePlayPause = () => {
+   478→    if (!socketRef.current) return;
+   479→    const nextPlaying = !isPlaying;
+   480→    if (nextPlaying) {
+   481→      socketRef.current.emit("sync-play", { sessionCode, time: progress });
+   482→    } else {
+   483→      socketRef.current.emit("sync-pause", { sessionCode, time: progress });
+   484→    }
+   485→    setIsPlaying(nextPlaying);
+   486→    setParticipants((ps) =>
+   487→      ps.map((p) =>
+   488→        p.id === mySocketId ? { ...p, status: nextPlaying ? "synced" : "paused" } : p
+   489→      )
+   490→    );
+   491→  };
+   492→
+   493→  const handleSkip = () => {
+   494→    const title = pickRandomTitle();
+   495→    setNowPlaying(title);
+   496→    setProgress(0);
+   497→    setIsPlaying(true);
+   498→    toast.success(`Now playing: ${title.title}`);
+   499→    // Notify others about title change
+   500→    if (socketRef.current) {
+   501→      socketRef.current.emit("sync-title", {
+   502→        sessionCode,
+   503→        tmdbId: title.id,
+   504→        type: title.type,
+   505→        title: title.title,
+   506→      });
+   507→    }
+   508→  };
+   509→
+   510→  // Determine if current user is the host
+   511→  const amHost = participants.find((p) => p.id === mySocketId)?.isHost ?? false;
+   512→
+   513→  return (
+   514→    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+   515→      {/* Header */}
+   516→      <div className="mb-6">
+   517→        <h1 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight sm:text-3xl">
+   518→          <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-primary/15 text-primary ring-1 ring-primary/30">
+   519→            <Users className="h-5 w-5" />
+   520→          </span>
+   521→          Watch Party
+   522→        </h1>
+   523→        <p className="mt-1 text-sm text-muted-foreground">
+   524→          Sync playback with friends in real time
+   525→        </p>
+   526→      </div>
+   527→
+   528→      {/* Info banner */}
+   529→      <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">
+   530→        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
+   531→        <div>
+   532→          <p className="font-semibold">Watch Party uses real-time sync via WebSocket.</p>
+   533→          <p className="mt-0.5 text-xs text-amber-200/80">
+   534→            Session data is not persisted — rooms disappear when all participants leave.
+   535→          </p>
+   536→        </div>
+   537→      </div>
+   538→
+   539→      <AnimatePresence mode="wait">
+   540→        {mode === "lobby" ? (
+   541→          <motion.div
+   542→            key="lobby"
+   543→            initial={{ opacity: 0, y: 8 }}
+   544→            animate={{ opacity: 1, y: 0 }}
+   545→            exit={{ opacity: 0, y: -8 }}
+   546→            transition={{ duration: 0.2 }}
+   547→            className="grid gap-6 lg:grid-cols-2"
+   548→          >
+   549→            {/* Create Session */}
+   550→            <Card className="border-border/60 bg-card/40">
+   551→              <CardHeader>
+   552→                <CardTitle className="flex items-center gap-2 text-base">
+   553→                  <Plus className="h-4 w-4 text-primary" /> Create Session
+   554→                </CardTitle>
+   555→                <CardDescription>
+   556→                  Start a new watch party and invite friends with the session code.
+   557→                </CardDescription>
+   558→              </CardHeader>
+   559→              <CardContent className="space-y-4">
+   560→                <Field label="Session name (optional)">
+   561→                  <Input
+   562→                    value={sessionLabel}
+   563→                    onChange={(e) => setSessionLabel(e.target.value)}
+   564→                    placeholder="e.g. Friday Movie Night"
+   565→                    maxLength={60}
+   566→                  />
+   567→                </Field>
+   568→                <Field label="Your name (host)">
+   569→                  <Input
+   570→                    value={createName}
+   571→                    onChange={(e) => setCreateName(e.target.value)}
+   572→                    placeholder={displayName}
+   573→                    maxLength={32}
+   574→                  />
+   575→                </Field>
+   576→                <Field label="Max viewers">
+   577→                  <div className="flex items-center gap-3">
+   578→                    <input
+   579→                      type="range"
+   580→                      min={2}
+   581→                      max={16}
+   582→                      step={1}
+   583→                      value={maxViewers}
+   584→                      onChange={(e) => setMaxViewers(Number(e.target.value))}
+   585→                      className="h-2 flex-1 cursor-pointer appearance-none rounded-full bg-muted accent-primary"
+   586→                    />
+   587→                    <span className="w-10 text-right text-sm font-bold tabular-nums text-foreground">
+   588→                      {maxViewers}
+   589→                    </span>
+   590→                  </div>
+   591→                </Field>
+   592→                <Button
+   593→                  onClick={handleCreate}
+   594→                  disabled={creating}
+   595→                  className="w-full"
+   596→                  size="lg"
+   597→                >
+   598→                  {creating ? (
+   599→                    <Loader2 className="h-4 w-4 animate-spin" />
+   600→                  ) : (
+   601→                    <Plus className="h-4 w-4" />
+   602→                  )}
+   603→                  Create Session
+   604→                </Button>
+   605→              </CardContent>
+   606→            </Card>
+   607→
+   608→            {/* Join Session */}
+   609→            <Card className="border-border/60 bg-card/40">
+   610→              <CardHeader>
+   611→                <CardTitle className="flex items-center gap-2 text-base">
+   612→                  <LogIn className="h-4 w-4 text-primary" /> Join Session
+   613→                </CardTitle>
+   614→                <CardDescription>
+   615→                  Got a code from a friend? Drop it in and join the party.
+   616→                </CardDescription>
+   617→              </CardHeader>
+   618→              <CardContent className="space-y-4">
+   619→                <Field label="Session code">
+   620→                  <Input
+   621→                    value={joinCode}
+   622→                    onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+   623→                    placeholder="e.g. CRSR-7K"
+   624→                    className="font-mono uppercase tracking-widest"
+   625→                    maxLength={10}
+   626→                    onKeyDown={(e) => {
+   627→                      if (e.key === "Enter") handleJoin();
+   628→                    }}
+   629→                  />
+   630→                </Field>
+   631→                <Field label="Your name">
+   632→                  <Input
+   633→                    value={joinName}
+   634→                    onChange={(e) => setJoinName(e.target.value)}
+   635→                    placeholder={displayName}
+   636→                    maxLength={32}
+   637→                    onKeyDown={(e) => {
+   638→                      if (e.key === "Enter") handleJoin();
+   639→                    }}
+   640→                  />
+   641→                </Field>
+   642→                <div className="rounded-md border border-border/40 bg-background/40 px-3 py-2 text-[11px] text-muted-foreground">
+   643→                  Enter the session code shared by the host. Real-time sync is
+   644→                  powered by WebSocket — all participants must join the same code.
+   645→                </div>
+   646→                <Button
+   647→                  onClick={handleJoin}
+   648→                  disabled={joining}
+   649→                  variant="secondary"
+   650→                  className="w-full"
+   651→                  size="lg"
+   652→                >
+   653→                  {joining ? (
+   654→                    <Loader2 className="h-4 w-4 animate-spin" />
+   655→                  ) : (
+   656→                    <LogIn className="h-4 w-4" />
+   657→                  )}
+   658→                  Join Session
+   659→                </Button>
+   660→              </CardContent>
+   661→            </Card>
+   662→          </motion.div>
+   663→        ) : (
+   664→          <motion.div
+   665→            key="session"
+   666→            initial={{ opacity: 0, y: 8 }}
+   667→            animate={{ opacity: 1, y: 0 }}
+   668→            exit={{ opacity: 0, y: -8 }}
+   669→            transition={{ duration: 0.2 }}
+   670→            className="space-y-6"
+   671→          >
+   672→            {/* Session code bar */}
+   673→            <div className="flex flex-col gap-3 rounded-xl border border-border/60 bg-card/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+   674→              <div className="flex items-center gap-3">
+   675→                <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-primary/15 text-primary ring-1 ring-primary/30">
+   676→                  <Radio className="h-4 w-4" />
+   677→                </span>
+   678→                <div>
+   679→                  <div className="flex flex-wrap items-center gap-2">
+   680→                    <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+   681→                      Session code
+   682→                    </div>
+   683→                    {/* Connection indicator */}
+   684→                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold">
+   685→                      <span
+   686→                        className={cn(
+   687→                          "h-2 w-2 rounded-full",
+   688→                          isConnecting
+   689→                            ? "bg-amber-500 animate-pulse"
+   690→                            : isConnected
+   691→                              ? "bg-emerald-500"
+   692→                              : "bg-rose-500"
+   693→                        )}
+   694→                      />
+   695→                      <span
+   696→                        className={
+   697→                          isConnecting
+   698→                            ? "text-amber-500"
+   699→                            : isConnected
+   700→                              ? "text-emerald-500"
+   701→                              : "text-rose-500"
+   702→                        }
+   703→                      >
+   704→                        {isConnecting
+   705→                          ? "Connecting…"
+   706→                          : isConnected
+   707→                            ? "Connected"
+   708→                            : "Disconnected"}
+   709→                      </span>
+   710→                    </span>
+   711→                    {/* Manual retry button — always visible while in a session */}
+   712→                    <Button
+   713→                      onClick={handleRetryConnect}
+   714→                      variant="ghost"
+   715→                      size="sm"
+   716→                      className="h-6 gap-1 px-2 text-[10px] font-semibold"
+   717→                      aria-label="Retry sync connection"
+   718→                      disabled={isConnecting}
+   719→                    >
+   720→                      {isConnecting ? (
+   721→                        <Loader2 className="h-3 w-3 animate-spin" />
+   722→                      ) : (
+   723→                        <RefreshCcw className="h-3 w-3" />
+   724→                      )}
+   725→                      Retry
+   726→                    </Button>
+   727→                  </div>
+   728→                  <div className="font-mono text-lg font-extrabold tracking-widest text-foreground">
+   729→                    {sessionCode}
+   730→                  </div>
+   731→                </div>
+   732→              </div>
+   733→              <div className="flex items-center gap-2">
+   734→                <Button onClick={handleCopyCode} variant="outline" size="sm">
+   735→                  {copied ? (
+   736→                    <Check className="h-4 w-4 text-emerald-500" />
+   737→                  ) : (
+   738→                    <Copy className="h-4 w-4" />
+   739→                  )}
+   740→                  {copied ? "Copied" : "Copy code"}
+   741→                </Button>
+   742→                <Button onClick={handleLeave} variant="destructive" size="sm">
+   743→                  <LogOut className="h-4 w-4" />
+   744→                  Leave Session
+   745→                </Button>
+   746→              </div>
+   747→            </div>
+   748→
+   749→            {/* Connection error banner — only shown when something went wrong */}
+   750→            {connectError && !isConnected && (
+   751→              <div className="flex items-start gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
+   752→                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+   753→                <div className="min-w-0 flex-1">
+   754→                  <p className="font-semibold">Sync connection issue</p>
+   755→                  <p className="mt-0.5 text-xs text-rose-200/80">
+   756→                    {connectError}
+   757→                  </p>
+   758→                </div>
+   759→                <Button
+   760→                  onClick={handleRetryConnect}
+   761→                  variant="outline"
+   762→                  size="sm"
+   763→                  className="shrink-0 border-rose-500/40 text-rose-100 hover:bg-rose-500/20"
+   764→                  disabled={isConnecting}
+   765→                >
+   766→                  {isConnecting ? (
+   767→                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+   768→                  ) : (
+   769→                    <RefreshCcw className="h-3.5 w-3.5" />
+   770→                  )}
+   771→                  Retry
+   772→                </Button>
+   773→              </div>
+   774→            )}
+   775→
+   776→            <div className="grid gap-6 lg:grid-cols-3">
+   777→              {/* Left: Now playing + Sync controls (2/3 width on lg) */}
+   778→              <div className="space-y-6 lg:col-span-2">
+   779→                {/* Now playing */}
+   780→                {nowPlaying && (
+   781→                  <NowPlaying
+   782→                    title={nowPlaying}
+   783→                    progress={progress}
+   784→                    isPlaying={isPlaying}
+   785→                    onPlayPause={handlePlayPause}
+   786→                    onSkip={handleSkip}
+   787→                  />
+   788→                )}
+   789→
+   790→                {/* Sync controls */}
+   791→                <Card className="border-border/60 bg-card/40">
+   792→                  <CardHeader>
+   793→                    <CardTitle className="flex items-center gap-2 text-base">
+   794→                      <RefreshCw className="h-4 w-4 text-primary" /> Sync Controls
+   795→                    </CardTitle>
+   796→                    <CardDescription>
+   797→                      Keep everyone on the same beat. Changes sync via WebSocket.
+   798→                    </CardDescription>
+   799→                  </CardHeader>
+   800→                  <CardContent>
+   801→                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+   802→                      <Button onClick={handlePlayPause} variant="outline" className="w-full">
+   803→                        {isPlaying ? (
+   804→                          <>
+   805→                            <Pause className="h-4 w-4" /> Pause
+   806→                          </>
+   807→                        ) : (
+   808→                          <>
+   809→                            <Play className="h-4 w-4" /> Play
+   810→                          </>
+   811→                        )}
+   812→                      </Button>
+   813→                      <Button onClick={handleSync} className="w-full">
+   814→                        <RefreshCw className="h-4 w-4" /> Sync All
+   815→                      </Button>
+   816→                      <Button onClick={handleSeekAll} variant="outline" className="w-full">
+   817→                        <SkipForward className="h-4 w-4" /> Seek to Me
+   818→                      </Button>
+   819→                      <Button onClick={handleSkip} variant="secondary" className="w-full">
+   820→                        <SkipForward className="h-4 w-4" /> Next Title
+   821→                      </Button>
+   822→                    </div>
+   823→                    <div className="mt-4 flex items-center gap-2 rounded-md bg-primary/5 px-3 py-2 text-[11px] text-muted-foreground">
+   824→                      <Wifi className="h-3.5 w-3.5 text-primary" />
+   825→                      <span>
+   826→                        Sync:{" "}
+   827→                        <span
+   828→                          className={cn(
+   829→                            "font-semibold",
+   830→                            isConnecting
+   831→                              ? "text-amber-500"
+   832→                              : isConnected
+   833→                                ? "text-emerald-500"
+   834→                                : "text-rose-500"
+   835→                          )}
+   836→                        >
+   837→                          {isConnecting
+   838→                            ? "Connecting…"
+   839→                            : isConnected
+   840→                              ? "Live"
+   841→                              : "Disconnected"}
+   842→                        </span>{" "}
+   843→                        ·
+   844→                        Participants: <span className="font-mono text-foreground">{participants.length}</span> / {maxViewers}
+   845→                        {amHost && <span className="ml-1 text-primary font-semibold">(Host)</span>}
+   846→                      </span>
+   847→                    </div>
+   848→                  </CardContent>
+   849→                </Card>
+   850→              </div>
+   851→
+   852→              {/* Right: Participants + Chat (1/3 width on lg, stacked on mobile) */}
+   853→              <div className="space-y-6">
+   854→                {/* Participants */}
+   855→                <Card className="border-border/60 bg-card/40">
+   856→                  <CardHeader>
+   857→                    <CardTitle className="flex items-center gap-2 text-base">
+   858→                      <Users className="h-4 w-4 text-primary" /> Participants
+   859→                      <Badge variant="secondary" className="ml-auto">
+   860→                        {participants.length}
+   861→                      </Badge>
+   862→                    </CardTitle>
+   863→                  </CardHeader>
+   864→                  <CardContent>
+   865→                    {participants.length === 0 ? (
+   866→                      <div className="py-4 text-center text-xs text-muted-foreground">
+   867→                        Waiting for participants to connect…
+   868→                      </div>
+   869→                    ) : (
+   870→                      <ul className="space-y-2">
+   871→                        {participants.map((p) => {
+   872→                          const pill = statusPill(p.status);
+   873→                          return (
+   874→                            <li
+   875→                              key={p.id}
+   876→                              className="flex items-center gap-3 rounded-lg border border-border/40 bg-background/40 px-3 py-2"
+   877→                            >
+   878→                              <div
+   879→                                className={cn(
+   880→                                  "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-sm font-bold text-white shadow-md",
+   881→                                  p.color
+   882→                                )}
+   883→                              >
+   884→                                {initials(p.name)}
+   885→                              </div>
+   886→                              <div className="min-w-0 flex-1">
+   887→                                <div className="flex items-center gap-1.5">
+   888→                                  <span className="truncate text-sm font-semibold text-foreground">
+   889→                                    {p.name}
+   890→                                    {p.id === mySocketId && (
+   891→                                      <span className="ml-1 text-[10px] font-bold uppercase tracking-wider text-primary">
+   892→                                        you
+   893→                                      </span>
+   894→                                    )}
+   895→                                  </span>
+   896→                                  {p.isHost && (
+   897→                                    <Crown className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+   898→                                  )}
+   899→                                </div>
+   900→                                <div className="mt-1">
+   901→                                  <span
+   902→                                    className={cn(
+   903→                                      "inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold",
+   904→                                      pill.className
+   905→                                    )}
+   906→                                  >
+   907→                                    <span className={cn("h-1.5 w-1.5 rounded-full", pill.dot)} />
+   908→                                    {pill.label}
+   909→                                  </span>
+   910→                                </div>
+   911→                              </div>
+   912→                            </li>
+   913→                          );
+   914→                        })}
+   915→                      </ul>
+   916→                    )}
+   917→                  </CardContent>
+   918→                </Card>
+   919→
+   920→                {/* Chat */}
+   921→                <Card className="flex h-[420px] flex-col border-border/60 bg-card/40">
+   922→                  <CardHeader className="border-b border-border/40 py-4">
+   923→                    <CardTitle className="flex items-center gap-2 text-base">
+   924→                      <MessageSquare className="h-4 w-4 text-primary" /> Party Chat
+   925→                    </CardTitle>
+   926→                  </CardHeader>
+   927→                  <CardContent className="flex min-h-0 flex-1 flex-col gap-3 py-3">
+   928→                    <div
+   929→                      ref={chatScrollRef}
+   930→                      className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1"
+   931→                    >
+   932→                      {messages.map((m) => (
+   933→                        <div
+   934→                          key={m.id}
+   935→                          className={cn(
+   936→                            "flex flex-col gap-0.5",
+   937→                            m.mine ? "items-end" : "items-start"
+   938→                          )}
+   939→                        >
+   940→                          <div className="px-1 text-[10px] font-semibold text-muted-foreground">
+   941→                            {m.mine ? "You" : m.author}
+   942→                          </div>
+   943→                          <div
+   944→                            className={cn(
+   945→                              "max-w-[85%] rounded-2xl px-3 py-1.5 text-sm",
+   946→                              m.mine
+   947→                                ? "rounded-br-sm bg-primary text-primary-foreground"
+   948→                                : "rounded-bl-sm bg-background/70 text-foreground border border-border/40"
+   949→                            )}
+   950→                          >
+   951→                            {m.text}
+   952→                          </div>
+   953→                        </div>
+   954→                      ))}
+   955→                      {messages.length === 0 && (
+   956→                        <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+   957→                          No messages yet — say hi!
+   958→                        </div>
+   959→                      )}
+   960→                    </div>
+   961→                    <div className="flex items-center gap-2 border-t border-border/40 pt-3">
+   962→                      <Input
+   963→                        value={chatInput}
+   964→                        onChange={(e) => setChatInput(e.target.value)}
+   965→                        placeholder="Type a message…"
+   966→                        maxLength={280}
+   967→                        onKeyDown={(e) => {
+   968→                          if (e.key === "Enter" && !e.shiftKey) {
+   969→                            e.preventDefault();
+   970→                            handleSend();
+   971→                          }
+   972→                        }}
+   973→                      />
+   974→                      <Button onClick={handleSend} size="icon" disabled={!chatInput.trim() || !isConnected}>
+   975→                        <Send className="h-4 w-4" />
+   976→                      </Button>
+   977→                    </div>
+   978→                  </CardContent>
+   979→                </Card>
+   980→              </div>
+   981→            </div>
+   982→          </motion.div>
+   983→        )}
+   984→      </AnimatePresence>
+   985→    </div>
+   986→  );
+   987→}
+   988→
+   989→/* ───────────────────────── sub-components ─────────────────────────── */
+   990→
+   991→function Field({
+   992→  label,
+   993→  children,
+   994→}: {
+   995→  label: string;
+   996→  children: React.ReactNode;
+   997→}) {
+   998→  return (
+   999→    <label className="block space-y-1.5">
+  1000→      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+  1001→        {label}
+  1002→      </span>
+  1003→      {children}
+  1004→    </label>
+  1005→  );
+  1006→}
+  1007→
+  1008→function NowPlaying({
+  1009→  title,
+  1010→  progress,
+  1011→  isPlaying,
+  1012→  onPlayPause,
+  1013→  onSkip,
+  1014→}: {
+  1015→  title: Title;
+  1016→  progress: number;
+  1017→  isPlaying: boolean;
+  1018→  onPlayPause: () => void;
+  1019→  onSkip: () => void;
+  1020→}) {
+  1021→  return (
+  1022→    <Card className="overflow-hidden border-border/60 bg-card/40">
+  1023→      <div className="relative h-44 w-full sm:h-56">
+  1024→        <SmartImage
+  1025→          src={backdropUrl(title.backdropPath, "w1280")}
+  1026→          alt={title.title}
+  1027→          className="h-full w-full object-cover"
+  1028→        />
+  1029→        <div className="absolute inset-0 bg-gradient-to-t from-card via-card/60 to-transparent" />
+  1030→        <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 p-4">
+  1031→          <div className="h-24 w-16 shrink-0 overflow-hidden rounded-md shadow-lg ring-1 ring-white/10">
+  1032→            <SmartImage
+  1033→              src={posterUrl(title.posterPath, "w200")}
+  1034→              alt={title.title}
+  1035→              className="h-full w-full object-cover"
+  1036→            />
+  1037→          </div>
+  1038→          <div className="min-w-0 flex-1">
+  1039→            <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary">
+  1040→              Now Playing
+  1041→            </div>
+  1042→            <div className="truncate text-lg font-extrabold text-foreground">
+  1043→              {title.title}
+  1044→            </div>
+  1045→            <div className="text-xs text-muted-foreground">
+  1046→              {title.year} · {title.type === "movie" ? "Movie" : "TV Series"} ·{" "}
+  1047→              {title.genres.slice(0, 2).join(" · ")}
+  1048→            </div>
+  1049→          </div>
+  1050→        </div>
+  1051→      </div>
+  1052→      <CardContent className="space-y-3 pt-4">
+  1053→        {/* Progress bar */}
+  1054→        <div>
+  1055→          <div className="mb-1 flex items-center justify-between text-[11px] text-muted-foreground">
+  1056→            <span className="font-mono">
+  1057→              {formatTime(progress)} / {formatTime(100)}
+  1058→            </span>
+  1059→            <span className="font-mono">{Math.round(progress)}%</span>
+  1060→          </div>
+  1061→          <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+  1062→            <motion.div
+  1063→              className="h-full rounded-full bg-primary"
+  1064→              style={{ width: `${progress}%` }}
+  1065→              transition={{ duration: 0.3 }}
+  1066→            />
+  1067→          </div>
+  1068→        </div>
+  1069→        {/* Player controls */}
+  1070→        <div className="flex items-center justify-between">
+  1071→          <div className="flex items-center gap-1">
+  1072→            <button
+  1073→              onClick={onPlayPause}
+  1074→              className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md transition-transform hover:scale-105"
+  1075→              aria-label={isPlaying ? "Pause" : "Play"}
+  1076→            >
+  1077→              {isPlaying ? (
+  1078→                <Pause className="h-4 w-4" />
+  1079→              ) : (
+  1080→                <Play className="h-4 w-4" />
+  1081→              )}
+  1082→            </button>
+  1083→            <button
+  1084→              onClick={onSkip}
+  1085→              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+  1086→              aria-label="Next title"
+  1087→            >
+  1088→              <SkipForward className="h-4 w-4" />
+  1089→            </button>
+  1090→          </div>
+  1091→          <div className="flex items-center gap-1 text-muted-foreground">
+  1092→            <Volume2 className="h-4 w-4" />
+  1093→            <Video className="h-4 w-4" />
+  1094→            <Maximize className="h-4 w-4" />
+  1095→          </div>
+  1096→        </div>
+  1097→        <div className="flex items-center gap-2 rounded-md bg-primary/5 px-3 py-2 text-[11px] text-muted-foreground">
+  1098→          <Circle className="h-2 w-2 fill-primary text-primary" />
+  1099→          <span>
+  1100→            Live sync active — host controls playback. You can also use{" "}
+  1101→            <span className="font-semibold text-foreground">Sync All</span> to re-sync.
+  1102→          </span>
+  1103→        </div>
+  1104→      </CardContent>
+  1105→    </Card>
+  1106→  );
+  1107→}
+  1108→
+  1109→function formatTime(pct: number): string {
+  1110→  const totalMin = (pct / 100) * 120;
+  1111→  const h = Math.floor(totalMin / 60);
+  1112→  const m = Math.floor(totalMin % 60);
+  1113→  if (h > 0) return `${h}h ${m.toString().padStart(2, "0")}m`;
+  1114→  return `${m}m`;
+  1115→}
+  1116→

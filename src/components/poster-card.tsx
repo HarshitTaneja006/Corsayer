@@ -43,12 +43,14 @@ export function PosterCard({ title, index = 0, className, size = "md", progress 
         className="block w-full text-left focus-visible:outline-none"
         aria-label={`View ${title.title}`}
       >
-        <div className="relative aspect-[2/3] overflow-hidden rounded-xl border border-border/60 border-b border-b-primary/40 bg-card shadow-xl shadow-black/60 transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-b-2 group-hover:border-b-primary group-hover:border-primary/50 group-hover:shadow-2xl group-hover:shadow-primary/10">
+        <div className="relative aspect-[2/3] overflow-hidden rounded-xl border border-border/60 border-b border-b-primary/40 bg-card shadow-xl shadow-black/60 transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-b-2 group-hover:border-b-primary group-hover:border-primary/50 group-hover:shadow-2xl group-hover:shadow-primary/10 group-hover:shadow-[inset_0_0_20px_oklch(0.83_0.14_95/12%)]">
           <SmartImage
             src={posterUrl(title.posterPath)}
             alt={title.title}
             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
+          {/* Gold tint overlay on hover */}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-primary/10 via-primary/5 to-primary/8 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
           {/* Inner highlight on top edge for depth */}
           <div className="pointer-events-none absolute inset-x-0 top-0 h-8 rounded-t-xl bg-gradient-to-b from-white/5 to-transparent" />
           {/* Top badges */}
@@ -75,8 +77,8 @@ export function PosterCard({ title, index = 0, className, size = "md", progress 
 
           {/* Hover overlay */}
           <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/90 via-black/30 to-transparent p-3 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-            <div className="mb-2 flex translate-y-2 items-center gap-2 transition-transform duration-300 group-hover:translate-y-0">
-              <span className="play-pulse inline-flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg">
+            <div className="mb-2 flex translate-y-2 items-center gap-2 transition-all duration-300 group-hover:translate-y-0">
+              <span className="play-pulse inline-flex h-9 w-9 scale-75 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-100">
                 <Play className="h-4 w-4 translate-x-0.5 fill-primary-foreground" />
               </span>
               <span className="text-xs font-semibold text-white">Play</span>
@@ -97,9 +99,9 @@ export function PosterCard({ title, index = 0, className, size = "md", progress 
         </div>
       </button>
 
-      <div className="mt-2 px-0.5">
+      <div className="mt-2 px-0.5 transition-transform duration-300 group-hover:-translate-y-0.5">
         <div className="flex items-start justify-between gap-1">
-          <h3 className="line-clamp-1 text-sm font-semibold text-foreground">{title.title}</h3>
+          <h3 className="line-clamp-1 text-sm font-semibold text-foreground transition-all duration-300 group-hover:font-bold">{title.title}</h3>
           <button
             onClick={(e) => {
               e.stopPropagation();

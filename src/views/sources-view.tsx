@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Server, Shield, GripVertical, Star, StarOff, Zap, RotateCcw, Loader2, CheckCircle2 } from "lucide-react";
+import { Server, Shield, GripVertical, Star, StarOff, Zap, RotateCcw, Loader2, CheckCircle2, RefreshCw } from "lucide-react";
 import { STREAM_SOURCES } from "@/lib/stream-sources";
 import { useApp } from "@/lib/store";
 import { SourceHealthBadge, refreshProbeCache } from "@/components/source-health-badge";
@@ -20,6 +20,8 @@ export function SourcesView() {
   const [order, setOrder] = React.useState<StreamSourceKey[]>(STREAM_SOURCES.map((s) => s.key));
   const [probeStates, setProbeStates] = React.useState<Record<string, ProbeState>>({});
   const [testingAll, setTestingAll] = React.useState(false);
+  const [refreshingHealth, setRefreshingHealth] = React.useState(false);
+  const [lastRefreshedAt, setLastRefreshedAt] = React.useState<Date | null>(null);
 
   const isEnabled = (k: StreamSourceKey) =>
     sourcePrefs.enabled[k] === undefined ? true : sourcePrefs.enabled[k];
@@ -84,6 +86,17 @@ export function SourcesView() {
     }
   };
 
+  /** Refresh health badges only (lighter than testAll — just clears cache + re-fetches). */
+  const handleRefreshHealth = async () => {
+    setRefreshingHealth(true);
+    refreshProbeCache();
+    // Give time for badges to re-fetch
+    await new Promise((r) => setTimeout(r, 1500));
+    setRefreshingHealth(false);
+    setLastRefreshedAt(new Date());
+    toast.success("Health data refreshed");
+  };
+
   const resetToDefaults = () => {
     if (!confirm("Reset sources to default order & enable all?")) return;
     setOrder(STREAM_SOURCES.map((s) => s.key));
@@ -118,6 +131,14 @@ export function SourcesView() {
           {testingAll ? "Testing…" : "Test All Sources"}
         </button>
         <button
+          onClick={handleRefreshHealth}
+          disabled={refreshingHealth}
+          className="inline-flex items-center gap-2 rounded-lg border border-border/60 bg-card px-4 py-2 text-sm font-semibold text-foreground hover:bg-accent transition-colors disabled:opacity-60"
+        >
+          {refreshingHealth ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4 text-primary" />}
+          {refreshingHealth ? "Refreshing…" : "Refresh Health"}
+        </button>
+        <button
           onClick={resetToDefaults}
           className="inline-flex items-center gap-2 rounded-lg border border-border/60 bg-card px-4 py-2 text-sm font-semibold text-foreground hover:bg-accent"
         >
@@ -127,6 +148,14 @@ export function SourcesView() {
           {ordered.filter((s) => isEnabled(s.key)).length} of {ordered.length} enabled
         </span>
       </div>
+
+      {/* Last refreshed timestamp */}
+      {lastRefreshedAt && (
+        <div className="mb-4 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+          <RefreshCw className="h-3 w-3" />
+          Health data last refreshed: {lastRefreshedAt.toLocaleTimeString()}
+        </div>
+      )}
 
       {/* Default + preferences */}
       <div className="mb-6 grid gap-4 sm:grid-cols-2">
