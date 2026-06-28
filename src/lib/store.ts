@@ -29,8 +29,14 @@ interface NavState {
   setSearchQuery: (q: string) => void;
 }
 
+export type BrowseSort = "relevance" | "rating" | "year" | "name";
+export type BrowseViewMode = "grid" | "list";
+export type WatchlistSort = "added" | "rating" | "year" | "name";
+
 interface PersistState {
   watchlist: Title[];
+  /** Internal ordering timestamps for stable "Date Added" sort. */
+  watchlistOrder: Record<string, number>;
   continueWatching: WatchItem[];
   sourcePrefs: {
     enabled: Record<string, boolean>;
@@ -43,14 +49,38 @@ interface PersistState {
     skipIntro: boolean;
     notifyStreamReady: boolean;
     notifyNewEpisode: boolean;
+    /** When true, recordWatch also fires a POST /api/progress (fire-and-forget). */
+    syncToServer: boolean;
   };
+  // Recent search history (last 8, most recent first, no duplicates)
+  recentSearches: string[];
+  // Browse view prefs
+  browseSort: BrowseSort;
+  browseViewMode: BrowseViewMode;
+  browsePageSize: number;
+  // Watchlist prefs
+  watchlistSort: WatchlistSort;
+  // Profile prefs
+  displayName: string;
+  memberSince: string;
   toggleWatchlist: (t: Title) => void;
   isInWatchlist: (id: string) => boolean;
   removeWatchlist: (id: string) => void;
+  clearWatchlist: () => void;
   recordWatch: (item: WatchItem) => void;
   clearHistory: () => void;
+  /** Fetch server-side watch history and merge into continueWatching. */
+  syncFromServer: () => Promise<void>;
   setSourcePref: (prefs: Partial<PersistState["sourcePrefs"]>) => void;
   setSourceEnabled: (key: StreamSourceKey, enabled: boolean) => void;
+  addRecentSearch: (query: string) => void;
+  removeRecentSearch: (query: string) => void;
+  clearRecentSearches: () => void;
+  setBrowseSort: (s: BrowseSort) => void;
+  setBrowseViewMode: (m: BrowseViewMode) => void;
+  setBrowsePageSize: (n: number) => void;
+  setWatchlistSort: (s: WatchlistSort) => void;
+  setDisplayName: (name: string) => void;
 }
 
 export const useNav = create<NavState>((set) => ({
@@ -64,10 +94,14 @@ export const useNav = create<NavState>((set) => ({
   setSearchQuery: (q) => set({ searchQuery: q }),
 }));
 
+// Constant for the user's "member since" — set once on first load.
+const DEFAULT_MEMBER_SINCE = new Date().toISOString().slice(0, 10);
+
 export const useApp = create<PersistState>()(
   persist(
     (set, get) => ({
       watchlist: [],
+      watchlistOrder: {},
       continueWatching: [],
       sourcePrefs: {
         enabled: {},
@@ -80,27 +114,130 @@ export const useApp = create<PersistState>()(
         skipIntro: false,
         notifyStreamReady: true,
         notifyNewEpisode: true,
+        syncToServer: false,
       },
+      recentSearches: [],
+      browseSort: "relevance",
+      browseViewMode: "grid",
+      browsePageSize: 12,
+      watchlistSort: "added",
+      displayName: "Captain",
+      memberSince: DEFAULT_MEMBER_SINCE,
       toggleWatchlist: (t) =>
         set((s) => {
           const exists = s.watchlist.some((x) => x.id === t.id);
+          if (exists) {
+            // remove
+            const nextOrder = { ...s.watchlistOrder };
+            delete nextOrder[t.id];
+            return {
+              watchlist: s.watchlist.filter((x) => x.id !== t.id),
+              watchlistOrder: nextOrder,
+            };
+          }
+          // add (most recent first, cap at 100)
           return {
-            watchlist: exists
-              ? s.watchlist.filter((x) => x.id !== t.id)
-              : [t, ...s.watchlist].slice(0, 100),
+            watchlist: [t, ...s.watchlist].slice(0, 100),
+            watchlistOrder: { ...s.watchlistOrder, [t.id]: Date.now() },
           };
         }),
       isInWatchlist: (id) => get().watchlist.some((x) => x.id === id),
       removeWatchlist: (id) =>
-        set((s) => ({ watchlist: s.watchlist.filter((x) => x.id !== id) })),
+        set((s) => {
+          const nextOrder = { ...s.watchlistOrder };
+          delete nextOrder[id];
+          return {
+            watchlist: s.watchlist.filter((x) => x.id !== id),
+            watchlistOrder: nextOrder,
+          };
+        }),
+      clearWatchlist: () => set({ watchlist: [], watchlistOrder: {} }),
       recordWatch: (item) =>
-        set((s) => ({
-          continueWatching: [
-            item,
-            ...s.continueWatching.filter((x) => x.id !== item.id),
-          ].slice(0, 20),
-        })),
+        set((s) => {
+          if (s.sourcePrefs.syncToServer) {
+            // Fire-and-forget server sync — never block the UI.
+            void fetch("/api/progress", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                tmdbId: Number(item.id.split("-").pop()) || 0,
+                title: item.title,
+                type: item.type,
+                posterPath: item.posterPath,
+                backdropPath: item.backdropPath,
+                year: item.year,
+                progress: item.progress,
+                season: item.season,
+                episode: item.episode,
+                sourceKey: item.source,
+              }),
+            }).catch(() => {
+              /* swallow — sync failures must not break playback */
+            });
+          }
+          return {
+            continueWatching: [
+              item,
+              ...s.continueWatching.filter((x) => x.id !== item.id),
+            ].slice(0, 20),
+          };
+        }),
       clearHistory: () => set({ continueWatching: [] }),
+      syncFromServer: async () => {
+        try {
+          const res = await fetch("/api/progress", { method: "GET" });
+          if (!res.ok) return;
+          const data = (await res.json()) as {
+            history?: Array<{
+              tmdbId: number;
+              title: string;
+              type: "movie" | "tv";
+              posterPath: string | null;
+              backdropPath: string | null;
+              year: string | null;
+              progress: number;
+              season?: number;
+              episode?: number;
+              sourceKey?: string;
+              updatedAt: string;
+            }>;
+          };
+          if (!Array.isArray(data.history)) return;
+          const remote: WatchItem[] = data.history.map((h) => ({
+            id: `${h.type}-${h.tmdbId}`,
+            title: h.title,
+            posterPath: h.posterPath,
+            backdropPath: h.backdropPath,
+            type: h.type,
+            year: h.year,
+            progress: h.progress,
+            season: h.season,
+            episode: h.episode,
+            source: h.sourceKey as StreamSourceKey | undefined,
+            updatedAt: new Date(h.updatedAt).getTime(),
+          }));
+          set((s) => {
+            // Merge: by id, newest entry wins; keep existing items not on server.
+            const byId = new Map<string, WatchItem>();
+            for (const r of remote) byId.set(r.id, r);
+            for (const local of s.continueWatching) {
+              const srv = byId.get(local.id);
+              if (srv) {
+                // Keep whichever was updated more recently.
+                if (local.updatedAt > srv.updatedAt) byId.set(local.id, local);
+              } else {
+                byId.set(local.id, local);
+              }
+            }
+            const merged = Array.from(byId.values()).sort(
+              (a, b) => b.updatedAt - a.updatedAt
+            );
+            return { continueWatching: merged.slice(0, 20) };
+          });
+        } catch {
+          /* network/offline — no-op */
+        }
+      },
       setSourcePref: (prefs) =>
         set((s) => ({ sourcePrefs: { ...s.sourcePrefs, ...prefs } })),
       setSourceEnabled: (key, enabled) =>
@@ -110,14 +247,88 @@ export const useApp = create<PersistState>()(
             enabled: { ...s.sourcePrefs.enabled, [key]: enabled },
           },
         })),
+      addRecentSearch: (query) => {
+        const q = query.trim();
+        if (!q) return;
+        set((s) => {
+          const filtered = s.recentSearches.filter(
+            (x) => x.toLowerCase() !== q.toLowerCase()
+          );
+          return { recentSearches: [q, ...filtered].slice(0, 8) };
+        });
+      },
+      removeRecentSearch: (query) =>
+        set((s) => ({
+          recentSearches: s.recentSearches.filter((x) => x !== query),
+        })),
+      clearRecentSearches: () => set({ recentSearches: [] }),
+      setBrowseSort: (s) => set({ browseSort: s }),
+      setBrowseViewMode: (m) => set({ browseViewMode: m }),
+      setBrowsePageSize: (n) => set({ browsePageSize: n }),
+      setWatchlistSort: (s) => set({ watchlistSort: s }),
+      setDisplayName: (name) =>
+        set({ displayName: name.trim().slice(0, 32) || "Captain" }),
     }),
     {
       name: "corsair-app",
       storage: createJSONStorage(() => localStorage),
-      version: 1,
+      version: 3,
       // Avoid SSR/CSR hydration mismatches: keep default (empty) state on the
       // first client render, then rehydrate from localStorage after mount.
       skipHydration: true,
+      // Migrate older persisted shapes onto the current schema.
+      // v1 → v2 added recentSearches, browse prefs, watchlistSort, displayName,
+      // memberSince, watchlistOrder. v2 → v3 added sourcePrefs.syncToServer.
+      // We keep the old fields and add safe defaults for the new ones rather
+      // than dropping user data.
+      migrate: (persisted: any, version: number) => {
+        const next: any = { ...(persisted || {}) };
+        if (version < 2) {
+          if (!Array.isArray(next.recentSearches)) next.recentSearches = [];
+          if (typeof next.browseSort !== "string") next.browseSort = "relevance";
+          if (typeof next.browseViewMode !== "string") next.browseViewMode = "grid";
+          if (typeof next.browsePageSize !== "number") next.browsePageSize = 12;
+          if (typeof next.watchlistSort !== "string") next.watchlistSort = "added";
+          if (typeof next.displayName !== "string") next.displayName = "Captain";
+          if (typeof next.memberSince !== "string") {
+            next.memberSince = new Date().toISOString().slice(0, 10);
+          }
+          if (!next.watchlistOrder || typeof next.watchlistOrder !== "object") {
+            // If we have a watchlist already, stamp each item with a synthetic
+            // timestamp so the "Date Added" sort still works (oldest first).
+            const order: Record<string, number> = {};
+            const now = Date.now();
+            (next.watchlist || []).forEach((t: any, i: number) => {
+              if (t && typeof t.id === "string") {
+                order[t.id] = now - i * 1000;
+              }
+            });
+            next.watchlistOrder = order;
+          }
+        }
+        if (version < 3) {
+          if (next.sourcePrefs && typeof next.sourcePrefs === "object") {
+            if (typeof next.sourcePrefs.syncToServer !== "boolean") {
+              next.sourcePrefs.syncToServer = false;
+            }
+          } else {
+            next.sourcePrefs = {
+              enabled: {},
+              default: "vidlink",
+              preferNative: false,
+              autoPlay: true,
+              defaultQuality: "auto",
+              autoplayNext: true,
+              subtitleLang: "off",
+              skipIntro: false,
+              notifyStreamReady: true,
+              notifyNewEpisode: true,
+              syncToServer: false,
+            };
+          }
+        }
+        return next as PersistState;
+      },
     }
   )
 );

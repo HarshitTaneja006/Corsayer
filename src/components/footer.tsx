@@ -1,7 +1,15 @@
 "use client";
 
-import { Anchor, Github, ShieldCheck, Server, Heart, Keyboard } from "lucide-react";
+import { Anchor, Github, ShieldCheck, Server, Heart, Keyboard, Twitter, MessageCircle, Tag } from "lucide-react";
 import { useNav } from "@/lib/store";
+
+const APP_VERSION = "v2.0 · console";
+
+const SOCIALS = [
+  { label: "GitHub", icon: Github, href: "#" },
+  { label: "X / Twitter", icon: Twitter, href: "#" },
+  { label: "Discord", icon: MessageCircle, href: "#" },
+];
 
 export function Footer({ onShortcuts }: { onShortcuts?: () => void }) {
   const setView = useNav((s) => s.setView);
@@ -15,6 +23,10 @@ export function Footer({ onShortcuts }: { onShortcuts?: () => void }) {
                 <Anchor className="h-3.5 w-3.5" />
               </div>
               <span className="text-sm font-extrabold tracking-tight">Corsair</span>
+              <span className="ml-1 inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary">
+                <Tag className="h-2.5 w-2.5" />
+                {APP_VERSION}
+              </span>
             </div>
             <p className="mt-2 max-w-xs text-[11px] leading-relaxed text-muted-foreground">
               A self-hostable, console-style streaming application. Aggregate embed
@@ -105,7 +117,7 @@ export function Footer({ onShortcuts }: { onShortcuts?: () => void }) {
             © {new Date().getFullYear()} Corsair · For educational use only. Use with
             content you have the rights to stream.
           </p>
-          <div className="flex items-center gap-4 text-[11px] text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-center gap-4 text-[11px] text-muted-foreground">
             <span className="flex items-center gap-1.5">
               <ShieldCheck className="h-3 w-3 text-primary" /> AES-256-GCM at rest
             </span>
@@ -118,14 +130,21 @@ export function Footer({ onShortcuts }: { onShortcuts?: () => void }) {
                 <kbd className="rounded border border-border/60 bg-muted px-1 py-0.5 font-mono text-[8px]">?</kbd>
               </button>
             )}
-            <a
-              href="https://github.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1.5 transition-colors hover:text-primary"
-            >
-              <Github className="h-3 w-3" /> Open Source
-            </a>
+            <span className="hidden h-3 w-px bg-border/60 sm:inline-block" />
+            {/* Social / quick-action icons */}
+            <div className="flex items-center gap-1">
+              {SOCIALS.map(({ label, icon: Icon, href }) => (
+                <a
+                  key={label}
+                  href={href}
+                  aria-label={label}
+                  title={label}
+                  className="flex h-7 w-7 items-center justify-center rounded-md border border-border/60 bg-card/40 text-muted-foreground transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                </a>
+              ))}
+            </div>
             <span className="flex items-center gap-1">
               Built with <Heart className="h-2.5 w-2.5 fill-primary text-primary" /> on Next.js
             </span>

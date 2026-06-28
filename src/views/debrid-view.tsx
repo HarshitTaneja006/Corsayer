@@ -4,12 +4,18 @@ import * as React from "react";
 import {
   Anchor, Plus, Trash2, Loader2, CheckCircle2, AlertCircle, Zap,
   KeyRound, Eye, EyeOff, Shield, ExternalLink, Activity, Cpu,
-  Check, X, Crown,
+  Check, X, Crown, BookOpen, ChevronRight,
 } from "lucide-react";
 import { DEBRID_META } from "@/lib/debrid-meta";
 import type { DebridProviderKey, DebridProvider } from "@/lib/types";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 
 const PROVIDER_KEYS: DebridProviderKey[] = ["real-debrid", "premiumize", "alldebrid"];
 
@@ -25,7 +31,7 @@ const COMPARISON_ROWS: { key: string; label: string; type: "text" | "boolean" }[
 
 function ComparisonTable() {
   return (
-    <div className="mb-6 overflow-hidden rounded-2xl border border-border/60 bg-card/40">
+    <div className="overflow-hidden rounded-2xl border border-border/60 bg-card/40">
       <div className="border-b border-border/60 bg-grid px-5 py-4">
         <h3 className="flex items-center gap-2 text-sm font-bold text-foreground">
           <Cpu className="h-4 w-4 text-primary" /> Provider Comparison
@@ -35,23 +41,24 @@ function ComparisonTable() {
         <table className="w-full min-w-[540px] text-sm">
           <thead>
             <tr className="border-b border-border/60">
-              <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <th className="px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Feature
               </th>
               {PROVIDER_KEYS.map((k) => {
                 const meta = DEBRID_META[k];
                 return (
-                  <th key={k} className="px-4 py-3 text-center">
-                    <div className="flex flex-col items-center gap-1">
+                  <th key={k} className="px-4 py-4 text-center align-top">
+                    <div className="relative flex flex-col items-center gap-2">
+                      {/* Recommended ribbon — prominent, top of header cell */}
+                      {k === "real-debrid" && (
+                        <span className="absolute -top-1 right-0 inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground shadow-md shadow-primary/30">
+                          <Crown className="h-3 w-3" /> Recommended
+                        </span>
+                      )}
                       <div className={cn("inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-br px-3 py-1.5", meta.color)}>
                         <Anchor className="h-3.5 w-3.5 text-foreground" />
                         <span className="text-xs font-bold text-foreground">{meta.label}</span>
                       </div>
-                      {k === "real-debrid" && (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold text-primary">
-                          <Crown className="h-3 w-3" /> Recommended
-                        </span>
-                      )}
                     </div>
                   </th>
                 );
@@ -64,16 +71,16 @@ function ComparisonTable() {
                 key={row.key}
                 className={cn(
                   "border-b border-border/30 transition-colors hover:bg-accent/30",
-                  i % 2 === 0 ? "bg-transparent" : "bg-muted/20"
+                  i % 2 === 0 ? "bg-transparent" : "bg-card/30"
                 )}
               >
-                <td className="px-4 py-2.5 text-xs font-semibold text-muted-foreground">
+                <td className="px-4 py-3 text-xs font-semibold text-muted-foreground">
                   {row.label}
                 </td>
                 {PROVIDER_KEYS.map((k) => {
                   const val = DEBRID_META[k].features[row.key as keyof typeof DEBRID_META[typeof k]["features"]];
                   return (
-                    <td key={k} className="px-4 py-2.5 text-center">
+                    <td key={k} className="px-4 py-3 text-center">
                       {row.type === "boolean" ? (
                         val ? (
                           <Check className="mx-auto h-4 w-4 text-emerald-400" />
@@ -95,6 +102,93 @@ function ComparisonTable() {
   );
 }
 
+function SetupGuide() {
+  return (
+    <div className="overflow-hidden rounded-2xl border border-border/60 bg-card/40">
+      <div className="border-b border-border/60 bg-grid px-5 py-4">
+        <h3 className="flex items-center gap-2 text-sm font-bold text-foreground">
+          <BookOpen className="h-4 w-4 text-primary" /> Setup Guide
+        </h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          New to debrid? Follow these three steps to unlock direct, ad-free streams.
+        </p>
+      </div>
+      <Accordion type="single" collapsible defaultValue="step-1" className="px-5">
+        <AccordionItem value="step-1" className="border-border/40">
+          <AccordionTrigger className="text-sm font-semibold text-foreground hover:no-underline">
+            <span className="flex items-center gap-2">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">1</span>
+              Choose a provider
+            </span>
+          </AccordionTrigger>
+          <AccordionContent className="text-xs text-muted-foreground">
+            <p className="leading-relaxed">
+              Compare the providers above. <strong className="text-foreground">Real-Debrid</strong> is the
+              most popular with the largest torrent cache. Premiumize adds cloud storage + usenet. AllDebrid
+              is great in Europe. All three cost about the same ($3–5/month).
+            </p>
+            <a
+              href="https://real-debrid.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 inline-flex items-center gap-1 text-primary hover:underline"
+            >
+              Learn more <ExternalLink className="h-3 w-3" />
+            </a>
+          </AccordionContent>
+        </AccordionItem>
+        <AccordionItem value="step-2" className="border-border/40">
+          <AccordionTrigger className="text-sm font-semibold text-foreground hover:no-underline">
+            <span className="flex items-center gap-2">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">2</span>
+              Get your API key
+            </span>
+          </AccordionTrigger>
+          <AccordionContent className="text-xs text-muted-foreground">
+            <p className="leading-relaxed">
+              Sign up at the provider&apos;s site, then find your API token in the account settings.
+              Each provider calls it slightly differently — Real-Debrid: <em>Account → API Token</em>;
+              Premiumize: <em>Account → API Key</em>; AllDebrid: <em>Settings → API Key</em>.
+            </p>
+            <a
+              href="https://real-debrid.com/apiportal"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 inline-flex items-center gap-1 text-primary hover:underline"
+            >
+              Learn more <ExternalLink className="h-3 w-3" />
+            </a>
+          </AccordionContent>
+        </AccordionItem>
+        <AccordionItem value="step-3" className="border-b-0">
+          <AccordionTrigger className="text-sm font-semibold text-foreground hover:no-underline">
+            <span className="flex items-center gap-2">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">3</span>
+              Add it below
+            </span>
+          </AccordionTrigger>
+          <AccordionContent className="text-xs text-muted-foreground">
+            <p className="leading-relaxed">
+              Open the <strong className="text-foreground">Add Provider</strong> form, paste your API key,
+              and click <em>Test Connection</em> to verify. If it succeeds, save it — your key is encrypted
+              at rest (AES-256-GCM) and never sent to the browser again. Set the provider as <em>Active</em>
+              to start resolving direct streams.
+            </p>
+            <a
+              href="https://github.com/real-debrid/real-debrid-api"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 inline-flex items-center gap-1 text-primary hover:underline"
+            >
+              Learn more <ExternalLink className="h-3 w-3" />
+            </a>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
+    </div>
+  );
+}
+
 export function DebridView() {
   const [providers, setProviders] = React.useState<DebridProvider[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -110,6 +204,8 @@ export function DebridView() {
 
   React.useEffect(() => { load(); }, [load]);
 
+  const isEmpty = !loading && providers.length === 0;
+
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-6 flex items-center justify-between">
@@ -123,14 +219,27 @@ export function DebridView() {
         </div>
         <button
           onClick={() => setShowAdd((s) => !s)}
-          className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/30 transition-all hover:scale-[1.03]"
+          className={cn(
+            "inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold shadow-lg transition-all",
+            showAdd
+              ? "border border-border/60 bg-card text-foreground hover:bg-accent"
+              : "bg-primary text-primary-foreground shadow-primary/30 hover:scale-[1.03]"
+          )}
         >
-          <Plus className="h-4 w-4" /> Add Provider
+          {showAdd ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+          {showAdd ? "Close" : "Add Provider"}
         </button>
       </div>
 
       {/* Provider Comparison Table */}
-      <ComparisonTable />
+      <div className="mb-6">
+        <ComparisonTable />
+      </div>
+
+      {/* Setup Guide */}
+      <div className="mb-6">
+        <SetupGuide />
+      </div>
 
       {/* Architecture banner */}
       <div className="mb-6 overflow-hidden rounded-2xl border border-border/60 bg-card/40">
@@ -150,7 +259,7 @@ export function DebridView() {
         </div>
       </div>
 
-      {/* Add form */}
+      {/* Add form — collapsed by default, especially when no providers configured */}
       {showAdd && (
         <AddProviderForm
           onDone={() => { setShowAdd(false); load(); }}
@@ -158,21 +267,35 @@ export function DebridView() {
         />
       )}
 
-      {/* Provider list */}
+      {/* Provider list / empty state */}
       <div className="space-y-3">
         {loading ? (
           Array.from({ length: 2 }).map((_, i) => (
             <div key={i} className="h-28 animate-pulse rounded-2xl border border-border/60 bg-card/40" />
           ))
-        ) : providers.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-border/60 bg-card/30 py-16 text-center">
-            <Anchor className="h-12 w-12 text-muted-foreground/40" />
-            <div>
-              <p className="text-lg font-semibold">No debrid provider configured</p>
-              <p className="mt-1 text-sm text-muted-foreground">Add one to resolve direct, ad-free streams.</p>
+        ) : isEmpty ? (
+          <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-primary/30 bg-gradient-to-br from-primary/5 via-card to-card px-6 py-12 text-center">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 ring-1 ring-primary/30">
+              <Anchor className="h-8 w-8 text-primary" />
             </div>
-            <button onClick={() => setShowAdd(true)} className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground">
-              Add your first provider
+            <div>
+              <p className="text-lg font-bold text-foreground">No debrid provider configured</p>
+              <p className="mt-1 max-w-md text-sm text-muted-foreground">
+                Add a provider above to unlock direct, ad-free streams resolved from your debrid account.
+                Use the comparison table to choose, then follow the 3-step setup guide.
+              </p>
+            </div>
+            <button
+              onClick={() => setShowAdd(true)}
+              className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/30 transition-all hover:scale-[1.03]"
+            >
+              <Plus className="h-4 w-4" /> Add your first provider
+            </button>
+            <button
+              onClick={() => setView_scrollToComparison()}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+            >
+              Revisit the comparison table <ChevronRight className="h-3 w-3" />
             </button>
           </div>
         ) : (
@@ -186,6 +309,12 @@ export function DebridView() {
       <ResolveDemo providers={providers} />
     </div>
   );
+}
+
+/** Helper so the empty-state link scrolls back to the comparison table. */
+function setView_scrollToComparison() {
+  if (typeof window === "undefined") return;
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 function FlowStep({ label, sub, highlight }: { label: string; sub: string; highlight?: boolean }) {

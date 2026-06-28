@@ -411,3 +411,178 @@ Unresolved issues / risks / next-phase recommendations:
 3. Some titles still lack cast data (only 10 of 38 have it). Could add more.
 4. Next features: TMDB live mode, Jackett/Prowlarr integration, subtitle support, watch-party
    websocket, PWA/offline, episode auto-advance.
+
+---
+Task ID: 15-b
+Agent: sidebar-home-detail-polisher
+Task: 4 focused styling + feature improvements — sidebar hierarchy + profile card, Home "Your Activity" timeline, Detail hero typography, MetaCard hover polish.
+
+Work Log:
+- Read worklog + sidebar.tsx + home-view.tsx + detail-view.tsx + globals.css + store.ts to understand existing context (stable project, dark cinematic theme, olive-gold accent).
+- Sidebar (`src/components/sidebar.tsx`):
+  • Added section divider lines (`<div className="mx-3 my-3 h-px bg-gradient-to-r from-transparent via-sidebar-border to-transparent" />`) BEFORE each section except the first (Discover/Library/Console).
+  • Made section headings more prominent: `text-[10px]` → `text-[11px]` + tiny gold dot (`<span className="mr-1.5 inline-block h-1 w-1 rounded-full bg-primary/70" />`) before each heading.
+  • Added a new `ProfileCard` component at the bottom of the sidebar (between `ContinueMiniCard` and the status footer):
+    - Circular gold-gradient avatar with the user's initials (computed from `displayName`).
+    - Display name (editable inline on click — opens an `<input>` with Enter to save / Escape to cancel / blur to commit; maxLength=32; falls back to "Captain" if empty per existing `setDisplayName`).
+    - "Member since {month year}" small text (formatted via `toLocaleDateString`).
+    - Settings icon button that calls `setView("settings")`.
+    - Hover-to-expand: name + member-since revealed on hover of the group; hover also lifts the border to `primary/40`.
+  • Pulled `displayName`, `memberSince`, `setDisplayName` from `useApp` (no schema changes).
+  • Cleaned up an unused `Film` import that was already dead in the file.
+- Home (`src/views/home-view.tsx`):
+  • Added `timeAgo(ts)` utility at the top of the file (just now / Nm ago / Nh ago / yesterday / Nd ago / locale date).
+  • Added `History` to the lucide imports.
+  • Added a new `ActivityTimeline` section ABOVE the Continue Watching rail, rendered only when `continueWatching.length > 0`. Each card (max 8):
+    - 32x48px (h-12 w-8) poster thumbnail on the left.
+    - Title (truncate) + "S{season}E{episode}" or "Movie" subtitle + relative time ago.
+    - Progress bar.
+    - Slide-in chevron arrow on hover; click opens the detail page.
+    - `motion.button` with stagger entrance (initial opacity 0 + x:12 → opacity 1 + x:0, delay capped at 0.4s).
+    - Heading "Your Activity" with `History` lucide icon in primary color + subtitle "Pick up where you left off".
+- Detail (`src/views/detail-view.tsx`):
+  • Added `ArrowRight` to lucide imports.
+  • Added `drop-shadow-[0_2px_8px_oklch(0_0_0/60%)]` to the `<h1>` title element.
+  • Tagline: changed `text-primary/90` → `text-primary` + `bg-gradient-to-r from-primary via-primary to-primary/60 bg-clip-text text-transparent` for a subtle gradient effect.
+  • Existing top rating badge (above the title): added `shadow-[0_2px_12px_oklch(0.83_0.14_95/25%)]` + `backdrop-blur` + `drop-shadow-[0_2px_8px_oklch(0_0_0/40%)]` to make it pop on the backdrop.
+  • Added a "Quick Info" pill row ABOVE the genres (between tagline and genres) showing: runtime · year · type · rating with small gold dots between them. The rating pill uses `border-primary/30 bg-primary/15` + drop-shadow for extra pop.
+  • Overview: added explicit `line-clamp-4` (was unclamped before).
+  • `MetaCard` component enhancements:
+    - When `onClick` is set, hover applies `shadow-[0_0_0_1px_oklch(0.83_0.14_95/40%),0_4px_16px_oklch(0.83_0.14_95/15%)]` (subtle gold glow) + `border-primary/40`.
+    - Slide-in arrow (`ArrowRight`) that animates from -translate-x-2 opacity-0 → translate-x-0 opacity-100 on hover for clickable cards.
+    - Added an optional `hint` prop. Only the Share card passes "Click to copy" — small `text-primary/70` hint that fades in on hover.
+- Verification:
+  • `bun run lint` → 0 errors, 0 warnings.
+  • Dev server log shows clean "✓ Compiled" / "GET / 200" with no errors or warnings.
+
+Stage Summary:
+- Sidebar now has clear visual hierarchy between Discover/Library/Console (gradient dividers + gold-dot headings) + a polished hover-to-expand profile card with inline editable name.
+- Home has a new "Your Activity" timeline above Continue Watching — horizontal scroll of up to 8 recently-watched cards with poster thumb, title, episode/movie subtitle, relative time, and progress bar.
+- Detail hero has stronger typography: drop-shadow on the title, gradient on the tagline, drop-shadow on the rating badge, an explicit Quick Info pill row (runtime · year · type · rating) above the genres, and `line-clamp-4` on the overview.
+- MetaCard gets a gold-glow hover, slide-in arrow, and a "Click to copy" hint on the Share card.
+- Project remains STABLE; lint clean; dev server healthy; no schema changes; no new CSS added (all Tailwind v4 utilities).
+
+---
+Task ID: 15-a
+Agent: video-player-enhancer
+Task: Add 4 major video player features — VTT subtitles, playback speed, HLS quality selector, and skip-intro button — to the native HLS player, plus wire them up in the detail view.
+
+Work Log:
+- READ worklog + existing `video-player.tsx` + `detail-view.tsx` + `globals.css` + `store.ts` to understand the current player, the `sourcePrefs.defaultQuality` / `skipIntro` fields, and the control-bar layout.
+- REWROTE `src/components/video-player.tsx` (kept all existing functionality intact) and added:
+  1. **Subtitles (VTT)**: new `subtitles?: SubtitleTrack[]` prop. `<track>` elements rendered inside `<video>` for each entry. "CC" toggle button (Captions icon) between mute and fullscreen opens a popover with "Off" + one row per subtitle. State `subtitleIdx` (−1 = off); default track auto-selected via `subtitles[].default`, else "Off". Visibility driven by `textTracks[i].mode = 'showing' | 'disabled'`. Active CC button turns gold (primary).
+  2. **Playback speed**: "1x" button (Gauge icon) between the forward cluster and mute, opens a popover listing 0.5/0.75/1/1.25/1.5/2x. Active speed highlighted. `video.playbackRate` synced via effect. Keyboard `<` / `>` step through speeds. Button label shows current rate; turns gold when ≠1x.
+  3. **HLS quality selector**: `quality?: VideoQuality` prop. "HD" badge button (Settings2 icon + label) next to the speed button shows the *effective* quality (auto resolves to actual level via `LEVEL_SWITCHED`). Popover lists Auto/4K/1080p/720p/480p; unavailable levels (no matching height in `hls.levels`) are disabled with a "—" badge. Uses `hls.currentLevel = -1` for auto, or the matching level index. Hidden entirely for mp4 streams. Heights mapped: 4K=2160, 1080p=1080, 720p=720, 480p=480; falls back to closest lower level when exact match missing.
+  4. **Skip Intro**: `skipIntro?: { start; end } | boolean` prop. `true` → defaults to `{start:0,end:30}`. On `timeupdate`, when `currentTime ∈ [start,end)`, a gold "Skip Intro" button (SkipForward icon) slides in from the right via framer-motion (`AnimatePresence`, x:48→0, 0.25s easeOut). Clicking seeks to `end`. Button sits `bottom-24 right-4` (above the control bar). Disappears outside the window.
+- Single `openPopover` state (subtitles | speed | quality | null) — only one open at a time. Click-outside handled via `document.mousedown` + 3 callback refs. `Esc` closes any open popover (added to keyboard handler).
+- **Responsive**: speed + quality buttons are `hidden sm:block` (hidden on mobile <640px); subtitles + mute + fullscreen always visible. Shortcuts hint updated to include `< >` and only shows on `lg`.
+- Added `::cue` rule to `globals.css`: white text, `rgba(0,0,0,0.72)` background, Geist sans font, 1.05em, subtle text-shadow + radius for legibility.
+- WIRED UP in `detail-view.tsx`: pulled `defaultQuality` + `skipIntro` from `sourcePrefs`, passed `quality={defaultQuality}`, `subtitles={[]}` (placeholder, with comment), `skipIntro={skipIntroPref && title.type === "tv" ? true : undefined}` to `<VideoPlayer>`.
+- Lint: `bun run lint` → 0 errors, 0 warnings (removed an unnecessary eslint-disable that the linter flagged as unused).
+- Dev server: all `✓ Compiled` clean, `GET / 200`. No runtime errors.
+
+Stage Summary:
+- Video player now has 4 production-grade features: VTT subtitles with CC popover, 6-step playback speed with `<`/`>` shortcuts, HLS quality selector with live level detection + "—" for unavailable levels, and an animated Skip Intro button.
+- All new control-bar buttons match the existing style (`h-9 … rounded-lg bg-white/10 … hover:bg-white/20`); popovers use the spec'd `bottom-12 right-0 w-44 rounded-xl border-white/15 bg-black/85 backdrop-blur-xl` classes.
+- All existing functionality (play/pause, seek ±5/10s, fullscreen, mute, next-episode, Space/K/←→/J/L/F/M/N shortcuts) preserved.
+- Mobile-responsive: speed/quality hidden <640px; CC/mute/fullscreen remain.
+- Detail view passes all 3 new props from `sourcePrefs`; subtitles intentionally empty with a placeholder comment for future VTT sources.
+- Project remains STABLE; lint clean; dev server healthy.
+
+---
+Task ID: 15-c
+Agent: watchparty-progress-backend
+Task: Add server-side watch progress persistence (API + DB + client sync) and a UI-only Watch Party view.
+
+Work Log:
+- **Prisma schema** (`prisma/schema.prisma`): Inspected existing `WatchHistory` model. It had `id, titleId, title, type, posterPath, progress, season, episode, source, updatedAt, createdAt`. Missing fields per task spec: `backdropPath`, `year`, `sourceKey`. Renamed `source` → `sourceKey` and added `backdropPath String?` + `year String?`. The model was not referenced anywhere else in code, so the rename was safe. Ran `bun run db:push` to sync the SQLite DB and regenerate the Prisma client.
+- **API route** (`src/app/api/progress/route.ts` — NEW): Implemented three handlers:
+  - `GET /api/progress` → returns `{ history: [...] }` (max 50, sorted by `updatedAt desc`). Maps DB rows to a client-friendly shape (tmdbId as number, optional fields).
+  - `POST /api/progress` → zod-validated body `{ tmdbId, title, type, posterPath, backdropPath, year, progress, season?, episode?, sourceKey? }`. Upserts into `WatchHistory` keyed by `titleId` (stringified tmdbId). Returns `{ ok: true, entry }`.
+  - `DELETE /api/progress?id={tmdbId}` → deletes one entry (idempotent — P2025 swallowed). `DELETE /api/progress` (no id) → clears all.
+  - All routes: zod validation, in-memory token-bucket rate limit (per IP+route: GET 20/2ps, POST 10/1ps, DELETE 10/1ps), SSRF-safe by construction (no outbound fetches), generic error messages (no Prisma internals leaked). `runtime = "nodejs"`.
+- **Zustand store** (`src/lib/store.ts`):
+  - Added `syncToServer: boolean` (default `false`) to `sourcePrefs`. Bumped persist version 2 → 3 with a migration that backfills `syncToServer: false` on legacy state.
+  - Updated `recordWatch` to fire-and-forget `POST /api/progress` when `syncToServer` is true. The fetch is NOT awaited and `.catch(() => {})` swallows errors so playback is never blocked. Derives `tmdbId` from the item id (`${type}-${tmdbId}` → split last segment).
+  - Added `syncFromServer()` async action: `GET /api/progress` → maps remote entries to `WatchItem[]` → merges with local `continueWatching` (newest `updatedAt` wins per id) → sorts by `updatedAt desc` → caps at 20.
+- **Settings view** (`src/views/settings-view.tsx`):
+  - Added "Sync to Server" toggle at the top of the Data section (with `CloudUpload` icon, descriptive text, and a primary-tinted info note about SQLite storage + max 50 entries).
+  - Toggling ON calls `syncFromServer()` (with a `Loader2` spinner + success/error toast). Toggling OFF shows an info toast.
+  - Updated "Storage" stat to show "Server + Local" when sync is on, "Local" otherwise.
+  - Added `syncToServer: false` to the `resetToDefaults` action so the reset is complete.
+- **Watch Party view** (`src/views/watchparty-view.tsx` — NEW, ~600 lines):
+  - Header with `Users` icon + "Watch Party" title + subtitle "Sync playback with friends in real time".
+  - Amber info banner: "⚠️ Watch Party is a preview feature. Real-time sync requires a websocket service (planned). Currently, sessions are simulated in your browser only."
+  - **Lobby state** (motion fade/slide transitions): Two `Card`s side-by-side on lg, stacked on mobile.
+    - Create Session: session name (optional), host name (defaults to `displayName`), max viewers slider (2–16). "Create Session" generates a 6-char code (e.g. "CRSR-7K"), picks a random catalog title, seeds 4 participants (host + 3 fakes) + 5 chat messages, transitions to session view.
+    - Join Session: session code (uppercase, monospace) + your name. Validates 4+ char code, accepts any, then transitions to session view with a different participant roster (you join as non-host).
+  - **Session state**:
+    - Session code bar with copy-to-clipboard button (`Copy`/`Check` icon swap) + Leave Session button.
+    - Now Playing card: backdrop image + poster thumbnail + title + year/type/genres + animated progress bar (mock auto-advances while "playing") + Play/Pause + Skip controls + Volume/Video/Maximize icons + "Live sync active" badge.
+    - Sync Controls card: Pause/Play, Sync All (re-syncs everyone — toast), Seek to Me (toast with current %), Next Title (picks new random catalog title). Latency/participants stat bar.
+    - Participants list: gradient avatars with initials, name (with "you" + 👑 host crown), status pills (Synced=emerald / Buffering=amber+pulse / Paused=rose) with colored dots.
+    - Chat panel: 420px tall, scrollable, pre-seeded with 5 fake messages, user can type and send (Enter to send, Shift+Enter for newline). User's own messages right-aligned with primary bg.
+    - Leave Session returns to lobby + clears all session state + toast.
+  - All state is local `useState` (no server, no websocket). Uses `useApp` for `displayName`. Uses `toast` from sonner. Uses shadcn `Card`, `Button`, `Input`, `Badge`. Uses `SmartImage` for poster/backdrop. Uses `motion` + `AnimatePresence` for entrance/exit transitions. Mobile-first responsive (single column on mobile, 2-col lobby + 3-col session on lg).
+- **ViewKey** (`src/lib/types.ts`): Added `"watchparty"` to the `ViewKey` union.
+- **Sidebar** (`src/components/sidebar.tsx`): Imported `Users` from lucide-react. Added `{ key: "watchparty", label: "Watch Party", icon: Users }` to the Library section (after Continue Watching).
+- **Page router** (`src/app/page.tsx`): Imported `WatchPartyView`. Added `case "watchparty": return <WatchPartyView />;` to the view switch.
+- **Verification**:
+  - `bun run lint` → 0 errors.
+  - API tested end-to-end via curl: POST (create + upsert), GET (sorted), DELETE by id, DELETE all, zod 400s for missing/invalid fields, 400 for invalid id. All return correct status codes + shapes.
+  - Dev server: had to restart the running `next-server` process because the Prisma client singleton was cached in memory with the OLD schema (pre-migration). Regenerated client via `bunx prisma generate`, then killed the stale `next-server` (which took down the whole `bun run dev` parent chain) and restarted with `setsid bun run dev`. New server loaded the updated Prisma client cleanly.
+  - `GET /` → 200, no compile errors, no warnings in dev.log. Watch Party sidebar item present in HTML.
+  - All API endpoints return 200/400 as expected; no 500s.
+
+Stage Summary:
+- **Feature 1 — Server-side watch progress**: New `/api/progress` route (GET/POST/DELETE) with zod + rate-limit + SSRF-safe + error-safe. Store updated with `syncToServer` flag (persist v3 with migration), fire-and-forget POST in `recordWatch`, and `syncFromServer` merge action. Settings view has a polished Sync to Server toggle that pulls existing history on enable.
+- **Feature 2 — Watch Party**: New `watchparty` ViewKey + `watchparty-view.tsx` — a beautiful, fully-functional UI mock with lobby (create/join), session room (now playing, sync controls, participants, chat), amber preview banner, framer-motion transitions, mobile-first responsive layout. Wired into sidebar (Library section) and page.tsx view switch.
+- **Files created**: `src/app/api/progress/route.ts`, `src/views/watchparty-view.tsx`.
+- **Files modified**: `prisma/schema.prisma`, `src/lib/store.ts`, `src/lib/types.ts`, `src/views/settings-view.tsx`, `src/components/sidebar.tsx`, `src/app/page.tsx`.
+- Project remains STABLE; lint clean (0 errors); dev server healthy (GET / 200, all APIs 200/400).
+
+---
+Task ID: 15 (main orchestrator — cron review round 3)
+Agent: main (orchestrator)
+Task: QA via agent-browser, fix bugs, add features + styling improvements (round 3).
+
+Work Log:
+- Reviewed worklog; project was STABLE from round 2 (Settings expanded, Debrid comparison table, Search sort, Detail cast+metadata, Home stats+spotlight, page transitions, PosterCard polish, HeroCarousel progress bar).
+- Ran comprehensive agent-browser QA: home (0 errors, 0 broken images, 13 sections, 147 posters), detail, sidebar, settings.
+- VLM analysis: Home 7/10 (sidebar lacks hierarchy, spacing issues), Detail 7/10 (text contrast, layout clarity).
+- Dispatched 3 PARALLEL subagents (15-a, 15-b, 15-c) for high-impact feature + styling work.
+- Post-merge verification: lint clean (0 errors), dev server healthy (GET / 200, /api/progress 200), all new features confirmed via VLM.
+
+Stage Summary:
+- **VideoPlayer (15-a)**: 4 major new features — VTT Subtitles (CC button + popover), Playback Speed (0.5x–2x with </> keyboard shortcuts), HLS Quality Selector (Auto/4K/1080p/720p/480p using hls.levels API), Skip Intro button (gold slide-in button for TV). All responsive (CC/mute/fullscreen on mobile, speed/quality hidden <640px). `::cue` rule added to globals.css. Detail view wired up with quality, skipIntro, subtitles placeholder.
+- **Sidebar/Home/Detail polish (15-b)**: Sidebar section dividers + gold dots + Profile card (gold-gradient avatar with initials, inline-editable name, member-since, settings icon). Home "Your Activity" timeline widget (relative time-ago cards with poster thumbnails, progress bars, slide-in chevron). Detail hero typography (drop-shadow on title, gradient tagline, drop-shadow on rating badge, Quick Info pill row, line-clamp-4 on overview). MetaCard hover gold-glow + slide-in arrow + "Click to copy" hint.
+- **Watch Party + Server Progress (15-c)**: 
+  - New `/api/progress` route (GET/POST/DELETE, zod-validated, rate-limited, Prisma WatchHistory upsert keyed by tmdbId). Schema migration added `backdropPath`, `year`, `sourceKey` fields.
+  - Zustand store `syncToServer` pref + `syncFromServer()` action; `recordWatch` fire-and-forget POSTs when sync is on.
+  - Settings "Sync to Server" toggle in Data section with cloud icon + spinner.
+  - New "Watch Party" view (ViewKey added) — UI-only mock with Create/Join Session cards, 6-char session code, Session Room (Now Playing card with auto-advancing progress, Participants list with status pills, Chat panel with seeded messages, Sync Controls, Leave Session). Sidebar nav item added under Library.
+- All 3 subagents appended their own detailed work records above.
+
+VERIFICATION RESULTS:
+- Home: 7/10 VLM. Sidebar dividers ✓, gold dots ✓, Your Activity ✓ (showing Dune: Part Two entry), 0 broken images, 0 errors.
+- Watch Party lobby: 8/10 VLM. Create/Join cards visible, preview banner clear.
+- Watch Party session room: 8/10 VLM. Now Playing, participants, chat, sync controls all visible. No bugs.
+- Player (Native HLS): 8/10 VLM. CC, 1x speed, AUTO quality, mute, fullscreen buttons all visible. Stream loads (test-streams.mux.dev HLS).
+- Settings: Sync to Server toggle ✓ in Data section, Playback section ✓ (Default Quality, Autoplay, Subtitle, Skip Intro), storage usage stat ✓.
+- Sidebar: Profile card ✓ (Captain avatar, Member since Jun 2026, settings icon), section dividers ✓, Watch Party nav item ✓.
+- Lint: 0 errors. Dev server: GET / 200, /api/progress GET/POST/DELETE all 200.
+
+Current project status: STABLE + significantly enhanced (round 3).
+- Dev server healthy. 0 console errors. 0 broken images. Lint clean.
+- 3 new feature areas added this round: advanced player controls, watch-party UI, server-side progress sync.
+- Sidebar now has clear visual hierarchy + profile identity.
+- Home has activity timeline + previously-added stats/spotlight/genre chips.
+- Total catalog: 38 titles, all with verified TMDB images.
+- 10 views now: home, detail, search, browse, watchlist, sources, debrid, security, settings, watchparty.
+
+Unresolved issues / risks / next-phase recommendations:
+1. Watch Party is UI-only mock — next phase would add a real socket.io mini-service (port 3003) for sync.
+2. Subtitles prop is an empty array placeholder — wire up real subtitle sources (OpenSubtitles API, or HLS-embedded VTT tracks via hls.subtitleTracks).
+3. Source health badges still use deterministic mock data — wire to real `/api/stream/probe` results (endpoint exists, badges don't consume it yet).
+4. Watch-progress server sync is fire-and-forget; could add optimistic UI + retry on failure.
+5. Next feature candidates: TMDB live mode (CORSAIR_TMDB_KEY), Jackett/Prowlarr integration, PWA/offline, episode auto-advance toast UI, real-time viewer count in watch party.

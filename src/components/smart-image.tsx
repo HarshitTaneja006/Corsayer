@@ -8,17 +8,24 @@ interface SmartImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   alt: string;
   fallback?: string;
   fallbackClassName?: string;
+  /** When true, disables blur-up transition (useful for tiny icons/avatars). */
+  noBlurUp?: boolean;
 }
 
 /**
  * Image with graceful fallback. If the source fails to load (e.g. a TMDB path
- * is stale), it swaps to a branded gradient placeholder.
+ * is stale), it swaps to a branded gradient placeholder (Corsair film glyph).
+ *
+ * Loads with a subtle blur-up transition: starts as opacity-0 + blur(8px) +
+ * scale(1.04), then transitions to opacity-1 + blur(0) + scale(1) over 320ms
+ * when the underlying <img> fires `onLoad`.
  */
 export function SmartImage({
   src,
   alt,
   className,
   fallbackClassName,
+  noBlurUp = false,
   ...rest
 }: SmartImageProps) {
   const [errored, setErrored] = React.useState(false);
@@ -33,24 +40,33 @@ export function SmartImage({
     return (
       <div
         className={cn(
-          "relative flex items-center justify-center bg-gradient-to-br from-primary/15 via-card to-card text-primary/40",
+          "relative flex items-center justify-center overflow-hidden bg-gradient-to-br from-primary/15 via-card to-card text-primary/40",
           fallbackClassName,
           className
         )}
         aria-label={alt}
         role="img"
       >
-        <svg
-          viewBox="0 0 24 24"
-          className="h-1/4 w-1/4 opacity-40"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-        >
-          <rect x="3" y="3" width="18" height="18" rx="2" />
-          <circle cx="8.5" cy="8.5" r="1.5" />
-          <path d="m21 15-5-5L5 21" />
-        </svg>
+        {/* Branded Corsair film glyph (anchor + film) */}
+        <div className="flex flex-col items-center gap-1.5 opacity-50">
+          <svg
+            viewBox="0 0 24 24"
+            className="h-1/4 w-1/4 max-h-10 max-w-10"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="2.5" y="6" width="19" height="12" rx="2" />
+            <path d="M2.5 10h19M7 6v4M17 6v4M7 14v4M17 14v4" />
+            <circle cx="4.5" cy="8" r="0.6" fill="currentColor" />
+          </svg>
+          <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-primary/50">
+            Corsair
+          </span>
+        </div>
       </div>
     );
   }
@@ -64,7 +80,9 @@ export function SmartImage({
       onError={() => setErrored(true)}
       className={cn(
         className,
-        !loaded && "animate-pulse bg-muted/40"
+        !loaded && !noBlurUp && "img-blur-up",
+        loaded && !noBlurUp && "img-blur-up is-loaded",
+        !loaded && noBlurUp && "animate-pulse bg-muted/40"
       )}
       {...rest}
     />

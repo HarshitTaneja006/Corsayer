@@ -14,12 +14,18 @@ interface PosterCardProps {
   index?: number;
   className?: string;
   size?: "sm" | "md" | "lg";
+  /** Watch progress 0-100. When provided, shows a thin progress bar at the bottom of the poster. */
+  progress?: number;
 }
 
-export function PosterCard({ title, index = 0, className, size = "md" }: PosterCardProps) {
+export function PosterCard({ title, index = 0, className, size = "md", progress }: PosterCardProps) {
   const openDetail = useNav((s) => s.openDetail);
   const toggleWatchlist = useApp((s) => s.toggleWatchlist);
   const isInWatchlist = useApp((s) => s.watchlist.some((x) => x.id === title.id));
+  // Look up this title's watch progress from continue-watching history.
+  // Falls back to the explicit `progress` prop if provided.
+  const cwItem = useApp((s) => s.continueWatching.find((x) => x.id === title.id));
+  const progressValue = progress ?? cwItem?.progress;
 
   const dims =
     size === "sm" ? "w-32 sm:w-36" : size === "lg" ? "w-44 sm:w-48" : "w-36 sm:w-40";
@@ -37,7 +43,7 @@ export function PosterCard({ title, index = 0, className, size = "md" }: PosterC
         className="block w-full text-left focus-visible:outline-none"
         aria-label={`View ${title.title}`}
       >
-        <div className="relative aspect-[2/3] overflow-hidden rounded-xl border border-border/60 bg-card shadow-lg shadow-black/40 transition-all duration-300 group-hover:border-primary/50 group-hover:shadow-xl group-hover:shadow-primary/20 group-hover:-translate-y-1">
+        <div className="relative aspect-[2/3] overflow-hidden rounded-xl border border-border/60 border-b border-b-primary/40 bg-card shadow-lg shadow-black/40 transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-b-2 group-hover:border-b-primary group-hover:border-primary/50 group-hover:shadow-xl group-hover:shadow-primary/20">
           <SmartImage
             src={posterUrl(title.posterPath)}
             alt={title.title}
@@ -54,7 +60,8 @@ export function PosterCard({ title, index = 0, className, size = "md" }: PosterC
               {title.type === "tv" ? "Series" : "Film"}
             </span>
             {Number(title.year) >= 2024 && (
-              <span className="inline-flex items-center rounded-md bg-primary px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-foreground shadow">
+              <span className="inline-flex items-center gap-1 rounded-md bg-primary px-2 py-1 text-[11px] font-extrabold uppercase tracking-wide text-primary-foreground shadow">
+                <span className="pulse-dot inline-block h-1 w-1 rounded-full bg-primary-foreground" />
                 New
               </span>
             )}
@@ -73,6 +80,18 @@ export function PosterCard({ title, index = 0, className, size = "md" }: PosterC
               <span className="text-xs font-semibold text-white">Play</span>
             </div>
           </div>
+
+          {/* Optional watch progress bar at the bottom edge of the poster.
+              Shows progress from continue-watching history (if any) or the
+              explicit `progress` prop. */}
+          {typeof progressValue === "number" && progressValue > 0 && (
+            <div className="absolute bottom-0 left-0 right-0 z-20 h-1 overflow-hidden bg-black/50">
+              <div
+                className="h-full bg-primary transition-[width] duration-500 ease-out"
+                style={{ width: `${Math.min(Math.max(progressValue, 0), 100)}%` }}
+              />
+            </div>
+          )}
         </div>
       </button>
 

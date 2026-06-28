@@ -3,7 +3,8 @@
 import * as React from "react";
 import {
   Settings, Palette, Database, Trash2, Sun, Moon, Info,
-  PlayCircle, Bell, Download, RotateCcw, HardDrive,
+  PlayCircle, Bell, Download, RotateCcw, HardDrive, User, Pencil, Check,
+  CloudUpload, Loader2,
 } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { useApp } from "@/lib/store";
@@ -35,6 +36,35 @@ export function SettingsView() {
   const sourcePrefs = useApp((s) => s.sourcePrefs);
   const setSourcePref = useApp((s) => s.setSourcePref);
   const clearHistory = useApp((s) => s.clearHistory);
+  const syncFromServer = useApp((s) => s.syncFromServer);
+  const displayName = useApp((s) => s.displayName);
+  const setDisplayName = useApp((s) => s.setDisplayName);
+  const memberSince = useApp((s) => s.memberSince);
+
+  // Local editing state for the display name.
+  const [editingName, setEditingName] = React.useState(false);
+  const [nameDraft, setNameDraft] = React.useState(displayName);
+  const [syncing, setSyncing] = React.useState(false);
+  React.useEffect(() => setNameDraft(displayName), [displayName]);
+
+  // Debounced "Saved" toast for sourcePref changes — fires when the
+  // serialized prefs change but not on the very first render.
+  const firstRun = React.useRef(true);
+  const serialized = JSON.stringify(sourcePrefs);
+  React.useEffect(() => {
+    if (firstRun.current) {
+      firstRun.current = false;
+      return;
+    }
+    const t = setTimeout(() => toast.success("Saved", { duration: 1500 }), 250);
+    return () => clearTimeout(t);
+  }, [serialized]);
+
+  const saveName = () => {
+    setDisplayName(nameDraft);
+    setEditingName(false);
+    toast.success("Display name updated");
+  };
 
   const clearAll = () => {
     if (!confirm("Clear watch history? Watchlist is kept.")) return;
@@ -98,8 +128,28 @@ export function SettingsView() {
       skipIntro: false,
       notifyStreamReady: true,
       notifyNewEpisode: true,
+      syncToServer: false,
     });
     toast.success("Preferences reset to defaults");
+  };
+
+  // Toggle server sync. When turning ON, pull existing server-side history so the
+  // user immediately sees their persisted progress.
+  const toggleSyncToServer = async (next: boolean) => {
+    setSourcePref({ syncToServer: next });
+    if (next) {
+      setSyncing(true);
+      try {
+        await syncFromServer();
+        toast.success("Synced watch history from server");
+      } catch {
+        toast.error("Failed to sync from server");
+      } finally {
+        setSyncing(false);
+      }
+    } else {
+      toast.info("Server sync disabled — history will stay local only");
+    }
   };
 
   // Compute localStorage usage
@@ -123,6 +173,24 @@ export function SettingsView() {
     }
   }, [watchlist, continueWatching, sourcePrefs]);
 
+  // Profile avatar initials from display name.
+  const initials = React.useMemo(() => {
+    const parts = displayName.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return "C";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }, [displayName]);
+
+  const memberSinceLabel = React.useMemo(() => {
+    try {
+      return new Date(memberSince).toLocaleDateString(undefined, {
+        year: "numeric", month: "long", day: "numeric",
+      });
+    } catch {
+      return memberSince;
+    }
+  }, [memberSince]);
+
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-6">
@@ -132,27 +200,74 @@ export function SettingsView() {
         <p className="mt-1 text-sm text-muted-foreground">Appearance, playback, notifications, and data.</p>
       </div>
 
+      {/* Profile */}
+      <Section icon={User} title="Profile">
+        <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
+          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary/80 to-primary/40 text-2xl font-extrabold text-primary-foreground shadow-lg shadow-primary/20 ring-2 ring-primary/30">
+            {initials}
+          </div>
+          <div className="min-w-0 flex-1 text-center sm:text-left">
+            {editingName ? (
+              <div className="flex flex-col items-center gap-2 sm:flex-row sm:items-center">
+                <input
+                  value={nameDraft}
+                  autoFocus
+                  onChange={(e) => setNameDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") saveName();
+                    if (e.key === "Escape") { setEditingName(false); setNameDraft(displayName); }
+                  }}
+                  maxLength={32}
+                  className="h-10 w-full max-w-xs rounded-lg border border-border/60 bg-background px-3 text-base font-bold text-foreground focus:border-primary/50 focus:outline-none"
+                />
+                <div className="flex gap-2">
+                  <button onClick={saveName} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-bold text-primary-foreground hover:bg-primary/90">
+                    <Check className="h-4 w-4" /> Save
+                  </button>
+                  <button onClick={() => { setEditingName(false); setNameDraft(displayName); }} className="rounded-lg px-3 py-2 text-sm font-semibold text-muted-foreground hover:text-foreground">
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-center gap-2 sm:justify-start">
+                <span className="text-xl font-extrabold text-foreground">{displayName}</span>
+                <button
+                  onClick={() => setEditingName(true)}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-primary"
+                  aria-label="Edit display name"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+            <p className="mt-1 text-xs text-muted-foreground">
+              Member since <span className="font-semibold text-foreground/80">{memberSinceLabel}</span> · Local profile (no account)
+            </p>
+          </div>
+        </div>
+      </Section>
+
       {/* Appearance */}
       <Section icon={Palette} title="Appearance">
-        <div className="grid grid-cols-2 gap-3">
-          <ThemeCard active={theme === "dark"} onClick={() => setTheme("dark")} label="Dark" desc="Cinematic console" icon={Moon} />
-          <ThemeCard active={theme === "light"} onClick={() => setTheme("light")} label="Light" desc="Clean daylight" icon={Sun} />
+        <p className="text-xs text-muted-foreground">
+          Choose how Corsair looks. The olive-gold accent is shared across both themes.
+        </p>
+        <div className="mt-4 grid grid-cols-2 gap-4">
+          <ThemeCard active={theme === "dark"} onClick={() => { setTheme("dark"); toast.success("Theme updated"); }} label="Dark" desc="Cinematic console" icon={Moon} />
+          <ThemeCard active={theme === "light"} onClick={() => { setTheme("light"); toast.success("Theme updated"); }} label="Light" desc="Clean daylight" icon={Sun} />
         </div>
         <div className="mt-4 rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs text-muted-foreground">
           <Info className="mr-1 inline h-3 w-3 text-primary" />
-          Corsair defaults to dark — the cinematic mode inspired by gmicloud.ai console. The olive-gold accent is shared across both themes.
+          Corsair defaults to dark — the cinematic mode inspired by gmicloud.ai console.
         </div>
       </Section>
 
       {/* Playback */}
       <Section icon={PlayCircle} title="Playback">
-        <div className="space-y-4">
+        <div>
           {/* Default Quality */}
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <div className="text-sm font-semibold text-foreground">Default Quality</div>
-              <div className="text-xs text-muted-foreground">Preferred stream resolution</div>
-            </div>
+          <SettingRow label="Default Quality" desc="Preferred stream resolution">
             <select
               value={sourcePrefs.defaultQuality}
               onChange={(e) => setSourcePref({ defaultQuality: e.target.value as any })}
@@ -162,26 +277,18 @@ export function SettingsView() {
                 <option key={o.value} value={o.value}>{o.label}</option>
               ))}
             </select>
-          </div>
+          </SettingRow>
 
           {/* Autoplay Next Episode */}
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <div className="text-sm font-semibold text-foreground">Autoplay Next Episode</div>
-              <div className="text-xs text-muted-foreground">Auto-advance to next episode for TV shows</div>
-            </div>
+          <SettingRow label="Autoplay Next Episode" desc="Auto-advance to next episode for TV shows">
             <ToggleSwitch
               checked={sourcePrefs.autoplayNext}
               onChange={(v) => setSourcePref({ autoplayNext: v })}
             />
-          </div>
+          </SettingRow>
 
           {/* Default Subtitle Language */}
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <div className="text-sm font-semibold text-foreground">Default Subtitle Language</div>
-              <div className="text-xs text-muted-foreground">Subtitle track to enable by default</div>
-            </div>
+          <SettingRow label="Default Subtitle Language" desc="Subtitle track to enable by default">
             <select
               value={sourcePrefs.subtitleLang}
               onChange={(e) => setSourcePref({ subtitleLang: e.target.value })}
@@ -191,54 +298,68 @@ export function SettingsView() {
                 <option key={o.value} value={o.value}>{o.label}</option>
               ))}
             </select>
-          </div>
+          </SettingRow>
 
           {/* Skip Intro Automatically */}
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <div className="text-sm font-semibold text-foreground">Skip Intro Automatically</div>
-              <div className="text-xs text-muted-foreground">Auto-skip intro sequences when detected</div>
-            </div>
+          <SettingRow label="Skip Intro Automatically" desc="Auto-skip intro sequences when detected" last>
             <ToggleSwitch
               checked={sourcePrefs.skipIntro}
               onChange={(v) => setSourcePref({ skipIntro: v })}
             />
-          </div>
+          </SettingRow>
         </div>
       </Section>
 
       {/* Notifications */}
       <Section icon={Bell} title="Notifications">
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <div className="text-sm font-semibold text-foreground">Stream Ready Alerts</div>
-              <div className="text-xs text-muted-foreground">Notify when debrid stream is cached and ready</div>
-            </div>
+        <div>
+          <SettingRow label="Stream Ready Alerts" desc="Notify when debrid stream is cached and ready">
             <ToggleSwitch
               checked={sourcePrefs.notifyStreamReady}
               onChange={(v) => setSourcePref({ notifyStreamReady: v })}
             />
-          </div>
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <div className="text-sm font-semibold text-foreground">New Episode Alerts</div>
-              <div className="text-xs text-muted-foreground">Notify when a watched series has new episodes</div>
-            </div>
+          </SettingRow>
+          <SettingRow label="New Episode Alerts" desc="Notify when a watched series has new episodes" last>
             <ToggleSwitch
               checked={sourcePrefs.notifyNewEpisode}
               onChange={(v) => setSourcePref({ notifyNewEpisode: v })}
             />
-          </div>
+          </SettingRow>
         </div>
       </Section>
 
       {/* Data */}
       <Section icon={Database} title="Your Data">
-        <div className="grid gap-3 sm:grid-cols-4">
+        <div className="rounded-lg border border-border/60 bg-background/40 p-4">
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                <CloudUpload className="h-4 w-4 text-primary" />
+                Sync to Server
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Persist watch progress server-side so it survives browser data clears and syncs across devices.
+                When enabled, your existing server-side history is pulled in automatically.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {syncing && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+              <ToggleSwitch
+                checked={!!sourcePrefs.syncToServer}
+                onChange={toggleSyncToServer}
+              />
+            </div>
+          </div>
+          <div className="mt-3 rounded-md bg-primary/5 px-3 py-2 text-[11px] text-muted-foreground">
+            <Info className="mr-1 inline h-3 w-3 text-primary" />
+            Server-side history is stored in the local SQLite database (max 50 entries). Debrid credentials and other settings are not synced.
+          </div>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-4">
           <Stat label="Watchlist" value={watchlist.length} />
           <Stat label="Continue Watching" value={continueWatching.length} />
-          <Stat label="Storage" value="Local" />
+          <Stat label="Storage" value={sourcePrefs.syncToServer ? "Server + Local" : "Local"} />
           <Stat label="localStorage Usage" value={storageEstimate} icon={HardDrive} />
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -306,6 +427,24 @@ function ThemeCard({ active, onClick, label, desc, icon: Icon }: { active: boole
         <div className="text-xs text-muted-foreground">{desc}</div>
       </div>
     </button>
+  );
+}
+
+/** Standardized full-width toggle row with bottom border separator. */
+function SettingRow({
+  label, desc, children, last,
+}: { label: string; desc: string; children: React.ReactNode; last?: boolean }) {
+  return (
+    <div className={cn(
+      "flex items-center justify-between gap-4 py-3",
+      !last && "border-b border-border/40"
+    )}>
+      <div className="min-w-0">
+        <div className="text-sm font-medium text-foreground">{label}</div>
+        <div className="text-xs text-muted-foreground">{desc}</div>
+      </div>
+      <div className="shrink-0">{children}</div>
+    </div>
   );
 }
 

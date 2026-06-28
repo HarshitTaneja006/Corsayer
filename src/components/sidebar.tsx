@@ -13,7 +13,9 @@ import {
   Anchor,
   History,
   ChevronLeft,
-  Film,
+  Check,
+  Pencil,
+  Users,
 } from "lucide-react";
 import { useNav, useApp } from "@/lib/store";
 import type { ViewKey } from "@/lib/types";
@@ -53,6 +55,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
       items: [
         { key: "watchlist", label: "Watchlist", icon: Bookmark, badge: watchlistCount },
         { key: "detail", label: "Continue Watching", icon: History, badge: continueCount },
+        { key: "watchparty", label: "Watch Party", icon: Users },
       ],
     },
     {
@@ -116,9 +119,14 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
 
         {/* Nav */}
         <nav className="flex-1 overflow-y-auto px-3 py-4">
-          {sections.map((section) => (
+          {sections.map((section, sIdx) => (
             <div key={section.heading} className="mb-5">
-              <div className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground/70">
+              {/* Section divider — skip before the first section */}
+              {sIdx > 0 && (
+                <div className="mx-3 my-3 h-px bg-gradient-to-r from-transparent via-sidebar-border to-transparent" />
+              )}
+              <div className="flex items-center px-3 pb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground/70">
+                <span className="mr-1.5 inline-block h-1 w-1 rounded-full bg-primary/70" />
                 {section.heading}
               </div>
               <div className="space-y-0.5">
@@ -167,6 +175,9 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
 
         {/* Continue watching mini card */}
         <ContinueMiniCard />
+
+        {/* Profile card */}
+        <ProfileCard />
 
         {/* Status footer */}
         <div className="border-t border-sidebar-border px-4 py-3">
@@ -221,6 +232,136 @@ function ContinueMiniCard() {
           </div>
         </div>
       </button>
+    </div>
+  );
+}
+
+/**
+ * ProfileCard — hover-to-expand profile chip at the bottom of the sidebar.
+ * Shows a circular gold-gradient avatar with the user's initials. On hover
+ * it expands to reveal the display name (click to edit inline) and the
+ * "Member since" date. The settings icon opens the Settings view.
+ */
+function ProfileCard() {
+  const displayName = useApp((s) => s.displayName);
+  const memberSince = useApp((s) => s.memberSince);
+  const setDisplayName = useApp((s) => s.setDisplayName);
+  const setView = useNav((s) => s.setView);
+
+  const [editing, setEditing] = React.useState(false);
+  const [draft, setDraft] = React.useState(displayName);
+  const inputRef = React.useRef<HTMLInputElement>(null);
+
+  React.useEffect(() => {
+    if (editing) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [editing]);
+
+  // Keep draft in sync when external displayName changes
+  React.useEffect(() => {
+    if (!editing) setDraft(displayName);
+  }, [displayName, editing]);
+
+  const initials = displayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((p) => p[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase() || "C";
+
+  const commit = () => {
+    setDisplayName(draft);
+    setEditing(false);
+  };
+
+  const formattedDate = (() => {
+    try {
+      const d = new Date(memberSince);
+      if (!isNaN(d.getTime())) {
+        return d.toLocaleDateString(undefined, { month: "short", year: "numeric" });
+      }
+    } catch {
+      /* ignore */
+    }
+    return memberSince;
+  })();
+
+  return (
+    <div className="mx-3 mb-3">
+      <div
+        className={cn(
+          "group/profile relative flex items-center gap-3 overflow-hidden rounded-xl border border-sidebar-border bg-sidebar-accent/40 p-2 transition-all duration-200",
+          "hover:border-primary/40 hover:bg-sidebar-accent"
+        )}
+      >
+        {/* Avatar — gold gradient with initials */}
+        <div
+          aria-hidden="true"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary via-primary to-primary/60 text-xs font-extrabold text-primary-foreground shadow-lg shadow-primary/30 ring-1 ring-primary/30"
+        >
+          {initials}
+        </div>
+
+        {/* Name + member-since — collapses to opacity-0 on narrow; reveals on hover/group-hover */}
+        <div className="min-w-0 flex-1">
+          {editing ? (
+            <input
+              ref={inputRef}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={commit}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  commit();
+                } else if (e.key === "Escape") {
+                  e.preventDefault();
+                  setDraft(displayName);
+                  setEditing(false);
+                }
+              }}
+              maxLength={32}
+              aria-label="Edit display name"
+              className="w-full rounded-md border border-primary/50 bg-background px-1.5 py-0.5 text-xs font-bold text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+          ) : (
+            <button
+              onClick={() => setEditing(true)}
+              className="flex w-full items-center gap-1 text-left"
+              title="Click to edit your name"
+            >
+              <span className="truncate text-xs font-bold text-foreground">
+                {displayName}
+              </span>
+              <Pencil className="h-3 w-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/profile:opacity-100" />
+            </button>
+          )}
+          <div className="mt-0.5 truncate text-[10px] text-muted-foreground">
+            Member since {formattedDate}
+          </div>
+          {editing && (
+            <button
+              onClick={commit}
+              className="mt-1 inline-flex items-center gap-1 rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold text-primary"
+            >
+              <Check className="h-2.5 w-2.5" /> Save
+            </button>
+          )}
+        </div>
+
+        {/* Settings icon button */}
+        <button
+          onClick={() => setView("settings")}
+          aria-label="Open settings"
+          title="Settings"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        >
+          <Settings className="h-4 w-4" />
+        </button>
+      </div>
     </div>
   );
 }

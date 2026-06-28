@@ -192,6 +192,14 @@
       transparent 75%
     );
   }
+  .hero-fade-top {
+    background: linear-gradient(
+      to bottom,
+      oklch(0 0 0 / 65%) 0%,
+      oklch(0 0 0 / 30%) 30%,
+      transparent 65%
+    );
+  }
   .hero-fade-left {
     background: linear-gradient(
       to right,
@@ -241,7 +249,7 @@
     animation: gradient-rotate 4s linear infinite;
   }
 
-  /* Rail fade gradient on right edge */
+  /* Rail fade gradient on right edge (80px, more gradual) */
   .rail-fade-r {
     position: relative;
   }
@@ -251,8 +259,13 @@
     top: 0;
     right: 0;
     bottom: 0;
-    width: 64px;
-    background: linear-gradient(to right, transparent, var(--background));
+    width: 80px;
+    background: linear-gradient(
+      to right,
+      transparent 0%,
+      oklch(0.135 0.006 95 / 60%) 60%,
+      var(--background) 100%
+    );
     pointer-events: none;
     border-radius: 0 0.75rem 0.75rem 0;
   }
@@ -261,6 +274,125 @@
   .play-pulse {
     animation: play-pulse 1.5s ease-in-out infinite;
   }
+
+  /* Ken-burns slow zoom for hero backdrops (7s loop) */
+  .ken-burns {
+    animation: ken-burns 7s ease-out forwards;
+    transform-origin: center center;
+    will-change: transform;
+  }
+
+  /* Blur-up image transition (start blurred + dim → sharp) */
+  .img-blur-up {
+    filter: blur(8px);
+    transform: scale(1.04);
+    opacity: 0;
+    transition:
+      opacity 320ms ease-out,
+      filter 320ms ease-out,
+      transform 320ms ease-out;
+  }
+  .img-blur-up.is-loaded {
+    filter: blur(0);
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  /* Olive-gold gradient frame border for player containers */
+  .frame-gold {
+    position: relative;
+    background-clip: padding-box;
+    border: 1px solid oklch(0.83 0.14 95 / 20%);
+    box-shadow:
+      inset 0 0 0 1px oklch(0.83 0.14 95 / 6%),
+      0 0 0 1px oklch(0.83 0.14 95 / 8%);
+  }
+  .frame-gold::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(
+      135deg,
+      oklch(0.83 0.14 95 / 40%) 0%,
+      oklch(0.83 0.14 95 / 0%) 35%,
+      oklch(0.83 0.14 95 / 0%) 65%,
+      oklch(0.83 0.14 95 / 25%) 100%
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  /* Small pulsing dot for "NEW" badges */
+  .pulse-dot {
+    animation: pulse-dot 1.6s ease-in-out infinite;
+  }
+
+  /* Topbar scan line decoration (static) */
+  .topbar-scan-line {
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      oklch(0.83 0.14 95 / 35%) 50%,
+      transparent 100%
+    );
+  }
+
+  /* Player status dot (green/amber/red) */
+  .player-status-dot {
+    box-shadow:
+      0 0 0 2px oklch(0 0 0 / 60%),
+      0 0 8px currentColor;
+  }
+
+  /* Smooth fade for stream-unavailable overlay */
+  .overlay-fade {
+    animation: overlay-fade 220ms ease-out;
+  }
+
+  /* Cast card hover ring */
+  .cast-card-hover {
+    transition:
+      transform 220ms ease-out,
+      box-shadow 220ms ease-out,
+      border-color 220ms ease-out;
+  }
+  .cast-card-hover:hover {
+    transform: translateY(-3px) scale(1.02);
+    box-shadow:
+      0 0 0 1px oklch(0.83 0.14 95 / 60%),
+      0 8px 24px oklch(0 0 0 / 40%);
+  }
+
+  /* Source selector card lift on hover */
+  .source-card {
+    transition:
+      transform 200ms ease-out,
+      border-color 200ms ease-out,
+      background-color 200ms ease-out,
+      box-shadow 200ms ease-out;
+  }
+  .source-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px oklch(0 0 0 / 35%);
+  }
+
+  /* Poster card lift — overrides -translate-y-1 with a softer -2px lift */
+  .poster-lift {
+    transition: transform 300ms ease-out, box-shadow 300ms ease-out,
+      border-color 300ms ease-out;
+  }
+  .poster-lift:hover {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes overlay-fade {
+  0% { opacity: 0; backdrop-filter: blur(0); }
+  100% { opacity: 1; backdrop-filter: blur(4px); }
 }
 
 @keyframes gradient-rotate {
@@ -273,8 +405,33 @@
   50% { box-shadow: 0 0 0 8px oklch(0.83 0.14 95 / 0%); }
 }
 
+@keyframes ken-burns {
+  0% { transform: scale(1) translate(0, 0); }
+  100% { transform: scale(1.08) translate(-1%, -1%); }
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.85); }
+}
+
 /* Framer-motion friendly focus ring */
 :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
+}
+
+/*
+  Subtitle / closed-caption cue styling for the native video player.
+  White text on a semi-transparent black backdrop, sans-serif for legibility.
+*/
+::cue {
+  background-color: rgba(0, 0, 0, 0.72);
+  color: #ffffff;
+  font-family: var(--font-geist-sans), system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  font-size: 1.05em;
+  line-height: 1.3;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  border-radius: 2px;
+  padding: 0.1em 0.35em;
 }

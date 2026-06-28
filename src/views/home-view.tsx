@@ -7,9 +7,24 @@ import { RAILS, HERO_TITLES, ALL_GENRES, CATALOG } from "@/lib/catalog";
 import { useApp, useNav } from "@/lib/store";
 import { posterUrl } from "@/lib/catalog";
 import { SmartImage } from "@/components/smart-image";
-import { ChevronRight, Flame, Compass, Sparkles, Film, Star, Tv } from "lucide-react";
+import { ChevronRight, Flame, Compass, Sparkles, Film, Star, Tv, History } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
+
+/** Relative time formatter for activity timeline. */
+function timeAgo(ts: number): string {
+  const diff = Date.now() - ts;
+  const sec = Math.floor(diff / 1000);
+  const min = Math.floor(sec / 60);
+  const hr = Math.floor(min / 60);
+  const day = Math.floor(hr / 24);
+  if (sec < 60) return "just now";
+  if (min < 60) return `${min}m ago`;
+  if (hr < 24) return `${hr}h ago`;
+  if (day === 1) return "yesterday";
+  if (day < 7) return `${day}d ago`;
+  return new Date(ts).toLocaleDateString();
+}
 
 export function HomeView() {
   const continueWatching = useApp((s) => s.continueWatching);
@@ -40,15 +55,17 @@ export function HomeView() {
         {/* Quick Stats Bar */}
         <div className="px-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-center gap-3">
-            <div className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/40 px-4 py-2 text-xs font-semibold text-muted-foreground backdrop-blur">
+            <div className="inline-flex h-9 items-center gap-2 rounded-full border border-border/60 bg-card/40 px-3 py-1.5 text-xs font-semibold text-muted-foreground backdrop-blur">
               <Film className="h-3.5 w-3.5 text-primary" />
               <span className="text-foreground">{totalTitles}</span> titles in catalog
             </div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/40 px-4 py-2 text-xs font-semibold text-muted-foreground backdrop-blur">
+            <span aria-hidden="true" className="hidden h-5 w-px bg-border/60 sm:inline-block" />
+            <div className="inline-flex h-9 items-center gap-2 rounded-full border border-border/60 bg-card/40 px-3 py-1.5 text-xs font-semibold text-muted-foreground backdrop-blur">
               <Star className="h-3.5 w-3.5 fill-primary text-primary" />
               <span className="text-foreground">{avgRating}</span> avg rating
             </div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/40 px-4 py-2 text-xs font-semibold text-muted-foreground backdrop-blur">
+            <span aria-hidden="true" className="hidden h-5 w-px bg-border/60 sm:inline-block" />
+            <div className="inline-flex h-9 items-center gap-2 rounded-full border border-border/60 bg-card/40 px-3 py-1.5 text-xs font-semibold text-muted-foreground backdrop-blur">
               <Tv className="h-3.5 w-3.5 text-primary" />
               Movies &amp; Series
             </div>
@@ -71,13 +88,16 @@ export function HomeView() {
                   setSearchQuery(g);
                   setView("search");
                 }}
-                className="rounded-full border border-border/60 bg-card/60 px-3 py-1.5 text-xs font-semibold text-muted-foreground backdrop-blur transition-all hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+                className="inline-flex h-8 items-center rounded-full border border-border/60 bg-card/60 px-3 text-xs font-semibold text-muted-foreground backdrop-blur transition-colors hover:border-primary hover:bg-primary/10 hover:text-primary"
               >
                 {g}
               </motion.button>
             ))}
           </div>
         </div>
+
+        {/* Your Activity — recently watched timeline (above Continue Watching) */}
+        {continueWatching.length > 0 && <ActivityTimeline />}
 
         {/* Continue watching */}
         {continueWatching.length > 0 && (
@@ -116,7 +136,12 @@ export function HomeView() {
 
         {/* New Releases rail (year >= 2024) */}
         {newReleases.length > 0 && (
-          <ContentRail title="New Releases" subtitle="The latest additions to the catalog">
+          <ContentRail
+            title="New Releases"
+            subtitle="The latest additions to the catalog"
+            seeAllLabel="See all"
+            onSeeAll={() => setView("browse")}
+          >
             {newReleases.map((title, i) => (
               <NewReleaseCard key={title.id} title={title} index={i} />
             ))}
@@ -125,7 +150,12 @@ export function HomeView() {
 
         {/* Rails */}
         {railsToShow.map((rail) => (
-          <ContentRail key={rail.id} title={rail.title}>
+          <ContentRail
+            key={rail.id}
+            title={rail.title}
+            seeAllLabel="See all"
+            onSeeAll={() => setView("browse")}
+          >
             {rail.titles.map((title, i) => (
               <PosterCard key={title.id} title={title} index={i} />
             ))}
@@ -138,7 +168,12 @@ export function HomeView() {
         </div>
 
         {/* Top rated highlight strip */}
-        <ContentRail title="Top Rated of All Time" subtitle="The highest-scored titles in the catalog">
+        <ContentRail
+          title="Top Rated of All Time"
+          subtitle="The highest-scored titles in the catalog"
+          seeAllLabel="See all"
+          onSeeAll={() => setView("browse")}
+        >
           {topRatedRail.titles.map((title, i) => (
             <PosterCard key={title.id} title={title} index={i} />
           ))}
@@ -154,6 +189,80 @@ function NewReleaseCard({ title, index }: { title: import("@/lib/types").Title; 
   return (
     <div className="shrink-0 w-36 sm:w-40">
       <PosterCard title={title} index={index} />
+    </div>
+  );
+}
+
+/**
+ * ActivityTimeline — a horizontal scrollable strip of "recently watched"
+ * activity cards. Each card shows a small poster thumbnail, the title (with
+ * an episode/season or "Movie" subtitle), a relative timestamp, and a
+ * progress bar. Clicking opens the detail page.
+ */
+function ActivityTimeline() {
+  const continueWatching = useApp((s) => s.continueWatching);
+  const openDetail = useNav((s) => s.openDetail);
+  const items = continueWatching.slice(0, 8);
+  if (items.length === 0) return null;
+
+  return (
+    <div className="px-4 sm:px-6 lg:px-8">
+      <div className="mb-3 flex items-end justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-bold text-foreground sm:text-xl">
+            <History className="h-5 w-5 text-primary" />
+            Your Activity
+          </h2>
+          <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
+            Pick up where you left off
+          </p>
+        </div>
+      </div>
+
+      <div className="no-scrollbar -mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
+        {items.map((item, i) => (
+          <motion.button
+            key={item.id}
+            initial={{ opacity: 0, x: 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: Math.min(i * 0.05, 0.4), duration: 0.35 }}
+            onClick={() => openDetail(item.id)}
+            className="group flex w-64 shrink-0 items-center gap-3 rounded-xl border border-border/60 bg-card/50 p-3 text-left backdrop-blur transition-all hover:border-primary/50 hover:bg-card hover:shadow-[0_0_0_1px_oklch(0.83_0.14_95/40%),0_4px_16px_oklch(0.83_0.14_95/15%)]"
+          >
+            {/* Small poster thumbnail (32x48) */}
+            <div className="relative h-12 w-8 shrink-0 overflow-hidden rounded-md bg-sidebar-border">
+              <SmartImage
+                src={posterUrl(item.posterPath, "w200")}
+                alt={item.title}
+                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110"
+              />
+            </div>
+
+            {/* Title + subtitle + progress */}
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm font-bold text-foreground">
+                {item.title}
+              </div>
+              <div className="mt-0.5 text-[11px] text-muted-foreground">
+                {item.type === "tv" && item.season
+                  ? `S${item.season}E${item.episode}`
+                  : "Movie"}
+                <span className="mx-1 text-muted-foreground/40">·</span>
+                <span className="text-primary/80">{timeAgo(item.updatedAt)}</span>
+              </div>
+              <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-sidebar-border">
+                <div
+                  className="h-full rounded-full bg-primary transition-all"
+                  style={{ width: `${item.progress}%` }}
+                />
+              </div>
+            </div>
+
+            {/* Slide-in arrow on hover */}
+            <ChevronRight className="h-4 w-4 shrink-0 -translate-x-2 text-primary opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100" />
+          </motion.button>
+        ))}
+      </div>
     </div>
   );
 }

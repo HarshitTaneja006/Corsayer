@@ -41,6 +41,11 @@ export function Topbar({ onMenu, onShortcuts }: { onMenu: () => void; onShortcut
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border/60 bg-background/80 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
+      {/* Decorative olive-gold scan line at the very top (2px) */}
+      <div
+        aria-hidden="true"
+        className="topbar-scan-line pointer-events-none absolute inset-x-0 top-0 h-0.5"
+      />
       <button
         onClick={onMenu}
         className="rounded-lg p-2 text-muted-foreground hover:bg-accent hover:text-foreground lg:hidden"
@@ -71,7 +76,7 @@ export function Topbar({ onMenu, onShortcuts }: { onMenu: () => void; onShortcut
             placeholder="Search movies, series, genres…"
             className={cn(
               "h-10 w-full rounded-xl border border-border/60 bg-card/60 pl-10 pr-16 text-sm text-foreground placeholder:text-muted-foreground transition-all",
-              "focus:border-primary/50 focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary/20 focus:shadow-[0_0_16px_oklch(0.83_0.14_95/15%)]"
+              "focus:border-primary/50 focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary/20 focus:shadow-[0_0_20px_oklch(0.83_0.14_95/22%)]"
             )}
           />
           <kbd className="absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-border/60 bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground sm:block">

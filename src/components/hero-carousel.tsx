@@ -61,21 +61,22 @@ export function HeroCarousel({ titles }: HeroCarouselProps) {
       <AnimatePresence mode="wait">
         <motion.div
           key={current.id}
-          initial={{ opacity: 0, scale: 1.04 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 1.02 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
           transition={{ duration: 0.8, ease: "easeOut" }}
-          className="absolute inset-0"
+          className="absolute inset-0 overflow-hidden"
         >
           <SmartImage
             src={backdropUrl(current.backdropPath, "original")}
             alt={current.title}
-            className="h-full w-full object-cover"
+            className="ken-burns h-full w-full object-cover"
           />
         </motion.div>
       </AnimatePresence>
 
-      {/* Cinematic gradients */}
+      {/* Cinematic gradients — top vignette for topbar legibility + bottom fade */}
+      <div className="absolute inset-0 hero-fade-top" />
       <div className="absolute inset-0 hero-fade-left" />
       <div className="absolute inset-0 hero-fade-bottom" />
 
@@ -117,33 +118,33 @@ export function HeroCarousel({ titles }: HeroCarouselProps) {
                 </h1>
 
                 {current.tagline && (
-                  <p className="mt-2 text-sm font-medium italic text-primary/90 sm:text-base">
+                  <p className="mt-2 text-sm font-normal italic leading-relaxed text-primary/85 sm:text-base">
                     {current.tagline}
                   </p>
                 )}
 
-                <p className="mt-3 line-clamp-3 max-w-xl text-sm text-white/80 sm:line-clamp-4 sm:text-base">
+                <p className="mt-3 line-clamp-3 max-w-xl text-sm leading-relaxed text-white/80 sm:line-clamp-4 sm:text-base">
                   {current.overview}
                 </p>
 
                 <div className="mt-6 flex flex-wrap items-center gap-3">
                   <button
                     onClick={() => openDetail(current.id)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/30 transition-all hover:scale-[1.03] hover:bg-primary/90 active:scale-95"
+                    className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-6 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/30 transition-all hover:scale-[1.03] hover:bg-primary/90 active:scale-95"
                   >
                     <Play className="h-4 w-4 fill-primary-foreground" />
                     Play Now
                   </button>
                   <button
                     onClick={() => openDetail(current.id)}
-                    className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-5 py-3 text-sm font-semibold text-white backdrop-blur transition-all hover:bg-white/20"
+                    className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-6 text-sm font-bold text-white backdrop-blur transition-all hover:bg-white/20"
                   >
                     <Info className="h-4 w-4" />
                     Details
                   </button>
                   <button
                     onClick={() => toggleWatchlist(current)}
-                    className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white backdrop-blur transition-all hover:bg-white/20"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white backdrop-blur transition-all hover:bg-white/20"
                     aria-label={inList ? "Remove from watchlist" : "Add to watchlist"}
                   >
                     {inList ? (
@@ -161,23 +162,23 @@ export function HeroCarousel({ titles }: HeroCarouselProps) {
 
       {/* Controls + dots + progress bar */}
       <div className="absolute bottom-6 right-4 flex items-center gap-3 sm:right-8">
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           {titles.map((_, i) => (
             <button
               key={i}
               onClick={() => setIndex(i)}
               aria-label={`Go to slide ${i + 1}`}
-              className="relative h-1.5 rounded-full transition-all duration-300"
+              className="relative flex h-3 items-center transition-all duration-300"
             >
               {i === index ? (
-                <span className="block h-1.5 w-8 rounded-full bg-primary">
+                <span className="relative block h-[3px] w-7 overflow-hidden rounded-full bg-white/25">
                   <span
-                    className="absolute left-0 top-0 h-full rounded-full bg-primary-foreground/60 transition-all"
+                    className="absolute left-0 top-0 h-full rounded-full bg-primary transition-all duration-100 ease-linear"
                     style={{ width: `${progress}%` }}
                   />
                 </span>
               ) : (
-                <span className="block h-1.5 w-1.5 rounded-full bg-white/40 hover:bg-white/70" />
+                <span className="block h-[3px] w-2 rounded-full bg-white/40 transition-colors hover:bg-white/70" />
               )}
             </button>
           ))}

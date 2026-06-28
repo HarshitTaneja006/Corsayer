@@ -9,9 +9,13 @@ interface ContentRailProps {
   subtitle?: string;
   children: React.ReactNode;
   className?: string;
+  /** Optional "See all" link label, shown on the right of the heading (olive-gold, appears on rail hover). */
+  seeAllLabel?: string;
+  /** Click handler for the "See all" link. If omitted, the link is hidden even if seeAllLabel is set. */
+  onSeeAll?: () => void;
 }
 
-export function ContentRail({ title, subtitle, children, className }: ContentRailProps) {
+export function ContentRail({ title, subtitle, children, className, seeAllLabel, onSeeAll }: ContentRailProps) {
   const scrollerRef = React.useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = React.useState(false);
   const [canScrollRight, setCanScrollRight] = React.useState(true);
@@ -54,29 +58,40 @@ export function ContentRail({ title, subtitle, children, className }: ContentRai
             <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">{subtitle}</p>
           )}
         </div>
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => scrollBy(-1)}
-            disabled={!canScrollLeft}
-            className={cn(
-              "flex h-8 w-8 items-center justify-center rounded-full border border-border/60 bg-card/60 text-muted-foreground backdrop-blur transition-all",
-              canScrollLeft ? "opacity-60 hover:opacity-100 hover:bg-accent hover:text-foreground" : "opacity-20 cursor-default"
-            )}
-            aria-label="Scroll left"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <button
-            onClick={() => scrollBy(1)}
-            disabled={!canScrollRight}
-            className={cn(
-              "flex h-8 w-8 items-center justify-center rounded-full border border-border/60 bg-card/60 text-muted-foreground backdrop-blur transition-all",
-              canScrollRight ? "opacity-60 hover:opacity-100 hover:bg-accent hover:text-foreground" : "opacity-20 cursor-default"
-            )}
-            aria-label="Scroll right"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
+        <div className="flex items-center gap-2">
+          {seeAllLabel && onSeeAll && (
+            <button
+              onClick={onSeeAll}
+              className="opacity-0 transition-all duration-200 hover:text-primary group-hover/rail:opacity-100 group-hover/rail:translate-x-0 translate-x-1 inline-flex items-center gap-0.5 text-xs font-semibold text-primary"
+            >
+              {seeAllLabel}
+              <ChevronRight className="h-3 w-3" />
+            </button>
+          )}
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => scrollBy(-1)}
+              disabled={!canScrollLeft}
+              className={cn(
+                "flex h-9 w-9 items-center justify-center rounded-full border border-border/60 bg-card/60 text-muted-foreground backdrop-blur transition-all",
+                canScrollLeft ? "opacity-60 hover:opacity-100 hover:bg-accent hover:border-primary/40 hover:text-primary" : "opacity-20 cursor-default"
+              )}
+              aria-label="Scroll left"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              onClick={() => scrollBy(1)}
+              disabled={!canScrollRight}
+              className={cn(
+                "flex h-9 w-9 items-center justify-center rounded-full border border-border/60 bg-card/60 text-muted-foreground backdrop-blur transition-all",
+                canScrollRight ? "opacity-60 hover:opacity-100 hover:bg-accent hover:border-primary/40 hover:text-primary" : "opacity-20 cursor-default"
+              )}
+              aria-label="Scroll right"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       </div>
       <div className="relative">
@@ -86,9 +101,9 @@ export function ContentRail({ title, subtitle, children, className }: ContentRai
         >
           {children}
         </div>
-        {/* Fade gradient on right edge to indicate more content */}
+        {/* Fade gradient on right edge to indicate more content (80px, gradual) */}
         {canScrollRight && (
-          <div className="pointer-events-none absolute right-0 top-0 bottom-4 w-16 bg-gradient-to-l from-background to-transparent" />
+          <div className="pointer-events-none absolute right-0 top-0 bottom-4 w-20 bg-gradient-to-l from-background via-background/70 to-transparent" />
         )}
       </div>
     </section>

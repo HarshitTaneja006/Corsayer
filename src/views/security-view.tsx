@@ -1,7 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { ShieldCheck, ShieldAlert, ShieldX, Loader2, RefreshCw, CheckCircle2, AlertTriangle, XCircle } from "lucide-react";
+import {
+  ShieldCheck, ShieldAlert, Loader2, RefreshCw, CheckCircle2,
+  AlertTriangle, XCircle, KeyRound, Eye, FileLock, RefreshCcw, Globe,
+} from "lucide-react";
 import type { SecurityAudit } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -50,6 +53,7 @@ export function SecurityView() {
               <span className="mb-1 text-lg font-bold text-muted-foreground">/100</span>
             </div>
           )}
+          {/* Olive-gold progress bar (was pure yellow) */}
           <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-border">
             <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${data?.score ?? 0}%` }} />
           </div>
@@ -69,18 +73,76 @@ export function SecurityView() {
         )}
       </div>
 
+      {/* Hardening checklist */}
       <div className="mt-8 rounded-2xl border border-border/60 bg-card/40 p-5">
         <h3 className="flex items-center gap-2 text-sm font-bold">
           <ShieldCheck className="h-4 w-4 text-primary" /> Hardening Checklist
         </h3>
         <ul className="mt-3 space-y-2 text-xs text-muted-foreground">
-          <li>• Set <code className="rounded bg-muted px-1.5 py-0.5 text-foreground">CORSAIR_SECRET</code> to a 32+ char random string in production.</li>
-          <li>• Set <code className="rounded bg-muted px-1.5 py-0.5 text-foreground">CORSAIR_TMDB_KEY</code> to enable live metadata (key stays server-side).</li>
-          <li>• Disable Prisma query logging in production (<code className="rounded bg-muted px-1.5 py-0.5 text-foreground">log: []</code> in <code className="rounded bg-muted px-1.5 py-0.5 text-foreground">lib/db.ts</code>).</li>
-          <li>• Put Corsair behind a reverse proxy with HTTPS and rate limiting at the edge.</li>
-          <li>• Rotate debrid API keys periodically; never commit <code className="rounded bg-muted px-1.5 py-0.5 text-foreground">.env</code>.</li>
-          <li>• Use only content you have the legal right to stream in your jurisdiction.</li>
+          <li className="flex items-start gap-2">
+            <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
+            <span>Set <code className="rounded bg-muted px-1.5 py-0.5 text-foreground">CORSAIR_SECRET</code> to a 32+ char random string in production.</span>
+          </li>
+          <li className="flex items-start gap-2">
+            <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
+            <span>Set <code className="rounded bg-muted px-1.5 py-0.5 text-foreground">CORSAIR_TMDB_KEY</code> to enable live metadata (key stays server-side).</span>
+          </li>
+          <li className="flex items-start gap-2">
+            <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
+            <span>Disable Prisma query logging in production (<code className="rounded bg-muted px-1.5 py-0.5 text-foreground">log: []</code> in <code className="rounded bg-muted px-1.5 py-0.5 text-foreground">lib/db.ts</code>).</span>
+          </li>
+          <li className="flex items-start gap-2">
+            <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
+            <span>Put Corsair behind a reverse proxy with HTTPS and rate limiting at the edge.</span>
+          </li>
+          <li className="flex items-start gap-2">
+            <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
+            <span>Rotate debrid API keys periodically; never commit <code className="rounded bg-muted px-1.5 py-0.5 text-foreground">.env</code>.</span>
+          </li>
+          <li className="flex items-start gap-2">
+            <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
+            <span>Use only content you have the legal right to stream in your jurisdiction.</span>
+          </li>
         </ul>
+      </div>
+
+      {/* Security Tips */}
+      <div className="mt-6">
+        <h3 className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-muted-foreground">
+          <ShieldCheck className="h-4 w-4 text-primary" /> Security Tips
+        </h3>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TipCard
+            icon={RefreshCcw}
+            title="Rotate your CORSAIR_SECRET periodically"
+            desc="Generate a fresh secret every few months. Re-encryption happens automatically on next start; old keys become unreadable."
+          />
+          <TipCard
+            icon={KeyRound}
+            title="Use a dedicated debrid API key"
+            desc="Create a separate API token for Corsair rather than reusing your main account key — easy to revoke without disrupting other apps."
+          />
+          <TipCard
+            icon={FileLock}
+            title="Don't share your config export"
+            desc="The Settings → Export Data file contains your watchlist and preferences. It doesn't include debrid keys (those live server-side), but treat it as personal data."
+          />
+          <TipCard
+            icon={Eye}
+            title="Keep your browser updated"
+            desc="Sandboxed iframes + CSP rely on modern browser security features. Auto-update your browser to get the latest patches."
+          />
+          <TipCard
+            icon={Globe}
+            title="Stream over HTTPS only"
+            desc="If you expose Corsair remotely, terminate TLS at your reverse proxy. Mixed-content warnings mean streams won't play on secure pages."
+          />
+          <TipCard
+            icon={ShieldAlert}
+            title="Audit your sources monthly"
+            desc="Embed providers come and go. Run Test All Sources in the Sources panel periodically and disable dead providers."
+          />
+        </div>
       </div>
     </div>
   );
@@ -114,7 +176,7 @@ function CheckRow({ check }: { check: SecurityAudit }) {
   const Icon = config.icon;
   return (
     <div className={cn("flex items-start gap-3 rounded-xl border p-4", config.bg)}>
-      <Icon className={cn("mt-0.5 h-5 w-5 shrink-0", config.color)} />
+      <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", config.color)} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span className="text-sm font-bold text-foreground">{check.area}</span>
@@ -123,6 +185,20 @@ function CheckRow({ check }: { check: SecurityAudit }) {
           </span>
         </div>
         <p className="mt-1 text-xs text-muted-foreground">{check.detail}</p>
+      </div>
+    </div>
+  );
+}
+
+function TipCard({ icon: Icon, title, desc }: { icon: any; title: string; desc: string }) {
+  return (
+    <div className="flex items-start gap-3 rounded-2xl border border-border/60 bg-card/40 p-4 transition-colors hover:border-primary/30 hover:bg-accent/30">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
+        <Icon className="h-4 w-4" />
+      </div>
+      <div className="min-w-0">
+        <div className="text-sm font-bold text-foreground">{title}</div>
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{desc}</p>
       </div>
     </div>
   );

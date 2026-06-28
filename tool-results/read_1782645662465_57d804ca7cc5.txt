@@ -1,0 +1,642 @@
+     1→"use client";
+     2→
+     3→import * as React from "react";
+     4→import { motion } from "framer-motion";
+     5→import {
+     6→  ArrowLeft, Play, Star, Plus, Check, Calendar, Clock, Film, Tv,
+     7→  Server, Shield, Loader2, Download, AlertCircle, ListVideo, ChevronDown,
+     8→  Share2, Globe, Users,
+     9→} from "lucide-react";
+    10→import { useNav, useApp } from "@/lib/store";
+    11→import { getTitle, similarTitles, backdropUrl, posterUrl, profileUrl } from "@/lib/catalog";
+    12→import { STREAM_SOURCES, buildEmbedUrl } from "@/lib/stream-sources";
+    13→import type { StreamSourceKey, Title, CastMember } from "@/lib/types";
+    14→import { SmartImage } from "@/components/smart-image";
+    15→import { PosterCard } from "@/components/poster-card";
+    16→import { ContentRail } from "@/components/content-rail";
+    17→import { VideoPlayer } from "@/components/video-player";
+    18→import { SourceHealthBadge } from "@/components/source-health-badge";
+    19→import { toast } from "sonner";
+    20→import { cn } from "@/lib/utils";
+    21→
+    22→export function DetailView() {
+    23→  const detailId = useNav((s) => s.detailId);
+    24→  const setView = useNav((s) => s.setView);
+    25→  const title = detailId ? getTitle(detailId) : undefined;
+    26→
+    27→  const [sourceKey, setSourceKey] = React.useState<StreamSourceKey>("vidlink");
+    28→  const [season, setSeason] = React.useState(1);
+    29→  const [episode, setEpisode] = React.useState(1);
+    30→  const [showSourceMenu, setShowSourceMenu] = React.useState(false);
+    31→  const [nativeStream, setNativeStream] = React.useState<{ url: string; kind: "hls" | "mp4" } | null>(null);
+    32→  const [resolving, setResolving] = React.useState(false);
+    33→  const [iframeError, setIframeError] = React.useState(false);
+    34→  const [iframeLoaded, setIframeLoaded] = React.useState(false);
+    35→  const [iframeTimeout, setIframeTimeout] = React.useState(false);
+    36→
+    37→  const toggleWatchlist = useApp((s) => s.toggleWatchlist);
+    38→  const isInWatchlist = useApp((s) => s.watchlist.some((x) => x.id === (title?.id ?? "")));
+    39→  const recordWatch = useApp((s) => s.recordWatch);
+    40→
+    41→  React.useEffect(() => {
+    42→    // reset on title change
+    43→    setSourceKey("vidlink");
+    44→    setSeason(1);
+    45→    setEpisode(1);
+    46→    setNativeStream(null);
+    47→    setIframeError(false);
+    48→    setIframeLoaded(false);
+    49→    setIframeTimeout(false);
+    50→  }, [detailId]);
+    51→
+    52→  // Iframe timeout fallback (15s)
+    53→  React.useEffect(() => {
+    54→    if (sourceKey === "native-hls" || iframeError || iframeLoaded) return;
+    55→    setIframeTimeout(false);
+    56→    const timer = setTimeout(() => {
+    57→      if (!iframeLoaded) setIframeTimeout(true);
+    58→    }, 15000);
+    59→    return () => clearTimeout(timer);
+    60→  }, [sourceKey, iframeError, iframeLoaded]);
+    61→
+    62→  // Fetch native stream when native source selected
+    63→  React.useEffect(() => {
+    64→    if (!title || sourceKey !== "native-hls") {
+    65→      setNativeStream(null);
+    66→      return;
+    67→    }
+    68→    let cancelled = false;
+    69→    setResolving(true);
+    70→    setNativeStream(null);
+    71→    fetch("/api/stream/resolve", {
+    72→      method: "POST",
+    73→      headers: { "Content-Type": "application/json" },
+    74→      body: JSON.stringify({ tmdbId: title.tmdbId, type: title.type, season, episode }),
+    75→    })
+    76→      .then((r) => r.json())
+    77→      .then((j) => {
+    78→        if (cancelled) return;
+    79→        if (j.stream) {
+    80→          setNativeStream({ url: j.stream.url, kind: j.stream.kind });
+    81→          if (j.fallback) toast.info("Debrid unavailable — using scraper demo stream.");
+    82→        } else {
+    83→          toast.error(j.error || "Could not resolve stream.");
+    84→        }
+    85→      })
+    86→      .catch(() => !cancelled && toast.error("Network error resolving stream."))
+    87→      .finally(() => !cancelled && setResolving(false));
+    88→    return () => { cancelled = true; };
+    89→  }, [title, sourceKey, season, episode]);
+    90→
+    91→  if (!title) {
+    92→    return (
+    93→      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-6 text-center">
+    94→        <AlertCircle className="h-12 w-12 text-muted-foreground" />
+    95→        <h2 className="text-xl font-bold">Title not found</h2>
+    96→        <button onClick={() => setView("home")} className="text-primary hover:underline">
+    97→          ← Back to home
+    98→        </button>
+    99→      </div>
+   100→    );
+   101→  }
+   102→
+   103→  const source = STREAM_SOURCES.find((s) => s.key === sourceKey)!;
+   104→  const embedUrl =
+   105→    sourceKey === "native-hls"
+   106→      ? null
+   107→      : buildEmbedUrl(sourceKey, { tmdbId: title.tmdbId, type: title.type, season, episode });
+   108→  const similar = similarTitles(title);
+   109→
+   110→  const handlePlay = () => {
+   111→    recordWatch({
+   112→      id: title.id,
+   113→      title: title.title,
+   114→      posterPath: title.posterPath,
+   115→      backdropPath: title.backdropPath,
+   116→      type: title.type,
+   117→      year: title.year,
+   118→      progress: 5,
+   119→      season: title.type === "tv" ? season : undefined,
+   120→      episode: title.type === "tv" ? episode : undefined,
+   121→      source: sourceKey,
+   122→      updatedAt: Date.now(),
+   123→    });
+   124→  };
+   125→
+   126→  const handleShare = async () => {
+   127→    try {
+   128→      await navigator.clipboard.writeText(window.location.href);
+   129→      toast.success("Link copied to clipboard!");
+   130→    } catch {
+   131→      toast.error("Failed to copy link.");
+   132→    }
+   133→  };
+   134→
+   135→  return (
+   136→    <div className="pb-12">
+   137→      {/* Backdrop hero */}
+   138→      <div className="relative h-[42vh] min-h-[300px] w-full overflow-hidden sm:h-[52vh]">
+   139→        <SmartImage
+   140→          src={backdropUrl(title.backdropPath, "original")}
+   141→          alt={title.title}
+   142→          className="h-full w-full object-cover"
+   143→        />
+   144→        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-background/30" />
+   145→        <div className="absolute inset-0 bg-gradient-to-r from-background/80 to-transparent" />
+   146→        <div className="absolute left-4 top-4 sm:left-6 lg:left-8">
+   147→          <button
+   148→            onClick={() => setView("home")}
+   149→            className="inline-flex items-center gap-1.5 rounded-lg border border-border/60 bg-card/60 px-3 py-1.5 text-sm font-medium text-foreground backdrop-blur transition-colors hover:bg-accent"
+   150→          >
+   151→            <ArrowLeft className="h-4 w-4" /> Back
+   152→          </button>
+   153→        </div>
+   154→      </div>
+   155→
+   156→      <div className="mx-auto -mt-40 w-full max-w-7xl px-4 sm:-mt-48 sm:px-6 lg:px-8">
+   157→        <div className="flex flex-col gap-6 sm:flex-row sm:gap-8">
+   158→          {/* Poster */}
+   159→          <motion.div
+   160→            initial={{ opacity: 0, y: 20 }}
+   161→            animate={{ opacity: 1, y: 0 }}
+   162→            className="mx-auto w-40 shrink-0 sm:mx-0 sm:w-56"
+   163→          >
+   164→            <div className="overflow-hidden rounded-2xl border border-border/60 shadow-2xl shadow-black/50">
+   165→              <SmartImage
+   166→                src={posterUrl(title.posterPath, "w500")}
+   167→                alt={title.title}
+   168→                className="aspect-[2/3] w-full object-cover"
+   169→              />
+   170→            </div>
+   171→          </motion.div>
+   172→
+   173→          {/* Info */}
+   174→          <motion.div
+   175→            initial={{ opacity: 0, y: 20 }}
+   176→            animate={{ opacity: 1, y: 0 }}
+   177→            transition={{ delay: 0.1 }}
+   178→            className="flex-1 pt-2 sm:pt-32"
+   179→          >
+   180→            <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
+   181→              <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2.5 py-1 font-bold text-primary ring-1 ring-primary/30">
+   182→                <Star className="h-3 w-3 fill-primary" /> {title.voteAverage.toFixed(1)}
+   183→              </span>
+   184→              <span className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 font-medium text-muted-foreground ring-1 ring-border/60">
+   185→                <Calendar className="h-3 w-3" /> {title.year}
+   186→              </span>
+   187→              <span className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 font-medium uppercase tracking-wide text-muted-foreground ring-1 ring-border/60">
+   188→                {title.type === "tv" ? <Tv className="h-3 w-3" /> : <Film className="h-3 w-3" />}
+   189→                {title.type === "tv" ? "Series" : "Movie"}
+   190→              </span>
+   191→              {title.runtime && (
+   192→                <span className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 font-medium text-muted-foreground ring-1 ring-border/60">
+   193→                  <Clock className="h-3 w-3" /> {title.runtime}m
+   194→                </span>
+   195→              )}
+   196→              {title.voteCount > 0 && (
+   197→                <span className="rounded-full bg-card px-2.5 py-1 font-medium text-muted-foreground ring-1 ring-border/60">
+   198→                  {title.voteCount.toLocaleString()} votes
+   199→                </span>
+   200→              )}
+   201→            </div>
+   202→
+   203→            <h1 className="text-balance text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl lg:text-5xl">
+   204→              {title.title}
+   205→            </h1>
+   206→            {title.tagline && (
+   207→              <p className="mt-2 text-sm font-medium italic text-primary/90 sm:text-base">
+   208→                {title.tagline}
+   209→              </p>
+   210→            )}
+   211→
+   212→            <div className="mt-3 flex flex-wrap gap-2">
+   213→              {title.genres.map((g) => (
+   214→                <span key={g} className="rounded-md border border-border/60 bg-card/60 px-2 py-0.5 text-xs font-medium text-foreground">
+   215→                  {g}
+   216→                </span>
+   217→              ))}
+   218→            </div>
+   219→
+   220→            <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+   221→              {title.overview}
+   222→            </p>
+   223→
+   224→            <div className="mt-5 flex flex-wrap items-center gap-3">
+   225→              <button
+   226→                onClick={() => {
+   227→                  handlePlay();
+   228→                  document.getElementById("player-section")?.scrollIntoView({ behavior: "smooth", block: "center" });
+   229→                }}
+   230→                className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/30 transition-all hover:scale-[1.03] hover:bg-primary/90"
+   231→              >
+   232→                <Play className="h-4 w-4 fill-primary-foreground" /> Play Now
+   233→              </button>
+   234→              <button
+   235→                onClick={() => toggleWatchlist(title)}
+   236→                className={cn(
+   237→                  "inline-flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold transition-all",
+   238→                  isInWatchlist
+   239→                    ? "border-primary/40 bg-primary/10 text-primary"
+   240→                    : "border-border/60 bg-card/60 text-foreground hover:bg-accent"
+   241→                )}
+   242→              >
+   243→                {isInWatchlist ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+   244→                {isInWatchlist ? "In Watchlist" : "Watchlist"}
+   245→              </button>
+   246→              {sourceKey === "native-hls" && (
+   247→                <button
+   248→                  onClick={() => toast.info("Download initiated via debrid")}
+   249→                  className="inline-flex items-center gap-2 rounded-xl border border-border/60 bg-card/60 px-4 py-3 text-sm font-semibold text-foreground transition-all hover:bg-accent"
+   250→                >
+   251→                  <Download className="h-4 w-4" /> Download
+   252→                </button>
+   253→              )}
+   254→            </div>
+   255→          </motion.div>
+   256→        </div>
+   257→
+   258→        {/* Player section */}
+   259→        <div id="player-section" className="mt-10 scroll-mt-24">
+   260→          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+   261→            <h2 className="flex items-center gap-2 text-lg font-bold">
+   262→              <Play className="h-5 w-5 text-primary" /> Now Playing
+   263→              {title.type === "tv" && (
+   264→                <span className="text-sm font-normal text-muted-foreground">
+   265→                  · S{season} E{episode}
+   266→                </span>
+   267→              )}
+   268→            </h2>
+   269→
+   270→            {/* Source selector */}
+   271→            <div className="relative">
+   272→              <button
+   273→                onClick={() => setShowSourceMenu((s) => !s)}
+   274→                className="inline-flex items-center gap-2 rounded-xl border border-border/60 bg-card px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
+   275→              >
+   276→                <Server className="h-4 w-4 text-primary" />
+   277→                <span className="hidden sm:inline">Source:</span> {source.label}
+   278→                {source.resilient && <Shield className="h-3.5 w-3.5 text-emerald-400" />}
+   279→                <ChevronDown className="h-4 w-4 text-muted-foreground" />
+   280→              </button>
+   281→              {showSourceMenu && (
+   282→                <>
+   283→                  <div className="fixed inset-0 z-40" onClick={() => setShowSourceMenu(false)} />
+   284→                  <div className="absolute right-0 top-12 z-50 w-80 overflow-hidden rounded-xl border border-border/60 bg-popover shadow-2xl shadow-black/50">
+   285→                    <div className="border-b border-border/60 px-3 py-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+   286→                      Streaming Servers
+   287→                    </div>
+   288→                    <div className="max-h-80 overflow-y-auto p-1.5">
+   289→                      {STREAM_SOURCES.map((s) => (
+   290→                        <button
+   291→                          key={s.key}
+   292→                          onClick={() => {
+   293→                            setSourceKey(s.key);
+   294→                            setShowSourceMenu(false);
+   295→                            setIframeError(false);
+   296→                            setIframeLoaded(false);
+   297→                            setIframeTimeout(false);
+   298→                          }}
+   299→                          className={cn(
+   300→                            "flex w-full items-start gap-3 rounded-lg p-2.5 text-left transition-colors",
+   301→                            s.key === sourceKey ? "bg-primary/12" : "hover:bg-accent"
+   302→                          )}
+   303→                        >
+   304→                          <div className={cn(
+   305→                            "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
+   306→                            s.resilient ? "bg-emerald-500/15 text-emerald-400" : "bg-primary/12 text-primary"
+   307→                          )}>
+   308→                            {s.resilient ? <Shield className="h-4 w-4" /> : <Server className="h-4 w-4" />}
+   309→                          </div>
+   310→                          <div className="min-w-0 flex-1">
+   311→                            <div className="flex flex-wrap items-center gap-1.5">
+   312→                              <span className="text-sm font-semibold text-foreground">{s.label}</span>
+   313→                              {s.resilient && (
+   314→                                <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-400">
+   315→                                  Resilient
+   316→                                </span>
+   317→                              )}
+   318→                              <SourceHealthBadge sourceKey={s.key} />
+   319→                            </div>
+   320→                            <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{s.description}</p>
+   321→                          </div>
+   322→                          {s.key === sourceKey && <Check className="mt-1 h-4 w-4 shrink-0 text-primary" />}
+   323→                        </button>
+   324→                      ))}
+   325→                    </div>
+   326→                    <div className="border-t border-border/60 px-3 py-2 text-[11px] text-muted-foreground">
+   327→                      Embed providers serve an iframe. <span className="text-emerald-400">Native HLS</span> resolves a direct stream via your debrid/scraper — no ads.
+   328→                    </div>
+   329→                  </div>
+   330→                </>
+   331→              )}
+   332→            </div>
+   333→          </div>
+   334→
+   335→          {/* Episode selector for TV */}
+   336→          {title.type === "tv" && title.seasons && (
+   337→            <EpisodeSelector
+   338→              title={title}
+   339→              season={season}
+   340→              episode={episode}
+   341→              onSeason={setSeason}
+   342→              onEpisode={setEpisode}
+   343→            />
+   344→          )}
+   345→
+   346→          {/* Player surface */}
+   347→          <div className="overflow-hidden rounded-2xl border border-border/60 bg-black shadow-2xl shadow-black/50">
+   348→            {sourceKey === "native-hls" ? (
+   349→              <div className="relative aspect-video w-full">
+   350→                {resolving ? (
+   351→                  <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 bg-black text-white">
+   352→                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+   353→                    <div className="text-sm">Resolving direct stream via debrid / scraper…</div>
+   354→                  </div>
+   355→                ) : nativeStream ? (
+   356→                  <VideoPlayer
+   357→                    src={nativeStream.url}
+   358→                    kind={nativeStream.kind}
+   359→                    poster={backdropUrl(title.backdropPath, "w1280")}
+   360→                    autoPlay
+   361→                    onProgress={(pct) => {
+   362→                      if (pct > 5) recordWatch({
+   363→                        id: title.id, title: title.title, posterPath: title.posterPath,
+   364→                        backdropPath: title.backdropPath, type: title.type, year: title.year,
+   365→                        progress: pct, season, episode, source: sourceKey, updatedAt: Date.now(),
+   366→                      });
+   367→                    }}
+   368→                  />
+   369→                ) : (
+   370→                  <div className="flex aspect-video w-full items-center justify-center bg-black text-sm text-white/60">
+   371→                    Preparing native stream…
+   372→                  </div>
+   373→                )}
+   374→              </div>
+   375→            ) : embedUrl ? (
+   376→              <div className="relative aspect-video w-full bg-black">
+   377→                {iframeError ? (
+   378→                  <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 bg-black p-6 text-center">
+   379→                    <AlertCircle className="h-10 w-10 text-amber-400" />
+   380→                    <div className="max-w-sm text-sm text-white/90">
+   381→                      This source is having trouble loading. Try switching to another server or use the Native HLS player for a guaranteed stream.
+   382→                    </div>
+   383→                    <div className="flex flex-wrap items-center gap-3">
+   384→                      <button
+   385→                        onClick={() => {
+   386→                          setIframeError(false);
+   387→                          setIframeLoaded(false);
+   388→                          setIframeTimeout(false);
+   389→                          // Cycle to next source
+   390→                          const keys = STREAM_SOURCES.map(s => s.key).filter(k => k !== "native-hls");
+   391→                          const ci = keys.indexOf(sourceKey);
+   392→                          const nextKey = keys[(ci + 1) % keys.length] as StreamSourceKey;
+   393→                          setSourceKey(nextKey);
+   394→                        }}
+   395→                        className="mt-2 rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-white/20"
+   396→                      >
+   397→                        Try Another Source
+   398→                      </button>
+   399→                      <button
+   400→                        onClick={() => { setIframeError(false); setSourceKey("native-hls"); }}
+   401→                        className="mt-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground"
+   402→                      >
+   403→                        Switch to Native HLS
+   404→                      </button>
+   405→                    </div>
+   406→                  </div>
+   407→                ) : (
+   408→                  <>
+   409→                    {/* Loading overlay */}
+   410→                    {!iframeLoaded && !iframeTimeout && (
+   411→                      <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/80">
+   412→                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+   413→                        <div className="text-sm text-white/70">Loading player…</div>
+   414→                      </div>
+   415→                    )}
+   416→                    {/* Timeout warning */}
+   417→                    {iframeTimeout && !iframeLoaded && (
+   418→                      <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/80 p-6 text-center">
+   419→                        <AlertCircle className="h-8 w-8 text-amber-400" />
+   420→                        <div className="max-w-sm text-sm text-white/90">
+   421→                          This source is taking longer than expected to load. It may be experiencing issues.
+   422→                        </div>
+   423→                        <div className="flex flex-wrap items-center gap-3">
+   424→                          <button
+   425→                            onClick={() => {
+   426→                              setIframeTimeout(false);
+   427→                              const keys = STREAM_SOURCES.map(s => s.key).filter(k => k !== "native-hls");
+   428→                              const ci = keys.indexOf(sourceKey);
+   429→                              const nextKey = keys[(ci + 1) % keys.length] as StreamSourceKey;
+   430→                              setSourceKey(nextKey);
+   431→                              setIframeLoaded(false);
+   432→                            }}
+   433→                            className="rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-white/20"
+   434→                          >
+   435→                            Try Another Source
+   436→                          </button>
+   437→                          <button
+   438→                            onClick={() => { setIframeTimeout(false); setSourceKey("native-hls"); }}
+   439→                            className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground"
+   440→                          >
+   441→                            Switch to Native HLS
+   442→                          </button>
+   443→                        </div>
+   444→                      </div>
+   445→                    )}
+   446→                    <iframe
+   447→                      key={embedUrl}
+   448→                      src={embedUrl}
+   449→                      title={`${title.title} player`}
+   450→                      className="h-full w-full"
+   451→                      allowFullScreen
+   452→                      referrerPolicy="no-referrer"
+   453→                      sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-popups"
+   454→                      allow="encrypted-media; autoplay"
+   455→                      onError={() => setIframeError(true)}
+   456→                      onLoad={() => setIframeLoaded(true)}
+   457→                    />
+   458→                  </>
+   459→                )}
+   460→              </div>
+   461→            ) : null}
+   462→          </div>
+   463→
+   464→          {/* Source info banner */}
+   465→          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-border/60 bg-card/40 p-3 text-xs text-muted-foreground">
+   466→            <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+   467→              <Server className="h-3.5 w-3.5 text-primary" /> {source.label}
+   468→            </span>
+   469→            <span className="text-muted-foreground/60">·</span>
+   470→            <span>{source.description}</span>
+   471→            {source.resilient && (
+   472→              <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2 py-0.5 font-semibold text-emerald-400">
+   473→                <Shield className="h-3 w-3" /> Self-hosted — cannot be banned
+   474→              </span>
+   475→            )}
+   476→          </div>
+   477→        </div>
+   478→
+   479→        {/* Metadata grid */}
+   480→        <div className="mt-10 grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
+   481→          <MetaCard label="Status" value={title.status || "—"} />
+   482→          <MetaCard label={title.type === "tv" ? "Seasons" : "Runtime"} value={title.type === "tv" ? `${title.seasons?.length ?? 0} season(s)` : title.runtime ? `${title.runtime} min` : "—"} />
+   483→          <MetaCard label="Director / Creator" value={title.director || (title.type === "tv" ? "Various" : "—")} />
+   484→          <MetaCard label="Language" value="English" icon={<Globe className="h-3.5 w-3.5" />} />
+   485→          <MetaCard
+   486→            label="Rating"
+   487→            value={`${title.voteAverage.toFixed(1)} / 10`}
+   488→            subtitle={`${title.voteCount.toLocaleString()} votes`}
+   489→            icon={<Star className="h-3.5 w-3.5 fill-primary text-primary" />}
+   490→          />
+   491→          <MetaCard
+   492→            label="Share"
+   493→            value="Copy link"
+   494→            onClick={handleShare}
+   495→            icon={<Share2 className="h-3.5 w-3.5" />}
+   496→          />
+   497→        </div>
+   498→
+   499→        {/* Cast section */}
+   500→        {title.cast && title.cast.length > 0 && (
+   501→          <div className="mt-10">
+   502→            <ContentRail title="Cast" subtitle="Top billed cast">
+   503→              {title.cast.map((member, i) => (
+   504→                <CastCard key={member.name} member={member} index={i} />
+   505→              ))}
+   506→            </ContentRail>
+   507→          </div>
+   508→        )}
+   509→
+   510→        {/* Similar */}
+   511→        {similar.length > 0 && (
+   512→          <div className="mt-12">
+   513→            <ContentRail title="More Like This">
+   514→              {similar.map((t, i) => (
+   515→                <PosterCard key={t.id} title={t} index={i} />
+   516→              ))}
+   517→            </ContentRail>
+   518→          </div>
+   519→        )}
+   520→      </div>
+   521→    </div>
+   522→  );
+   523→}
+   524→
+   525→function MetaCard({ label, value, subtitle, icon, onClick }: {
+   526→  label: string;
+   527→  value: string;
+   528→  subtitle?: string;
+   529→  icon?: React.ReactNode;
+   530→  onClick?: () => void;
+   531→}) {
+   532→  const isClickable = !!onClick;
+   533→  const Comp = isClickable ? "button" : "div";
+   534→  return (
+   535→    <Comp
+   536→      onClick={onClick}
+   537→      className={cn(
+   538→        "rounded-xl border border-border/60 bg-card/40 p-4 text-left transition-colors",
+   539→        isClickable && "cursor-pointer hover:bg-accent hover:border-primary/30"
+   540→      )}
+   541→    >
+   542→      <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+   543→        {icon}
+   544→        {label}
+   545→      </div>
+   546→      <div className="mt-1 text-sm font-semibold text-foreground">{value}</div>
+   547→      {subtitle && (
+   548→        <div className="mt-0.5 text-xs text-muted-foreground">{subtitle}</div>
+   549→      )}
+   550→    </Comp>
+   551→  );
+   552→}
+   553→
+   554→function CastCard({ member, index }: { member: CastMember; index: number }) {
+   555→  const initials = member.name
+   556→    .split(" ")
+   557→    .map((n) => n[0])
+   558→    .join("")
+   559→    .slice(0, 2)
+   560→    .toUpperCase();
+   561→
+   562→  const hue = member.name.split("").reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
+   563→
+   564→  return (
+   565→    <motion.div
+   566→      initial={{ opacity: 0, y: 12 }}
+   567→      whileInView={{ opacity: 1, y: 0 }}
+   568→      viewport={{ once: true, margin: "-40px" }}
+   569→      transition={{ duration: 0.4, delay: Math.min(index * 0.05, 0.3) }}
+   570→      className="group w-28 shrink-0 sm:w-32"
+   571→    >
+   572→      <div className="flex flex-col items-center gap-2 rounded-xl border border-border/60 bg-card/40 p-3 transition-colors group-hover:border-primary/30 group-hover:bg-card/60">
+   573→        {member.profilePath ? (
+   574→          <SmartImage
+   575→            src={profileUrl(member.profilePath)}
+   576→            alt={member.name}
+   577→            className="h-20 w-20 rounded-full object-cover"
+   578→          />
+   579→        ) : (
+   580→          <div
+   581→            className="flex h-20 w-20 items-center justify-center rounded-full text-lg font-bold text-white"
+   582→            style={{ background: `hsl(${hue}, 40%, 35%)` }}
+   583→          >
+   584→            {initials}
+   585→          </div>
+   586→        )}
+   587→        <div className="text-center">
+   588→          <div className="line-clamp-1 text-xs font-semibold text-foreground">{member.name}</div>
+   589→          <div className="line-clamp-1 text-[10px] text-muted-foreground">{member.character}</div>
+   590→        </div>
+   591→      </div>
+   592→    </motion.div>
+   593→  );
+   594→}
+   595→
+   596→function EpisodeSelector({
+   597→  title, season, episode, onSeason, onEpisode,
+   598→}: {
+   599→  title: Title; season: number; episode: number;
+   600→  onSeason: (n: number) => void; onEpisode: (n: number) => void;
+   601→}) {
+   602→  const seasons = title.seasons ?? [];
+   603→  const currentSeason = seasons.find((s) => s.seasonNumber === season) ?? seasons[0];
+   604→  const epCount = currentSeason?.episodeCount ?? 10;
+   605→  return (
+   606→    <div className="mb-4 flex flex-col gap-3 rounded-xl border border-border/60 bg-card/40 p-3 sm:flex-row sm:items-center">
+   607→      <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+   608→        <ListVideo className="h-4 w-4 text-primary" /> Episodes
+   609→      </div>
+   610→      <div className="flex flex-wrap items-center gap-2">
+   611→        <select
+   612→          value={season}
+   613→          onChange={(e) => { onSeason(Number(e.target.value)); onEpisode(1); }}
+   614→          className="rounded-lg border border-border/60 bg-background px-3 py-1.5 text-sm text-foreground focus:border-primary/50 focus:outline-none"
+   615→        >
+   616→          {seasons.map((s) => (
+   617→            <option key={s.seasonNumber} value={s.seasonNumber}>
+   618→              {s.name} ({s.episodeCount} ep)
+   619→            </option>
+   620→          ))}
+   621→        </select>
+   622→        <div className="flex max-w-xs flex-wrap gap-1">
+   623→          {Array.from({ length: Math.min(epCount, 30) }, (_, i) => i + 1).map((ep) => (
+   624→            <button
+   625→              key={ep}
+   626→              onClick={() => onEpisode(ep)}
+   627→              className={cn(
+   628→                "h-8 w-8 rounded-md text-xs font-semibold transition-colors",
+   629→                ep === episode
+   630→                  ? "bg-primary text-primary-foreground"
+   631→                  : "bg-accent text-muted-foreground hover:bg-accent/80 hover:text-foreground"
+   632→              )}
+   633→            >
+   634→              {ep}
+   635→            </button>
+   636→          ))}
+   637→        </div>
+   638→      </div>
+   639→    </div>
+   640→  );
+   641→}
+   642→
