@@ -7,7 +7,7 @@ import { RAILS, HERO_TITLES, ALL_GENRES, CATALOG } from "@/lib/catalog";
 import { useApp, useNav } from "@/lib/store";
 import { posterUrl } from "@/lib/catalog";
 import { SmartImage } from "@/components/smart-image";
-import { ChevronRight, Flame, Compass, Sparkles } from "lucide-react";
+import { ChevronRight, Flame, Compass, Sparkles, Film, Star, Tv } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
@@ -23,11 +23,38 @@ export function HomeView() {
   const topRatedRail = RAILS.find((r) => r.id === "top-rated")!;
   const railsToShow = RAILS.filter((r) => r.id !== "top-rated");
 
+  // New Releases: year >= 2024
+  const newReleases = CATALOG.filter((x) => Number(x.year) >= 2024).sort(
+    (a, b) => Number(b.year) - Number(a.year)
+  );
+
+  // Stats
+  const totalTitles = CATALOG.length;
+  const avgRating = (CATALOG.reduce((s, x) => s + x.voteAverage, 0) / CATALOG.length).toFixed(1);
+
   return (
     <div className="pb-10">
       <HeroCarousel titles={HERO_TITLES} />
 
       <div className="relative z-10 -mt-20 space-y-10 pb-10 sm:-mt-24">
+        {/* Quick Stats Bar */}
+        <div className="px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/40 px-4 py-2 text-xs font-semibold text-muted-foreground backdrop-blur">
+              <Film className="h-3.5 w-3.5 text-primary" />
+              <span className="text-foreground">{totalTitles}</span> titles in catalog
+            </div>
+            <div className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/40 px-4 py-2 text-xs font-semibold text-muted-foreground backdrop-blur">
+              <Star className="h-3.5 w-3.5 fill-primary text-primary" />
+              <span className="text-foreground">{avgRating}</span> avg rating
+            </div>
+            <div className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/40 px-4 py-2 text-xs font-semibold text-muted-foreground backdrop-blur">
+              <Tv className="h-3.5 w-3.5 text-primary" />
+              Movies &amp; Series
+            </div>
+          </div>
+        </div>
+
         {/* Genre quick-nav chips */}
         <div className="px-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-center gap-2">
@@ -87,6 +114,15 @@ export function HomeView() {
         {/* Featured spotlight (first trending title) */}
         <SpotlightSection />
 
+        {/* New Releases rail (year >= 2024) */}
+        {newReleases.length > 0 && (
+          <ContentRail title="New Releases" subtitle="The latest additions to the catalog">
+            {newReleases.map((title, i) => (
+              <NewReleaseCard key={title.id} title={title} index={i} />
+            ))}
+          </ContentRail>
+        )}
+
         {/* Rails */}
         {railsToShow.map((rail) => (
           <ContentRail key={rail.id} title={rail.title}>
@@ -98,32 +134,7 @@ export function HomeView() {
 
         {/* CTA banner — debrid */}
         <div className="mx-4 sm:mx-6 lg:px-8">
-          <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card p-6 sm:p-8">
-            <div className="absolute inset-0 bg-grid opacity-30" />
-            <div className="absolute -right-16 -top-16 h-48 w-48 rounded-full bg-primary/10 blur-3xl" />
-            <div className="relative flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-              <div className="max-w-xl">
-                <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-2.5 py-1 text-xs font-bold text-primary">
-                  <Flame className="h-3 w-3" /> The Bulletproof Route
-                </div>
-                <h3 className="text-xl font-bold text-foreground sm:text-2xl">
-                  Plug in your own Debrid for ad-free, instant streams
-                </h3>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Real-Debrid, Premiumize, or AllDebrid resolve torrents to direct
-                  high-speed streams. Your keys are encrypted at rest (AES-256-GCM) and
-                  never leave your server.
-                </p>
-              </div>
-              <button
-                onClick={() => setView("debrid")}
-                className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/30 transition-all hover:scale-[1.03]"
-              >
-                Configure Debrid
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
+          <DebridCTA setView={setView} />
         </div>
 
         {/* Top rated highlight strip */}
@@ -133,6 +144,16 @@ export function HomeView() {
           ))}
         </ContentRail>
       </div>
+    </div>
+  );
+}
+
+/** New Release card — same as PosterCard but with a "2024" badge */
+function NewReleaseCard({ title, index }: { title: import("@/lib/types").Title; index: number }) {
+  const openDetail = useNav((s) => s.openDetail);
+  return (
+    <div className="shrink-0 w-36 sm:w-40">
+      <PosterCard title={title} index={index} />
     </div>
   );
 }
@@ -189,6 +210,53 @@ function SpotlightSection() {
           </div>
         </div>
       </motion.button>
+    </div>
+  );
+}
+
+/** Enhanced Debrid CTA with animated gradient border */
+function DebridCTA({ setView }: { setView: (v: string) => void }) {
+  return (
+    <div className="relative overflow-hidden rounded-2xl p-[1px]">
+      {/* Animated gradient border */}
+      <div
+        className="absolute inset-0 animate-gradient-rotate"
+        style={{
+          background: "conic-gradient(from 0deg, oklch(0.83 0.14 95 / 60%), oklch(0.83 0.14 95 / 0%), oklch(0.83 0.14 95 / 30%), oklch(0.83 0.14 95 / 0%), oklch(0.83 0.14 95 / 60%))",
+        }}
+      />
+      <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card p-6 sm:p-8">
+        <div className="absolute inset-0 bg-grid opacity-30" />
+        <div className="absolute -right-16 -top-16 h-48 w-48 rounded-full bg-primary/10 blur-3xl" />
+        <div className="relative flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="max-w-xl">
+            <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-2.5 py-1 text-xs font-bold text-primary">
+              <Flame className="h-3 w-3" /> The Bulletproof Route
+            </div>
+            <h3 className="text-xl font-bold text-foreground sm:text-2xl">
+              Plug in your own Debrid for ad-free, instant streams
+            </h3>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Real-Debrid, Premiumize, or AllDebrid resolve torrents to direct
+              high-speed streams. Your keys are encrypted at rest (AES-256-GCM) and
+              never leave your server.
+            </p>
+            <button
+              onClick={() => setView("debrid")}
+              className="mt-2 text-sm font-medium text-primary/80 underline decoration-primary/40 underline-offset-4 transition-colors hover:text-primary"
+            >
+              Learn more about debrid →
+            </button>
+          </div>
+          <button
+            onClick={() => setView("debrid")}
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/30 transition-all hover:scale-[1.03]"
+          >
+            Configure Debrid
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

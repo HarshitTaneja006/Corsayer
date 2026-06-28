@@ -16,14 +16,32 @@ interface HeroCarouselProps {
 export function HeroCarousel({ titles }: HeroCarouselProps) {
   const [index, setIndex] = React.useState(0);
   const [paused, setPaused] = React.useState(false);
+  const [progress, setProgress] = React.useState(0);
   const openDetail = useNav((s) => s.openDetail);
   const toggleWatchlist = useApp((s) => s.toggleWatchlist);
 
+  const ROTATION_MS = 7000;
+
+  // Auto-rotation timer with progress tracking
   React.useEffect(() => {
     if (paused || titles.length <= 1) return;
-    const id = setInterval(() => setIndex((i) => (i + 1) % titles.length), 7000);
-    return () => clearInterval(id);
-  }, [paused, titles.length]);
+    setProgress(0);
+
+    const startTime = Date.now();
+    const progressInterval = setInterval(() => {
+      const elapsed = Date.now() - startTime;
+      setProgress(Math.min((elapsed / ROTATION_MS) * 100, 100));
+    }, 50);
+
+    const id = setTimeout(() => {
+      setIndex((i) => (i + 1) % titles.length);
+    }, ROTATION_MS);
+
+    return () => {
+      clearTimeout(id);
+      clearInterval(progressInterval);
+    };
+  }, [paused, titles.length, index]);
 
   if (titles.length === 0) return null;
   const current = titles[index];
@@ -141,7 +159,7 @@ export function HeroCarousel({ titles }: HeroCarouselProps) {
         </div>
       </div>
 
-      {/* Controls + dots */}
+      {/* Controls + dots + progress bar */}
       <div className="absolute bottom-6 right-4 flex items-center gap-3 sm:right-8">
         <div className="flex items-center gap-1.5">
           {titles.map((_, i) => (
@@ -149,11 +167,19 @@ export function HeroCarousel({ titles }: HeroCarouselProps) {
               key={i}
               onClick={() => setIndex(i)}
               aria-label={`Go to slide ${i + 1}`}
-              className={cn(
-                "h-1.5 rounded-full transition-all duration-300",
-                i === index ? "w-8 bg-primary" : "w-1.5 bg-white/40 hover:bg-white/70"
+              className="relative h-1.5 rounded-full transition-all duration-300"
+            >
+              {i === index ? (
+                <span className="block h-1.5 w-8 rounded-full bg-primary">
+                  <span
+                    className="absolute left-0 top-0 h-full rounded-full bg-primary-foreground/60 transition-all"
+                    style={{ width: `${progress}%` }}
+                  />
+                </span>
+              ) : (
+                <span className="block h-1.5 w-1.5 rounded-full bg-white/40 hover:bg-white/70" />
               )}
-            />
+            </button>
           ))}
         </div>
         <div className="flex gap-1">
@@ -172,6 +198,14 @@ export function HeroCarousel({ titles }: HeroCarouselProps) {
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
+      </div>
+
+      {/* Progress bar at very bottom */}
+      <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-white/5">
+        <div
+          className="h-full bg-primary transition-all duration-100 ease-linear"
+          style={{ width: `${progress}%` }}
+        />
       </div>
     </section>
   );

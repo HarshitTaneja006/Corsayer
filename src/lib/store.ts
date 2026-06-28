@@ -37,6 +37,12 @@ interface PersistState {
     default: StreamSourceKey;
     preferNative: boolean;
     autoPlay: boolean;
+    defaultQuality: "auto" | "4k" | "1080p" | "720p" | "480p";
+    autoplayNext: boolean;
+    subtitleLang: string;
+    skipIntro: boolean;
+    notifyStreamReady: boolean;
+    notifyNewEpisode: boolean;
   };
   toggleWatchlist: (t: Title) => void;
   isInWatchlist: (id: string) => boolean;
@@ -68,6 +74,12 @@ export const useApp = create<PersistState>()(
         default: "vidlink",
         preferNative: false,
         autoPlay: true,
+        defaultQuality: "auto",
+        autoplayNext: true,
+        subtitleLang: "off",
+        skipIntro: false,
+        notifyStreamReady: true,
+        notifyNewEpisode: true,
       },
       toggleWatchlist: (t) =>
         set((s) => {

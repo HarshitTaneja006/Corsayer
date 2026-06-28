@@ -4,11 +4,96 @@ import * as React from "react";
 import {
   Anchor, Plus, Trash2, Loader2, CheckCircle2, AlertCircle, Zap,
   KeyRound, Eye, EyeOff, Shield, ExternalLink, Activity, Cpu,
+  Check, X, Crown,
 } from "lucide-react";
 import { DEBRID_META } from "@/lib/debrid-meta";
 import type { DebridProviderKey, DebridProvider } from "@/lib/types";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+
+const PROVIDER_KEYS: DebridProviderKey[] = ["real-debrid", "premiumize", "alldebrid"];
+
+const COMPARISON_ROWS: { key: string; label: string; type: "text" | "boolean" }[] = [
+  { key: "price", label: "Monthly Price", type: "text" },
+  { key: "cacheSize", label: "Torrent Cache Size", type: "text" },
+  { key: "maxSpeed", label: "Max Download Speed", type: "text" },
+  { key: "maxDownloads", label: "Simultaneous Downloads", type: "text" },
+  { key: "usenet", label: "Usenet Support", type: "boolean" },
+  { key: "cloudStorage", label: "Cloud Storage", type: "text" },
+  { key: "rateLimit", label: "API Rate Limit", type: "text" },
+];
+
+function ComparisonTable() {
+  return (
+    <div className="mb-6 overflow-hidden rounded-2xl border border-border/60 bg-card/40">
+      <div className="border-b border-border/60 bg-grid px-5 py-4">
+        <h3 className="flex items-center gap-2 text-sm font-bold text-foreground">
+          <Cpu className="h-4 w-4 text-primary" /> Provider Comparison
+        </h3>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[540px] text-sm">
+          <thead>
+            <tr className="border-b border-border/60">
+              <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                Feature
+              </th>
+              {PROVIDER_KEYS.map((k) => {
+                const meta = DEBRID_META[k];
+                return (
+                  <th key={k} className="px-4 py-3 text-center">
+                    <div className="flex flex-col items-center gap-1">
+                      <div className={cn("inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-br px-3 py-1.5", meta.color)}>
+                        <Anchor className="h-3.5 w-3.5 text-foreground" />
+                        <span className="text-xs font-bold text-foreground">{meta.label}</span>
+                      </div>
+                      {k === "real-debrid" && (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold text-primary">
+                          <Crown className="h-3 w-3" /> Recommended
+                        </span>
+                      )}
+                    </div>
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {COMPARISON_ROWS.map((row, i) => (
+              <tr
+                key={row.key}
+                className={cn(
+                  "border-b border-border/30 transition-colors hover:bg-accent/30",
+                  i % 2 === 0 ? "bg-transparent" : "bg-muted/20"
+                )}
+              >
+                <td className="px-4 py-2.5 text-xs font-semibold text-muted-foreground">
+                  {row.label}
+                </td>
+                {PROVIDER_KEYS.map((k) => {
+                  const val = DEBRID_META[k].features[row.key as keyof typeof DEBRID_META[typeof k]["features"]];
+                  return (
+                    <td key={k} className="px-4 py-2.5 text-center">
+                      {row.type === "boolean" ? (
+                        val ? (
+                          <Check className="mx-auto h-4 w-4 text-emerald-400" />
+                        ) : (
+                          <X className="mx-auto h-4 w-4 text-muted-foreground/40" />
+                        )
+                      ) : (
+                        <span className="font-mono text-xs text-foreground/80">{val}</span>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
 
 export function DebridView() {
   const [providers, setProviders] = React.useState<DebridProvider[]>([]);
@@ -43,6 +128,9 @@ export function DebridView() {
           <Plus className="h-4 w-4" /> Add Provider
         </button>
       </div>
+
+      {/* Provider Comparison Table */}
+      <ComparisonTable />
 
       {/* Architecture banner */}
       <div className="mb-6 overflow-hidden rounded-2xl border border-border/60 bg-card/40">

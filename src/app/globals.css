@@ -235,6 +235,42 @@
     -webkit-mask-image: linear-gradient(to right, black 85%, transparent 100%);
     mask-image: linear-gradient(to right, black 85%, transparent 100%);
   }
+
+  /* Animated gradient rotation for CTA borders */
+  .animate-gradient-rotate {
+    animation: gradient-rotate 4s linear infinite;
+  }
+
+  /* Rail fade gradient on right edge */
+  .rail-fade-r {
+    position: relative;
+  }
+  .rail-fade-r::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 64px;
+    background: linear-gradient(to right, transparent, var(--background));
+    pointer-events: none;
+    border-radius: 0 0.75rem 0.75rem 0;
+  }
+
+  /* Play button pulse on hover */
+  .play-pulse {
+    animation: play-pulse 1.5s ease-in-out infinite;
+  }
+}
+
+@keyframes gradient-rotate {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes play-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 oklch(0.83 0.14 95 / 40%); }
+  50% { box-shadow: 0 0 0 8px oklch(0.83 0.14 95 / 0%); }
 }
 
 /* Framer-motion friendly focus ring */

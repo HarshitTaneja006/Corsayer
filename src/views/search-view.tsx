@@ -1,11 +1,21 @@
 "use client";
 
 import * as React from "react";
-import { Search as SearchIcon, X, SlidersHorizontal } from "lucide-react";
+import { Search as SearchIcon, X, SlidersHorizontal, ArrowUpDown } from "lucide-react";
 import { useNav } from "@/lib/store";
 import { searchTitles, ALL_GENRES } from "@/lib/catalog";
 import { PosterCard } from "@/components/poster-card";
 import { cn } from "@/lib/utils";
+import type { Title } from "@/lib/types";
+
+type SortOption = "relevance" | "rating" | "year" | "name";
+
+const SORT_OPTIONS: { value: SortOption; label: string }[] = [
+  { value: "relevance", label: "Relevance" },
+  { value: "rating", label: "Rating" },
+  { value: "year", label: "Year" },
+  { value: "name", label: "Name A-Z" },
+];
 
 export function SearchView() {
   const query = useNav((s) => s.searchQuery);
@@ -13,13 +23,14 @@ export function SearchView() {
   const [local, setLocal] = React.useState(query);
   const [type, setType] = React.useState<"all" | "movie" | "tv">("all");
   const [genre, setGenre] = React.useState<string>("");
+  const [sort, setSort] = React.useState<SortOption>("relevance");
 
   React.useEffect(() => setLocal(query), [query]);
 
-  const results = React.useMemo(
-    () => searchTitles(local, { type, genre: genre || undefined }),
-    [local, type, genre]
-  );
+  const results = React.useMemo(() => {
+    const base = searchTitles(local, { type, genre: genre || undefined });
+    return sortResults(base, sort, local);
+  }, [local, type, genre, sort]);
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -51,7 +62,7 @@ export function SearchView() {
         )}
       </div>
 
-      {/* Filters */}
+      {/* Filters & Sort */}
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
           <SlidersHorizontal className="h-4 w-4" /> Filters:
@@ -80,6 +91,21 @@ export function SearchView() {
             <option key={g} value={g}>{g}</option>
           ))}
         </select>
+
+        {/* Sort dropdown */}
+        <div className="flex items-center gap-1.5">
+          <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as SortOption)}
+            className="rounded-lg border border-border/60 bg-card/40 px-3 py-1.5 text-xs font-semibold text-foreground focus:border-primary/50 focus:outline-none"
+          >
+            {SORT_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
+        </div>
+
         <span className="ml-auto text-xs text-muted-foreground">
           {results.length} result{results.length !== 1 ? "s" : ""}
         </span>
@@ -101,4 +127,34 @@ export function SearchView() {
       )}
     </div>
   );
+}
+
+/** Sort search results based on the selected option. */
+function sortResults(titles: Title[], sort: SortOption, query: string): Title[] {
+  const q = query.trim().toLowerCase();
+
+  switch (sort) {
+    case "relevance": {
+      // Keep current order which matches by title first, then overview
+      // but boost title matches to the top
+      if (!q) return titles;
+      return [...titles].sort((a, b) => {
+        const aTitle = a.title.toLowerCase().includes(q) ? 0 : 1;
+        const bTitle = b.title.toLowerCase().includes(q) ? 0 : 1;
+        return aTitle - bTitle;
+      });
+    }
+    case "rating":
+      return [...titles].sort((a, b) => b.voteAverage - a.voteAverage);
+    case "year":
+      return [...titles].sort((a, b) => {
+        const ay = a.year ? parseInt(a.year, 10) : 0;
+        const by = b.year ? parseInt(b.year, 10) : 0;
+        return by - ay;
+      });
+    case "name":
+      return [...titles].sort((a, b) => a.title.localeCompare(b.title));
+    default:
+      return titles;
+  }
 }

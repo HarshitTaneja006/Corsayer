@@ -21,17 +21,34 @@ export default function Home() {
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   }, [view]);
 
+  const renderView = () => {
+    switch (view) {
+      case "home":
+        return <HomeView />;
+      case "detail":
+        return <DetailView />;
+      case "search":
+        return <SearchView />;
+      case "browse":
+        return <BrowseView />;
+      case "watchlist":
+        return <WatchlistView />;
+      case "settings":
+        return <SettingsView />;
+      case "sources":
+        return <SourcesView />;
+      case "debrid":
+        return <DebridView />;
+      case "security":
+        return <SecurityView />;
+      default:
+        return <HomeView />;
+    }
+  };
+
   return (
-    <AppShell>
-      {view === "home" && <HomeView />}
-      {view === "detail" && <DetailView />}
-      {view === "search" && <SearchView />}
-      {view === "browse" && <BrowseView />}
-      {view === "watchlist" && <WatchlistView />}
-      {view === "settings" && <SettingsView />}
-      {view === "sources" && <SourcesView />}
-      {view === "debrid" && <DebridView />}
-      {view === "security" && <SecurityView />}
+    <AppShell viewKey={view}>
+      {renderView()}
     </AppShell>
   );
 }

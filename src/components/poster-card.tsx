@@ -37,7 +37,7 @@ export function PosterCard({ title, index = 0, className, size = "md" }: PosterC
         className="block w-full text-left focus-visible:outline-none"
         aria-label={`View ${title.title}`}
       >
-        <div className="relative aspect-[2/3] overflow-hidden rounded-xl border border-border/60 bg-card shadow-lg shadow-black/40 transition-all duration-300 group-hover:border-primary/50 group-hover:shadow-xl group-hover:shadow-primary/10 group-hover:-translate-y-1">
+        <div className="relative aspect-[2/3] overflow-hidden rounded-xl border border-border/60 bg-card shadow-lg shadow-black/40 transition-all duration-300 group-hover:border-primary/50 group-hover:shadow-xl group-hover:shadow-primary/20 group-hover:-translate-y-1">
           <SmartImage
             src={posterUrl(title.posterPath)}
             alt={title.title}
@@ -59,7 +59,7 @@ export function PosterCard({ title, index = 0, className, size = "md" }: PosterC
               </span>
             )}
           </div>
-          <div className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] font-bold text-primary backdrop-blur">
+          <div className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] font-bold text-primary backdrop-blur transition-transform duration-300 group-hover:scale-110">
             <Star className="h-3 w-3 fill-primary" />
             {title.voteAverage.toFixed(1)}
           </div>
@@ -67,7 +67,7 @@ export function PosterCard({ title, index = 0, className, size = "md" }: PosterC
           {/* Hover overlay */}
           <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/90 via-black/30 to-transparent p-3 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
             <div className="mb-2 flex translate-y-2 items-center gap-2 transition-transform duration-300 group-hover:translate-y-0">
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg">
+              <span className="play-pulse inline-flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg">
                 <Play className="h-4 w-4 translate-x-0.5 fill-primary-foreground" />
               </span>
               <span className="text-xs font-semibold text-white">Play</span>

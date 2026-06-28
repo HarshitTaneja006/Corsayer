@@ -71,7 +71,7 @@ export function Topbar({ onMenu, onShortcuts }: { onMenu: () => void; onShortcut
             placeholder="Search movies, series, genres…"
             className={cn(
               "h-10 w-full rounded-xl border border-border/60 bg-card/60 pl-10 pr-16 text-sm text-foreground placeholder:text-muted-foreground transition-all",
-              "focus:border-primary/50 focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary/20"
+              "focus:border-primary/50 focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary/20 focus:shadow-[0_0_16px_oklch(0.83_0.14_95/15%)]"
             )}
           />
           <kbd className="absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-border/60 bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground sm:block">

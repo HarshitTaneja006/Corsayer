@@ -1,0 +1,1722 @@
+- complementary
+  - StaticText "Corsair"
+  - StaticText "STREAMING CONSOLE"
+  - navigation
+    - StaticText "DISCOVER"
+    - button "Home" [ref=e11]
+      - StaticText "Home"
+    - button "Browse" [ref=e12]
+      - StaticText "Browse"
+    - button "Search" [ref=e13]
+      - StaticText "Search"
+    - StaticText "LIBRARY"
+    - button "Watchlist" [ref=e14]
+      - StaticText "Watchlist"
+    - button "Continue Watching" [ref=e15]
+      - StaticText "Continue Watching"
+    - StaticText "CONSOLE"
+    - button "Stream Sources" [ref=e16]
+      - StaticText "Stream Sources"
+    - button "Debrid Manager" [ref=e17]
+      - StaticText "Debrid Manager"
+    - button "Security Audit" [ref=e18]
+      - StaticText "Security Audit"
+    - button "Settings" [ref=e19]
+      - StaticText "Settings"
+  - StaticText "All systems operational"
+  - generic
+    - StaticText "v1.0 · Self-hosted · 2026"
+- banner
+  - form
+    - textbox "Search movies, series, genres…" [ref=e29]
+    - StaticText "⌘K"
+  - button "Keyboard shortcuts" [ref=e3]
+  - button "Watchlist" [ref=e4]
+    - image
+  - button "Debrid" [ref=e5]
+    - StaticText "Debrid"
+- main
+  - generic
+    - image "Avengers: Endgame"
+    - StaticText "8.3"
+    - StaticText "2019"
+    - StaticText "FILM"
+    - StaticText "Action"
+    - StaticText "Adventure"
+    - heading "Avengers: Endgame" [level=1, ref=e30]
+    - paragraph
+      - StaticText "Avenge the fallen."
+    - paragraph
+      - StaticText "After the devastating events of Avengers: Infinity War, the universe is in ruins. With the help of remaining allies, the Avengers assemble once more in order to reverse Thanos' actions and restore balance."
+    - button "Play Now" [ref=e31]
+    - button "Details" [ref=e32]
+    - button "Add to watchlist" [ref=e33]
+    - generic
+      - button "Go to slide 1" [ref=e34]
+      - button "Go to slide 2" [ref=e35]
+      - button "Go to slide 3" [ref=e36]
+      - button "Go to slide 4" [ref=e37]
+      - button "Go to slide 5" [ref=e38]
+      - button "Go to slide 6" [ref=e39]
+      - button "Previous" [ref=e40]
+      - button "Next" [ref=e41]
+  - generic
+    - StaticText "EXPLORE"
+    - button "Action" [ref=e20]
+    - button "Adventure" [ref=e21]
+    - button "Animation" [ref=e22]
+    - button "Comedy" [ref=e23]
+    - button "Crime" [ref=e24]
+    - button "Drama" [ref=e25]
+    - button "Family" [ref=e26]
+    - button "Fantasy" [ref=e27]
+    - button "Parasite EDITOR'S SPOTLIGHT Parasite Act like you own the place. All unemployed, Ki-taek's family takes peculiar interest in the wealthy and glamorous Parks for their livelihood until they get entangled in an unexpected incident. ★ 8.5 2019 Watch now" [ref=e28]
+      - generic
+        - image "Parasite"
+      - generic
+        - StaticText "EDITOR'S SPOTLIGHT"
+        - heading "Parasite" [level=2, ref=e77]
+        - paragraph
+          - StaticText "Act like you own the place."
+        - paragraph
+          - StaticText "All unemployed, Ki-taek's family takes peculiar interest in the wealthy and glamorous Parks for their livelihood until they get entangled in an unexpected incident."
+        - StaticText "★ "
+        - StaticText "8.5"
+        - StaticText "2019"
+        - StaticText "Watch now"
+    - generic
+      - heading "Trending Now" [level=2, ref=e42]
+      - button "Scroll left" [ref=e43]
+      - button "Scroll right" [ref=e44]
+      - generic
+        - generic
+          - button "View Avengers: Endgame" [ref=e81]
+            - generic
+              - image "Avengers: Endgame"
+              - StaticText "FILM"
+              - StaticText "8.3"
+              - StaticText "Play"
+          - heading "Avengers: Endgame" [level=3, ref=e82]
+          - button "Add to watchlist" [ref=e83]
+          - paragraph
+            - StaticText "2019"
+        - generic
+          - button "View The Dark Knight" [ref=e84]
+            - generic
+              - image "The Dark Knight"
+              - StaticText "FILM"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "The Dark Knight" [level=3, ref=e85]
+          - button "Add to watchlist" [ref=e86]
+          - paragraph
+            - StaticText "2008"
+        - generic
+          - button "View Game of Thrones" [ref=e87]
+            - generic
+              - image "Game of Thrones"
+              - StaticText "SERIES"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "Game of Thrones" [level=3, ref=e88]
+          - button "Add to watchlist" [ref=e89]
+          - paragraph
+            - StaticText "2011"
+        - generic
+          - button "View Inception" [ref=e90]
+            - generic
+              - image "Inception"
+              - StaticText "FILM"
+              - StaticText "8.4"
+              - StaticText "Play"
+          - heading "Inception" [level=3, ref=e91]
+          - button "Add to watchlist" [ref=e92]
+          - paragraph
+            - StaticText "2010"
+        - generic
+          - button "View Parasite" [ref=e93]
+            - generic
+              - image "Parasite"
+              - StaticText "FILM"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "Parasite" [level=3, ref=e94]
+          - button "Add to watchlist" [ref=e95]
+          - paragraph
+            - StaticText "2019"
+        - generic
+          - button "View Joker" [ref=e96]
+            - generic
+              - image "Joker"
+              - StaticText "FILM"
+              - StaticText "8.2"
+              - StaticText "Play"
+          - heading "Joker" [level=3, ref=e97]
+          - button "Add to watchlist" [ref=e98]
+          - paragraph
+            - StaticText "2019"
+        - generic
+          - button "View The Matrix" [ref=e99]
+            - generic
+              - image "The Matrix"
+              - StaticText "FILM"
+              - StaticText "8.2"
+              - StaticText "Play"
+          - heading "The Matrix" [level=3, ref=e100]
+          - button "Add to watchlist" [ref=e101]
+          - paragraph
+            - StaticText "1999"
+        - generic
+          - button "View Stranger Things" [ref=e102]
+            - generic
+              - image "Stranger Things"
+              - StaticText "SERIES"
+              - StaticText "8.6"
+              - StaticText "Play"
+          - heading "Stranger Things" [level=3, ref=e103]
+          - button "Add to watchlist" [ref=e104]
+          - paragraph
+            - StaticText "2016"
+        - generic
+          - button "View Interstellar" [ref=e105]
+            - generic
+              - image "Interstellar"
+              - StaticText "FILM"
+              - StaticText "8.4"
+              - StaticText "Play"
+          - heading "Interstellar" [level=3, ref=e106]
+          - button "Add to watchlist" [ref=e107]
+          - paragraph
+            - StaticText "2014"
+        - generic
+          - button "View Avatar" [ref=e108]
+            - generic
+              - image "Avatar"
+              - StaticText "FILM"
+              - StaticText "7.6"
+              - StaticText "Play"
+          - heading "Avatar" [level=3, ref=e109]
+          - button "Add to watchlist" [ref=e110]
+          - paragraph
+            - StaticText "2009"
+        - generic
+          - button "View Breaking Bad" [ref=e111]
+            - generic
+              - image "Breaking Bad"
+              - StaticText "SERIES"
+              - StaticText "8.9"
+              - StaticText "Play"
+          - heading "Breaking Bad" [level=3, ref=e112]
+          - button "Add to watchlist" [ref=e113]
+          - paragraph
+            - StaticText "2008"
+        - generic
+          - button "View Spider-Man: No Way Home" [ref=e114]
+            - generic
+              - image "Spider-Man: No Way Home"
+              - StaticText "FILM"
+              - StaticText "8.0"
+              - StaticText "Play"
+          - heading "Spider-Man: No Way Home" [level=3, ref=e115]
+          - button "Add to watchlist" [ref=e116]
+          - paragraph
+            - StaticText "2021"
+        - generic
+          - button "View The Mandalorian" [ref=e117]
+            - generic
+              - image "The Mandalorian"
+              - StaticText "SERIES"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "The Mandalorian" [level=3, ref=e118]
+          - button "Add to watchlist" [ref=e119]
+          - paragraph
+            - StaticText "2019"
+        - generic
+          - button "View Top Gun: Maverick" [ref=e120]
+            - generic
+              - image "Top Gun: Maverick"
+              - StaticText "FILM"
+              - StaticText "8.2"
+              - StaticText "Play"
+          - heading "Top Gun: Maverick" [level=3, ref=e121]
+          - button "Add to watchlist" [ref=e122]
+          - paragraph
+            - StaticText "2022"
+    - generic
+      - heading "Recently Added" [level=2, ref=e45]
+      - button "Scroll left" [ref=e46]
+      - button "Scroll right" [ref=e47]
+      - generic
+        - generic
+          - button "View Dune: Part Two" [ref=e123]
+            - generic
+              - image "Dune: Part Two"
+              - generic
+                - StaticText "FILM"
+                - StaticText "NEW"
+              - StaticText "8.2"
+              - StaticText "Play"
+          - heading "Dune: Part Two" [level=3, ref=e124]
+          - button "Add to watchlist" [ref=e125]
+          - paragraph
+            - StaticText "2024"
+        - generic
+          - button "View Deadpool & Wolverine" [ref=e126]
+            - generic
+              - image "Deadpool & Wolverine"
+              - generic
+                - StaticText "FILM"
+                - StaticText "NEW"
+              - StaticText "7.7"
+              - StaticText "Play"
+          - heading "Deadpool & Wolverine" [level=3, ref=e127]
+          - button "Add to watchlist" [ref=e128]
+          - paragraph
+            - StaticText "2024"
+        - generic
+          - button "View Furiosa: A Mad Max Saga" [ref=e129]
+            - generic
+              - image "Furiosa: A Mad Max Saga"
+              - generic
+                - StaticText "FILM"
+                - StaticText "NEW"
+              - StaticText "7.5"
+              - StaticText "Play"
+          - heading "Furiosa: A Mad Max Saga" [level=3, ref=e130]
+          - button "Add to watchlist" [ref=e131]
+          - paragraph
+            - StaticText "2024"
+        - generic
+          - button "View Shōgun" [ref=e132]
+            - generic
+              - image "Shōgun"
+              - generic
+                - StaticText "SERIES"
+                - StaticText "NEW"
+              - StaticText "8.6"
+              - StaticText "Play"
+          - heading "Shōgun" [level=3, ref=e133]
+          - button "Add to watchlist" [ref=e134]
+          - paragraph
+            - StaticText "2024"
+        - generic
+          - button "View Fallout" [ref=e135]
+            - generic
+              - image "Fallout"
+              - generic
+                - StaticText "SERIES"
+                - StaticText "NEW"
+              - StaticText "8.4"
+              - StaticText "Play"
+          - heading "Fallout" [level=3, ref=e136]
+          - button "Add to watchlist" [ref=e137]
+          - paragraph
+            - StaticText "2024"
+        - generic
+          - button "View Oppenheimer" [ref=e138]
+            - generic
+              - image "Oppenheimer"
+              - StaticText "FILM"
+              - StaticText "8.1"
+              - StaticText "Play"
+          - heading "Oppenheimer" [level=3, ref=e139]
+          - button "Add to watchlist" [ref=e140]
+          - paragraph
+            - StaticText "2023"
+        - generic
+          - button "View John Wick: Chapter 4" [ref=e141]
+            - generic
+              - image "John Wick: Chapter 4"
+              - StaticText "FILM"
+              - StaticText "7.7"
+              - StaticText "Play"
+          - heading "John Wick: Chapter 4" [level=3, ref=e142]
+          - button "Add to watchlist" [ref=e143]
+          - paragraph
+            - StaticText "2023"
+        - generic
+          - button "View Guardians of the Galaxy Vol. 3" [ref=e144]
+            - generic
+              - image "Guardians of the Galaxy Vol. 3"
+              - StaticText "FILM"
+              - StaticText "8.0"
+              - StaticText "Play"
+          - heading "Guardians of the Galaxy Vol. 3" [level=3, ref=e145]
+          - button "Add to watchlist" [ref=e146]
+          - paragraph
+            - StaticText "2023"
+        - generic
+          - button "View The Super Mario Bros. Movie" [ref=e147]
+            - generic
+              - image "The Super Mario Bros. Movie"
+              - StaticText "FILM"
+              - StaticText "7.7"
+              - StaticText "Play"
+          - heading "The Super Mario Bros. Movie" [level=3, ref=e148]
+          - button "Add to watchlist" [ref=e149]
+          - paragraph
+            - StaticText "2023"
+        - generic
+          - button "View Barbie" [ref=e150]
+            - generic
+              - image "Barbie"
+              - StaticText "FILM"
+              - StaticText "7.1"
+              - StaticText "Play"
+          - heading "Barbie" [level=3, ref=e151]
+          - button "Add to watchlist" [ref=e152]
+          - paragraph
+            - StaticText "2023"
+        - generic
+          - button "View The Last of Us" [ref=e153]
+            - generic
+              - image "The Last of Us"
+              - StaticText "SERIES"
+              - StaticText "8.7"
+              - StaticText "Play"
+          - heading "The Last of Us" [level=3, ref=e154]
+          - button "Add to watchlist" [ref=e155]
+          - paragraph
+            - StaticText "2023"
+        - generic
+          - button "View The Batman" [ref=e156]
+            - generic
+              - image "The Batman"
+              - StaticText "FILM"
+              - StaticText "7.7"
+              - StaticText "Play"
+          - heading "The Batman" [level=3, ref=e157]
+          - button "Add to watchlist" [ref=e158]
+          - paragraph
+            - StaticText "2022"
+        - generic
+          - button "View Avatar: The Way of Water" [ref=e159]
+            - generic
+              - image "Avatar: The Way of Water"
+              - StaticText "FILM"
+              - StaticText "7.6"
+              - StaticText "Play"
+          - heading "Avatar: The Way of Water" [level=3, ref=e160]
+          - button "Add to watchlist" [ref=e161]
+          - paragraph
+            - StaticText "2022"
+        - generic
+          - button "View Top Gun: Maverick" [ref=e162]
+            - generic
+              - image "Top Gun: Maverick"
+              - StaticText "FILM"
+              - StaticText "8.2"
+              - StaticText "Play"
+          - heading "Top Gun: Maverick" [level=3, ref=e163]
+          - button "Add to watchlist" [ref=e164]
+          - paragraph
+            - StaticText "2022"
+    - generic
+      - heading "Popular Movies" [level=2, ref=e48]
+      - button "Scroll left" [ref=e49]
+      - button "Scroll right" [ref=e50]
+      - generic
+        - generic
+          - button "View Avengers: Endgame" [ref=e165]
+            - generic
+              - image "Avengers: Endgame"
+              - StaticText "FILM"
+              - StaticText "8.3"
+              - StaticText "Play"
+          - heading "Avengers: Endgame" [level=3, ref=e166]
+          - button "Add to watchlist" [ref=e167]
+          - paragraph
+            - StaticText "2019"
+        - generic
+          - button "View The Dark Knight" [ref=e168]
+            - generic
+              - image "The Dark Knight"
+              - StaticText "FILM"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "The Dark Knight" [level=3, ref=e169]
+          - button "Add to watchlist" [ref=e170]
+          - paragraph
+            - StaticText "2008"
+        - generic
+          - button "View Inception" [ref=e171]
+            - generic
+              - image "Inception"
+              - StaticText "FILM"
+              - StaticText "8.4"
+              - StaticText "Play"
+          - heading "Inception" [level=3, ref=e172]
+          - button "Add to watchlist" [ref=e173]
+          - paragraph
+            - StaticText "2010"
+        - generic
+          - button "View Parasite" [ref=e174]
+            - generic
+              - image "Parasite"
+              - StaticText "FILM"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "Parasite" [level=3, ref=e175]
+          - button "Add to watchlist" [ref=e176]
+          - paragraph
+            - StaticText "2019"
+        - generic
+          - button "View Joker" [ref=e177]
+            - generic
+              - image "Joker"
+              - StaticText "FILM"
+              - StaticText "8.2"
+              - StaticText "Play"
+          - heading "Joker" [level=3, ref=e178]
+          - button "Add to watchlist" [ref=e179]
+          - paragraph
+            - StaticText "2019"
+        - generic
+          - button "View The Matrix" [ref=e180]
+            - generic
+              - image "The Matrix"
+              - StaticText "FILM"
+              - StaticText "8.2"
+              - StaticText "Play"
+          - heading "The Matrix" [level=3, ref=e181]
+          - button "Add to watchlist" [ref=e182]
+          - paragraph
+            - StaticText "1999"
+        - generic
+          - button "View Interstellar" [ref=e183]
+            - generic
+              - image "Interstellar"
+              - StaticText "FILM"
+              - StaticText "8.4"
+              - StaticText "Play"
+          - heading "Interstellar" [level=3, ref=e184]
+          - button "Add to watchlist" [ref=e185]
+          - paragraph
+            - StaticText "2014"
+        - generic
+          - button "View Avatar" [ref=e186]
+            - generic
+              - image "Avatar"
+              - StaticText "FILM"
+              - StaticText "7.6"
+              - StaticText "Play"
+          - heading "Avatar" [level=3, ref=e187]
+          - button "Add to watchlist" [ref=e188]
+          - paragraph
+            - StaticText "2009"
+        - generic
+          - button "View Spider-Man: No Way Home" [ref=e189]
+            - generic
+              - image "Spider-Man: No Way Home"
+              - StaticText "FILM"
+              - StaticText "8.0"
+              - StaticText "Play"
+          - heading "Spider-Man: No Way Home" [level=3, ref=e190]
+          - button "Add to watchlist" [ref=e191]
+          - paragraph
+            - StaticText "2021"
+        - generic
+          - button "View Top Gun: Maverick" [ref=e192]
+            - generic
+              - image "Top Gun: Maverick"
+              - StaticText "FILM"
+              - StaticText "8.2"
+              - StaticText "Play"
+          - heading "Top Gun: Maverick" [level=3, ref=e193]
+          - button "Add to watchlist" [ref=e194]
+          - paragraph
+            - StaticText "2022"
+        - generic
+          - button "View Oppenheimer" [ref=e195]
+            - generic
+              - image "Oppenheimer"
+              - StaticText "FILM"
+              - StaticText "8.1"
+              - StaticText "Play"
+          - heading "Oppenheimer" [level=3, ref=e196]
+          - button "Add to watchlist" [ref=e197]
+          - paragraph
+            - StaticText "2023"
+        - generic
+          - button "View The Batman" [ref=e198]
+            - generic
+              - image "The Batman"
+              - StaticText "FILM"
+              - StaticText "7.7"
+              - StaticText "Play"
+          - heading "The Batman" [level=3, ref=e199]
+          - button "Add to watchlist" [ref=e200]
+          - paragraph
+            - StaticText "2022"
+        - generic
+          - button "View The Super Mario Bros. Movie" [ref=e201]
+            - generic
+              - image "The Super Mario Bros. Movie"
+              - StaticText "FILM"
+              - StaticText "7.7"
+              - StaticText "Play"
+          - heading "The Super Mario Bros. Movie" [level=3, ref=e202]
+          - button "Add to watchlist" [ref=e203]
+          - paragraph
+            - StaticText "2023"
+        - generic
+          - button "View Barbie" [ref=e204]
+            - generic
+              - image "Barbie"
+              - StaticText "FILM"
+              - StaticText "7.1"
+              - StaticText "Play"
+          - heading "Barbie" [level=3, ref=e205]
+          - button "Add to watchlist" [ref=e206]
+          - paragraph
+            - StaticText "2023"
+    - generic
+      - heading "Popular Series" [level=2, ref=e51]
+      - button "Scroll left" [ref=e52]
+      - button "Scroll right" [ref=e53]
+      - generic
+        - generic
+          - button "View Game of Thrones" [ref=e207]
+            - generic
+              - image "Game of Thrones"
+              - StaticText "SERIES"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "Game of Thrones" [level=3, ref=e208]
+          - button "Add to watchlist" [ref=e209]
+          - paragraph
+            - StaticText "2011"
+        - generic
+          - button "View Stranger Things" [ref=e210]
+            - generic
+              - image "Stranger Things"
+              - StaticText "SERIES"
+              - StaticText "8.6"
+              - StaticText "Play"
+          - heading "Stranger Things" [level=3, ref=e211]
+          - button "Add to watchlist" [ref=e212]
+          - paragraph
+            - StaticText "2016"
+        - generic
+          - button "View Breaking Bad" [ref=e213]
+            - generic
+              - image "Breaking Bad"
+              - StaticText "SERIES"
+              - StaticText "8.9"
+              - StaticText "Play"
+          - heading "Breaking Bad" [level=3, ref=e214]
+          - button "Add to watchlist" [ref=e215]
+          - paragraph
+            - StaticText "2008"
+        - generic
+          - button "View The Mandalorian" [ref=e216]
+            - generic
+              - image "The Mandalorian"
+              - StaticText "SERIES"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "The Mandalorian" [level=3, ref=e217]
+          - button "Add to watchlist" [ref=e218]
+          - paragraph
+            - StaticText "2019"
+        - generic
+          - button "View The Last of Us" [ref=e219]
+            - generic
+              - image "The Last of Us"
+              - StaticText "SERIES"
+              - StaticText "8.7"
+              - StaticText "Play"
+          - heading "The Last of Us" [level=3, ref=e220]
+          - button "Add to watchlist" [ref=e221]
+          - paragraph
+            - StaticText "2023"
+        - generic
+          - button "View The Boys" [ref=e222]
+            - generic
+              - image "The Boys"
+              - StaticText "SERIES"
+              - StaticText "8.4"
+              - StaticText "Play"
+          - heading "The Boys" [level=3, ref=e223]
+          - button "Add to watchlist" [ref=e224]
+          - paragraph
+            - StaticText "2019"
+        - generic
+          - button "View Squid Game" [ref=e225]
+            - generic
+              - image "Squid Game"
+              - StaticText "SERIES"
+              - StaticText "7.8"
+              - StaticText "Play"
+          - heading "Squid Game" [level=3, ref=e226]
+          - button "Add to watchlist" [ref=e227]
+          - paragraph
+            - StaticText "2021"
+        - generic
+          - button "View Wednesday" [ref=e228]
+            - generic
+              - image "Wednesday"
+              - StaticText "SERIES"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "Wednesday" [level=3, ref=e229]
+          - button "Add to watchlist" [ref=e230]
+          - paragraph
+            - StaticText "2022"
+        - generic
+          - button "View Peaky Blinders" [ref=e231]
+            - generic
+              - image "Peaky Blinders"
+              - StaticText "SERIES"
+              - StaticText "8.6"
+              - StaticText "Play"
+          - heading "Peaky Blinders" [level=3, ref=e232]
+          - button "Add to watchlist" [ref=e233]
+          - paragraph
+            - StaticText "2013"
+        - generic
+          - button "View House of the Dragon" [ref=e234]
+            - generic
+              - image "House of the Dragon"
+              - StaticText "SERIES"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "House of the Dragon" [level=3, ref=e235]
+          - button "Add to watchlist" [ref=e236]
+          - paragraph
+            - StaticText "2022"
+        - generic
+          - button "View Chernobyl" [ref=e237]
+            - generic
+              - image "Chernobyl"
+              - StaticText "SERIES"
+              - StaticText "8.7"
+              - StaticText "Play"
+          - heading "Chernobyl" [level=3, ref=e238]
+          - button "Add to watchlist" [ref=e239]
+          - paragraph
+            - StaticText "2019"
+        - generic
+          - button "View Arcane" [ref=e240]
+            - generic
+              - image "Arcane"
+              - StaticText "SERIES"
+              - StaticText "8.7"
+              - StaticText "Play"
+          - heading "Arcane" [level=3, ref=e241]
+          - button "Add to watchlist" [ref=e242]
+          - paragraph
+            - StaticText "2021"
+        - generic
+          - button "View Dark" [ref=e243]
+            - generic
+              - image "Dark"
+              - StaticText "SERIES"
+              - StaticText "8.7"
+              - StaticText "Play"
+          - heading "Dark" [level=3, ref=e244]
+          - button "Add to watchlist" [ref=e245]
+          - paragraph
+            - StaticText "2017"
+        - generic
+          - button "View Severance" [ref=e246]
+            - generic
+              - image "Severance"
+              - StaticText "SERIES"
+              - StaticText "8.6"
+              - StaticText "Play"
+          - heading "Severance" [level=3, ref=e247]
+          - button "Add to watchlist" [ref=e248]
+          - paragraph
+            - StaticText "2022"
+    - generic
+      - heading "Sci-Fi & Mind-Benders" [level=2, ref=e54]
+      - button "Scroll left" [ref=e55]
+      - button "Scroll right" [ref=e56]
+      - generic
+        - generic
+          - button "View Dune: Part Two" [ref=e249]
+            - generic
+              - image "Dune: Part Two"
+              - generic
+                - StaticText "FILM"
+                - StaticText "NEW"
+              - StaticText "8.2"
+              - StaticText "Play"
+          - heading "Dune: Part Two" [level=3, ref=e250]
+          - button "Add to watchlist" [ref=e251]
+          - paragraph
+            - StaticText "2024"
+        - generic
+          - button "View Interstellar" [ref=e252]
+            - generic
+              - image "Interstellar"
+              - StaticText "FILM"
+              - StaticText "8.4"
+              - StaticText "Play"
+          - heading "Interstellar" [level=3, ref=e253]
+          - button "Add to watchlist" [ref=e254]
+          - paragraph
+            - StaticText "2014"
+        - generic
+          - button "View Inception" [ref=e255]
+            - generic
+              - image "Inception"
+              - StaticText "FILM"
+              - StaticText "8.4"
+              - StaticText "Play"
+          - heading "Inception" [level=3, ref=e256]
+          - button "Add to watchlist" [ref=e257]
+          - paragraph
+            - StaticText "2010"
+        - generic
+          - button "View Avatar: The Way of Water" [ref=e258]
+            - generic
+              - image "Avatar: The Way of Water"
+              - StaticText "FILM"
+              - StaticText "7.6"
+              - StaticText "Play"
+          - heading "Avatar: The Way of Water" [level=3, ref=e259]
+          - button "Add to watchlist" [ref=e260]
+          - paragraph
+            - StaticText "2022"
+        - generic
+          - button "View Spider-Man: No Way Home" [ref=e261]
+            - generic
+              - image "Spider-Man: No Way Home"
+              - StaticText "FILM"
+              - StaticText "8.0"
+              - StaticText "Play"
+          - heading "Spider-Man: No Way Home" [level=3, ref=e262]
+          - button "Add to watchlist" [ref=e263]
+          - paragraph
+            - StaticText "2021"
+        - generic
+          - button "View Guardians of the Galaxy Vol. 3" [ref=e264]
+            - generic
+              - image "Guardians of the Galaxy Vol. 3"
+              - StaticText "FILM"
+              - StaticText "8.0"
+              - StaticText "Play"
+          - heading "Guardians of the Galaxy Vol. 3" [level=3, ref=e265]
+          - button "Add to watchlist" [ref=e266]
+          - paragraph
+            - StaticText "2023"
+        - generic
+          - button "View Everything Everywhere All at Once" [ref=e267]
+            - generic
+              - image "Everything Everywhere All at Once"
+              - StaticText "FILM"
+              - StaticText "7.8"
+              - StaticText "Play"
+          - heading "Everything Everywhere All at Once" [level=3, ref=e268]
+          - button "Add to watchlist" [ref=e269]
+          - paragraph
+            - StaticText "2022"
+        - generic
+          - button "View Avengers: Endgame" [ref=e270]
+            - generic
+              - image "Avengers: Endgame"
+              - StaticText "FILM"
+              - StaticText "8.3"
+              - StaticText "Play"
+          - heading "Avengers: Endgame" [level=3, ref=e271]
+          - button "Add to watchlist" [ref=e272]
+          - paragraph
+            - StaticText "2019"
+        - generic
+          - button "View Deadpool & Wolverine" [ref=e273]
+            - generic
+              - image "Deadpool & Wolverine"
+              - generic
+                - StaticText "FILM"
+                - StaticText "NEW"
+              - StaticText "7.7"
+              - StaticText "Play"
+          - heading "Deadpool & Wolverine" [level=3, ref=e274]
+          - button "Add to watchlist" [ref=e275]
+          - paragraph
+            - StaticText "2024"
+        - generic
+          - button "View Furiosa: A Mad Max Saga" [ref=e276]
+            - generic
+              - image "Furiosa: A Mad Max Saga"
+              - generic
+                - StaticText "FILM"
+                - StaticText "NEW"
+              - StaticText "7.5"
+              - StaticText "Play"
+          - heading "Furiosa: A Mad Max Saga" [level=3, ref=e277]
+          - button "Add to watchlist" [ref=e278]
+          - paragraph
+            - StaticText "2024"
+        - generic
+          - button "View Avatar" [ref=e279]
+            - generic
+              - image "Avatar"
+              - StaticText "FILM"
+              - StaticText "7.6"
+              - StaticText "Play"
+          - heading "Avatar" [level=3, ref=e280]
+          - button "Add to watchlist" [ref=e281]
+          - paragraph
+            - StaticText "2009"
+        - generic
+          - button "View The Matrix" [ref=e282]
+            - generic
+              - image "The Matrix"
+              - StaticText "FILM"
+              - StaticText "8.2"
+              - StaticText "Play"
+          - heading "The Matrix" [level=3, ref=e283]
+          - button "Add to watchlist" [ref=e284]
+          - paragraph
+            - StaticText "1999"
+        - generic
+          - button "View Wednesday" [ref=e285]
+            - generic
+              - image "Wednesday"
+              - StaticText "SERIES"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "Wednesday" [level=3, ref=e286]
+          - button "Add to watchlist" [ref=e287]
+          - paragraph
+            - StaticText "2022"
+        - generic
+          - button "View The Mandalorian" [ref=e288]
+            - generic
+              - image "The Mandalorian"
+              - StaticText "SERIES"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "The Mandalorian" [level=3, ref=e289]
+          - button "Add to watchlist" [ref=e290]
+          - paragraph
+            - StaticText "2019"
+        - generic
+          - button "View Severance" [ref=e291]
+            - generic
+              - image "Severance"
+              - StaticText "SERIES"
+              - StaticText "8.6"
+              - StaticText "Play"
+          - heading "Severance" [level=3, ref=e292]
+          - button "Add to watchlist" [ref=e293]
+          - paragraph
+            - StaticText "2022"
+        - generic
+          - button "View Dark" [ref=e294]
+            - generic
+              - image "Dark"
+              - StaticText "SERIES"
+              - StaticText "8.7"
+              - StaticText "Play"
+          - heading "Dark" [level=3, ref=e295]
+          - button "Add to watchlist" [ref=e296]
+          - paragraph
+            - StaticText "2017"
+        - generic
+          - button "View Fallout" [ref=e297]
+            - generic
+              - image "Fallout"
+              - generic
+                - StaticText "SERIES"
+                - StaticText "NEW"
+              - StaticText "8.4"
+              - StaticText "Play"
+          - heading "Fallout" [level=3, ref=e298]
+          - button "Add to watchlist" [ref=e299]
+          - paragraph
+            - StaticText "2024"
+    - generic
+      - heading "Action Packed" [level=2, ref=e57]
+      - button "Scroll left" [ref=e58]
+      - button "Scroll right" [ref=e59]
+      - generic
+        - generic
+          - button "View The Batman" [ref=e300]
+            - generic
+              - image "The Batman"
+              - StaticText "FILM"
+              - StaticText "7.7"
+              - StaticText "Play"
+          - heading "The Batman" [level=3, ref=e301]
+          - button "Add to watchlist" [ref=e302]
+          - paragraph
+            - StaticText "2022"
+        - generic
+          - button "View Inception" [ref=e303]
+            - generic
+              - image "Inception"
+              - StaticText "FILM"
+              - StaticText "8.4"
+              - StaticText "Play"
+          - heading "Inception" [level=3, ref=e304]
+          - button "Add to watchlist" [ref=e305]
+          - paragraph
+            - StaticText "2010"
+        - generic
+          - button "View The Dark Knight" [ref=e306]
+            - generic
+              - image "The Dark Knight"
+              - StaticText "FILM"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "The Dark Knight" [level=3, ref=e307]
+          - button "Add to watchlist" [ref=e308]
+          - paragraph
+            - StaticText "2008"
+        - generic
+          - button "View Avatar: The Way of Water" [ref=e309]
+            - generic
+              - image "Avatar: The Way of Water"
+              - StaticText "FILM"
+              - StaticText "7.6"
+              - StaticText "Play"
+          - heading "Avatar: The Way of Water" [level=3, ref=e310]
+          - button "Add to watchlist" [ref=e311]
+          - paragraph
+            - StaticText "2022"
+        - generic
+          - button "View Spider-Man: No Way Home" [ref=e312]
+            - generic
+              - image "Spider-Man: No Way Home"
+              - StaticText "FILM"
+              - StaticText "8.0"
+              - StaticText "Play"
+          - heading "Spider-Man: No Way Home" [level=3, ref=e313]
+          - button "Add to watchlist" [ref=e314]
+          - paragraph
+            - StaticText "2021"
+        - generic
+          - button "View Top Gun: Maverick" [ref=e315]
+            - generic
+              - image "Top Gun: Maverick"
+              - StaticText "FILM"
+              - StaticText "8.2"
+              - StaticText "Play"
+          - heading "Top Gun: Maverick" [level=3, ref=e316]
+          - button "Add to watchlist" [ref=e317]
+          - paragraph
+            - StaticText "2022"
+        - generic
+          - button "View John Wick: Chapter 4" [ref=e318]
+            - generic
+              - image "John Wick: Chapter 4"
+              - StaticText "FILM"
+              - StaticText "7.7"
+              - StaticText "Play"
+          - heading "John Wick: Chapter 4" [level=3, ref=e319]
+          - button "Add to watchlist" [ref=e320]
+          - paragraph
+            - StaticText "2023"
+        - generic
+          - button "View Guardians of the Galaxy Vol. 3" [ref=e321]
+            - generic
+              - image "Guardians of the Galaxy Vol. 3"
+              - StaticText "FILM"
+              - StaticText "8.0"
+              - StaticText "Play"
+          - heading "Guardians of the Galaxy Vol. 3" [level=3, ref=e322]
+          - button "Add to watchlist" [ref=e323]
+          - paragraph
+            - StaticText "2023"
+        - generic
+          - button "View Everything Everywhere All at Once" [ref=e324]
+            - generic
+              - image "Everything Everywhere All at Once"
+              - StaticText "FILM"
+              - StaticText "7.8"
+              - StaticText "Play"
+          - heading "Everything Everywhere All at Once" [level=3, ref=e325]
+          - button "Add to watchlist" [ref=e326]
+          - paragraph
+            - StaticText "2022"
+        - generic
+          - button "View Avengers: Endgame" [ref=e327]
+            - generic
+              - image "Avengers: Endgame"
+              - StaticText "FILM"
+              - StaticText "8.3"
+              - StaticText "Play"
+          - heading "Avengers: Endgame" [level=3, ref=e328]
+          - button "Add to watchlist" [ref=e329]
+          - paragraph
+            - StaticText "2019"
+        - generic
+          - button "View Deadpool & Wolverine" [ref=e330]
+            - generic
+              - image "Deadpool & Wolverine"
+              - generic
+                - StaticText "FILM"
+                - StaticText "NEW"
+              - StaticText "7.7"
+              - StaticText "Play"
+          - heading "Deadpool & Wolverine" [level=3, ref=e331]
+          - button "Add to watchlist" [ref=e332]
+          - paragraph
+            - StaticText "2024"
+        - generic
+          - button "View Furiosa: A Mad Max Saga" [ref=e333]
+            - generic
+              - image "Furiosa: A Mad Max Saga"
+              - generic
+                - StaticText "FILM"
+                - StaticText "NEW"
+              - StaticText "7.5"
+              - StaticText "Play"
+          - heading "Furiosa: A Mad Max Saga" [level=3, ref=e334]
+          - button "Add to watchlist" [ref=e335]
+          - paragraph
+            - StaticText "2024"
+        - generic
+          - button "View Avatar" [ref=e336]
+            - generic
+              - image "Avatar"
+              - StaticText "FILM"
+              - StaticText "7.6"
+              - StaticText "Play"
+          - heading "Avatar" [level=3, ref=e337]
+          - button "Add to watchlist" [ref=e338]
+          - paragraph
+            - StaticText "2009"
+        - generic
+          - button "View The Matrix" [ref=e339]
+            - generic
+              - image "The Matrix"
+              - StaticText "FILM"
+              - StaticText "8.2"
+              - StaticText "Play"
+          - heading "The Matrix" [level=3, ref=e340]
+          - button "Add to watchlist" [ref=e341]
+          - paragraph
+            - StaticText "1999"
+        - generic
+          - button "View Game of Thrones" [ref=e342]
+            - generic
+              - image "Game of Thrones"
+              - StaticText "SERIES"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "Game of Thrones" [level=3, ref=e343]
+          - button "Add to watchlist" [ref=e344]
+          - paragraph
+            - StaticText "2011"
+        - generic
+          - button "View The Last of Us" [ref=e345]
+            - generic
+              - image "The Last of Us"
+              - StaticText "SERIES"
+              - StaticText "8.7"
+              - StaticText "Play"
+          - heading "The Last of Us" [level=3, ref=e346]
+          - button "Add to watchlist" [ref=e347]
+          - paragraph
+            - StaticText "2023"
+        - generic
+          - button "View The Boys" [ref=e348]
+            - generic
+              - image "The Boys"
+              - StaticText "SERIES"
+              - StaticText "8.4"
+              - StaticText "Play"
+          - heading "The Boys" [level=3, ref=e349]
+          - button "Add to watchlist" [ref=e350]
+          - paragraph
+            - StaticText "2019"
+        - generic
+          - button "View House of the Dragon" [ref=e351]
+            - generic
+              - image "House of the Dragon"
+              - StaticText "SERIES"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "House of the Dragon" [level=3, ref=e352]
+          - button "Add to watchlist" [ref=e353]
+          - paragraph
+            - StaticText "2022"
+        - generic
+          - button "View The Mandalorian" [ref=e354]
+            - generic
+              - image "The Mandalorian"
+              - StaticText "SERIES"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "The Mandalorian" [level=3, ref=e355]
+          - button "Add to watchlist" [ref=e356]
+          - paragraph
+            - StaticText "2019"
+        - generic
+          - button "View Arcane" [ref=e357]
+            - generic
+              - image "Arcane"
+              - StaticText "SERIES"
+              - StaticText "8.7"
+              - StaticText "Play"
+          - heading "Arcane" [level=3, ref=e358]
+          - button "Add to watchlist" [ref=e359]
+          - paragraph
+            - StaticText "2021"
+        - generic
+          - button "View Squid Game" [ref=e360]
+            - generic
+              - image "Squid Game"
+              - StaticText "SERIES"
+              - StaticText "7.8"
+              - StaticText "Play"
+          - heading "Squid Game" [level=3, ref=e361]
+          - button "Add to watchlist" [ref=e362]
+          - paragraph
+            - StaticText "2021"
+    - generic
+      - heading "Crime & Thriller" [level=2, ref=e60]
+      - button "Scroll left" [ref=e61]
+      - button "Scroll right" [ref=e62]
+      - generic
+        - generic
+          - button "View The Batman" [ref=e363]
+            - generic
+              - image "The Batman"
+              - StaticText "FILM"
+              - StaticText "7.7"
+              - StaticText "Play"
+          - heading "The Batman" [level=3, ref=e364]
+          - button "Add to watchlist" [ref=e365]
+          - paragraph
+            - StaticText "2022"
+        - generic
+          - button "View Inception" [ref=e366]
+            - generic
+              - image "Inception"
+              - StaticText "FILM"
+              - StaticText "8.4"
+              - StaticText "Play"
+          - heading "Inception" [level=3, ref=e367]
+          - button "Add to watchlist" [ref=e368]
+          - paragraph
+            - StaticText "2010"
+        - generic
+          - button "View The Dark Knight" [ref=e369]
+            - generic
+              - image "The Dark Knight"
+              - StaticText "FILM"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "The Dark Knight" [level=3, ref=e370]
+          - button "Add to watchlist" [ref=e371]
+          - paragraph
+            - StaticText "2008"
+        - generic
+          - button "View John Wick: Chapter 4" [ref=e372]
+            - generic
+              - image "John Wick: Chapter 4"
+              - StaticText "FILM"
+              - StaticText "7.7"
+              - StaticText "Play"
+          - heading "John Wick: Chapter 4" [level=3, ref=e373]
+          - button "Add to watchlist" [ref=e374]
+          - paragraph
+            - StaticText "2023"
+        - generic
+          - button "View Joker" [ref=e375]
+            - generic
+              - image "Joker"
+              - StaticText "FILM"
+              - StaticText "8.2"
+              - StaticText "Play"
+          - heading "Joker" [level=3, ref=e376]
+          - button "Add to watchlist" [ref=e377]
+          - paragraph
+            - StaticText "2019"
+        - generic
+          - button "View Parasite" [ref=e378]
+            - generic
+              - image "Parasite"
+              - StaticText "FILM"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "Parasite" [level=3, ref=e379]
+          - button "Add to watchlist" [ref=e380]
+          - paragraph
+            - StaticText "2019"
+        - generic
+          - button "View Breaking Bad" [ref=e381]
+            - generic
+              - image "Breaking Bad"
+              - StaticText "SERIES"
+              - StaticText "8.9"
+              - StaticText "Play"
+          - heading "Breaking Bad" [level=3, ref=e382]
+          - button "Add to watchlist" [ref=e383]
+          - paragraph
+            - StaticText "2008"
+        - generic
+          - button "View The Boys" [ref=e384]
+            - generic
+              - image "The Boys"
+              - StaticText "SERIES"
+              - StaticText "8.4"
+              - StaticText "Play"
+          - heading "The Boys" [level=3, ref=e385]
+          - button "Add to watchlist" [ref=e386]
+          - paragraph
+            - StaticText "2019"
+        - generic
+          - button "View Peaky Blinders" [ref=e387]
+            - generic
+              - image "Peaky Blinders"
+              - StaticText "SERIES"
+              - StaticText "8.6"
+              - StaticText "Play"
+          - heading "Peaky Blinders" [level=3, ref=e388]
+          - button "Add to watchlist" [ref=e389]
+          - paragraph
+            - StaticText "2013"
+        - generic
+          - button "View Chernobyl" [ref=e390]
+            - generic
+              - image "Chernobyl"
+              - StaticText "SERIES"
+              - StaticText "8.7"
+              - StaticText "Play"
+          - heading "Chernobyl" [level=3, ref=e391]
+          - button "Add to watchlist" [ref=e392]
+          - paragraph
+            - StaticText "2019"
+    - generic
+      - heading "Award-Winning Drama" [level=2, ref=e63]
+      - button "Scroll left" [ref=e64]
+      - button "Scroll right" [ref=e65]
+      - generic
+        - generic
+          - button "View Breaking Bad" [ref=e393]
+            - generic
+              - image "Breaking Bad"
+              - StaticText "SERIES"
+              - StaticText "8.9"
+              - StaticText "Play"
+          - heading "Breaking Bad" [level=3, ref=e394]
+          - button "Add to watchlist" [ref=e395]
+          - paragraph
+            - StaticText "2008"
+        - generic
+          - button "View The Last of Us" [ref=e396]
+            - generic
+              - image "The Last of Us"
+              - StaticText "SERIES"
+              - StaticText "8.7"
+              - StaticText "Play"
+          - heading "The Last of Us" [level=3, ref=e397]
+          - button "Add to watchlist" [ref=e398]
+          - paragraph
+            - StaticText "2023"
+        - generic
+          - button "View Dark" [ref=e399]
+            - generic
+              - image "Dark"
+              - StaticText "SERIES"
+              - StaticText "8.7"
+              - StaticText "Play"
+          - heading "Dark" [level=3, ref=e400]
+          - button "Add to watchlist" [ref=e401]
+          - paragraph
+            - StaticText "2017"
+        - generic
+          - button "View Chernobyl" [ref=e402]
+            - generic
+              - image "Chernobyl"
+              - StaticText "SERIES"
+              - StaticText "8.7"
+              - StaticText "Play"
+          - heading "Chernobyl" [level=3, ref=e403]
+          - button "Add to watchlist" [ref=e404]
+          - paragraph
+            - StaticText "2019"
+        - generic
+          - button "View Stranger Things" [ref=e405]
+            - generic
+              - image "Stranger Things"
+              - StaticText "SERIES"
+              - StaticText "8.6"
+              - StaticText "Play"
+          - heading "Stranger Things" [level=3, ref=e406]
+          - button "Add to watchlist" [ref=e407]
+          - paragraph
+            - StaticText "2016"
+        - generic
+          - button "View Severance" [ref=e408]
+            - generic
+              - image "Severance"
+              - StaticText "SERIES"
+              - StaticText "8.6"
+              - StaticText "Play"
+          - heading "Severance" [level=3, ref=e409]
+          - button "Add to watchlist" [ref=e410]
+          - paragraph
+            - StaticText "2022"
+        - generic
+          - button "View Peaky Blinders" [ref=e411]
+            - generic
+              - image "Peaky Blinders"
+              - StaticText "SERIES"
+              - StaticText "8.6"
+              - StaticText "Play"
+          - heading "Peaky Blinders" [level=3, ref=e412]
+          - button "Add to watchlist" [ref=e413]
+          - paragraph
+            - StaticText "2013"
+        - generic
+          - button "View Shōgun" [ref=e414]
+            - generic
+              - image "Shōgun"
+              - generic
+                - StaticText "SERIES"
+                - StaticText "NEW"
+              - StaticText "8.6"
+              - StaticText "Play"
+          - heading "Shōgun" [level=3, ref=e415]
+          - button "Add to watchlist" [ref=e416]
+          - paragraph
+            - StaticText "2024"
+        - generic
+          - button "View The Dark Knight" [ref=e417]
+            - generic
+              - image "The Dark Knight"
+              - StaticText "FILM"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "The Dark Knight" [level=3, ref=e418]
+          - button "Add to watchlist" [ref=e419]
+          - paragraph
+            - StaticText "2008"
+        - generic
+          - button "View Parasite" [ref=e420]
+            - generic
+              - image "Parasite"
+              - StaticText "FILM"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "Parasite" [level=3, ref=e421]
+          - button "Add to watchlist" [ref=e422]
+          - paragraph
+            - StaticText "2019"
+        - generic
+          - button "View Game of Thrones" [ref=e423]
+            - generic
+              - image "Game of Thrones"
+              - StaticText "SERIES"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "Game of Thrones" [level=3, ref=e424]
+          - button "Add to watchlist" [ref=e425]
+          - paragraph
+            - StaticText "2011"
+        - generic
+          - button "View House of the Dragon" [ref=e426]
+            - generic
+              - image "House of the Dragon"
+              - StaticText "SERIES"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "House of the Dragon" [level=3, ref=e427]
+          - button "Add to watchlist" [ref=e428]
+          - paragraph
+            - StaticText "2022"
+        - generic
+          - button "View Interstellar" [ref=e429]
+            - generic
+              - image "Interstellar"
+              - StaticText "FILM"
+              - StaticText "8.4"
+              - StaticText "Play"
+          - heading "Interstellar" [level=3, ref=e430]
+          - button "Add to watchlist" [ref=e431]
+          - paragraph
+            - StaticText "2014"
+        - generic
+          - button "View Fallout" [ref=e432]
+            - generic
+              - image "Fallout"
+              - generic
+                - StaticText "SERIES"
+                - StaticText "NEW"
+              - StaticText "8.4"
+              - StaticText "Play"
+          - heading "Fallout" [level=3, ref=e433]
+          - button "Add to watchlist" [ref=e434]
+          - paragraph
+            - StaticText "2024"
+        - generic
+          - button "View Top Gun: Maverick" [ref=e435]
+            - generic
+              - image "Top Gun: Maverick"
+              - StaticText "FILM"
+              - StaticText "8.2"
+              - StaticText "Play"
+          - heading "Top Gun: Maverick" [level=3, ref=e436]
+          - button "Add to watchlist" [ref=e437]
+          - paragraph
+            - StaticText "2022"
+        - generic
+          - button "View Joker" [ref=e438]
+            - generic
+              - image "Joker"
+              - StaticText "FILM"
+              - StaticText "8.2"
+              - StaticText "Play"
+          - heading "Joker" [level=3, ref=e439]
+          - button "Add to watchlist" [ref=e440]
+          - paragraph
+            - StaticText "2019"
+        - generic
+          - button "View Oppenheimer" [ref=e441]
+            - generic
+              - image "Oppenheimer"
+              - StaticText "FILM"
+              - StaticText "8.1"
+              - StaticText "Play"
+          - heading "Oppenheimer" [level=3, ref=e442]
+          - button "Add to watchlist" [ref=e443]
+          - paragraph
+            - StaticText "2023"
+        - generic
+          - button "View Squid Game" [ref=e444]
+            - generic
+              - image "Squid Game"
+              - StaticText "SERIES"
+              - StaticText "7.8"
+              - StaticText "Play"
+          - heading "Squid Game" [level=3, ref=e445]
+          - button "Add to watchlist" [ref=e446]
+          - paragraph
+            - StaticText "2021"
+        - generic
+          - button "View The Batman" [ref=e447]
+            - generic
+              - image "The Batman"
+              - StaticText "FILM"
+              - StaticText "7.7"
+              - StaticText "Play"
+          - heading "The Batman" [level=3, ref=e448]
+          - button "Add to watchlist" [ref=e449]
+          - paragraph
+            - StaticText "2022"
+    - generic
+      - generic
+        - StaticText "The Bulletproof Route"
+        - heading "Plug in your own Debrid for ad-free, instant streams" [level=3, ref=e78]
+        - paragraph
+          - StaticText "Real-Debrid, Premiumize, or AllDebrid resolve torrents to direct high-speed streams. Your keys are encrypted at rest (AES-256-GCM) and never leave your server."
+        - button "Configure Debrid" [ref=e79]
+    - generic
+      - heading "Top Rated of All Time" [level=2, ref=e66]
+      - paragraph
+        - StaticText "The highest-scored titles in the catalog"
+      - button "Scroll left" [ref=e67]
+      - button "Scroll right" [ref=e68]
+      - generic
+        - generic
+          - button "View Breaking Bad" [ref=e450]
+            - generic
+              - image "Breaking Bad"
+              - StaticText "SERIES"
+              - StaticText "8.9"
+              - StaticText "Play"
+          - heading "Breaking Bad" [level=3, ref=e451]
+          - button "Add to watchlist" [ref=e452]
+          - paragraph
+            - StaticText "2008"
+        - generic
+          - button "View The Last of Us" [ref=e453]
+            - generic
+              - image "The Last of Us"
+              - StaticText "SERIES"
+              - StaticText "8.7"
+              - StaticText "Play"
+          - heading "The Last of Us" [level=3, ref=e454]
+          - button "Add to watchlist" [ref=e455]
+          - paragraph
+            - StaticText "2023"
+        - generic
+          - button "View Arcane" [ref=e456]
+            - generic
+              - image "Arcane"
+              - StaticText "SERIES"
+              - StaticText "8.7"
+              - StaticText "Play"
+          - heading "Arcane" [level=3, ref=e457]
+          - button "Add to watchlist" [ref=e458]
+          - paragraph
+            - StaticText "2021"
+        - generic
+          - button "View Dark" [ref=e459]
+            - generic
+              - image "Dark"
+              - StaticText "SERIES"
+              - StaticText "8.7"
+              - StaticText "Play"
+          - heading "Dark" [level=3, ref=e460]
+          - button "Add to watchlist" [ref=e461]
+          - paragraph
+            - StaticText "2017"
+        - generic
+          - button "View Chernobyl" [ref=e462]
+            - generic
+              - image "Chernobyl"
+              - StaticText "SERIES"
+              - StaticText "8.7"
+              - StaticText "Play"
+          - heading "Chernobyl" [level=3, ref=e463]
+          - button "Add to watchlist" [ref=e464]
+          - paragraph
+            - StaticText "2019"
+        - generic
+          - button "View Stranger Things" [ref=e465]
+            - generic
+              - image "Stranger Things"
+              - StaticText "SERIES"
+              - StaticText "8.6"
+              - StaticText "Play"
+          - heading "Stranger Things" [level=3, ref=e466]
+          - button "Add to watchlist" [ref=e467]
+          - paragraph
+            - StaticText "2016"
+        - generic
+          - button "View Severance" [ref=e468]
+            - generic
+              - image "Severance"
+              - StaticText "SERIES"
+              - StaticText "8.6"
+              - StaticText "Play"
+          - heading "Severance" [level=3, ref=e469]
+          - button "Add to watchlist" [ref=e470]
+          - paragraph
+            - StaticText "2022"
+        - generic
+          - button "View Peaky Blinders" [ref=e471]
+            - generic
+              - image "Peaky Blinders"
+              - StaticText "SERIES"
+              - StaticText "8.6"
+              - StaticText "Play"
+          - heading "Peaky Blinders" [level=3, ref=e472]
+          - button "Add to watchlist" [ref=e473]
+          - paragraph
+            - StaticText "2013"
+        - generic
+          - button "View Shōgun" [ref=e474]
+            - generic
+              - image "Shōgun"
+              - generic
+                - StaticText "SERIES"
+                - StaticText "NEW"
+              - StaticText "8.6"
+              - StaticText "Play"
+          - heading "Shōgun" [level=3, ref=e475]
+          - button "Add to watchlist" [ref=e476]
+          - paragraph
+            - StaticText "2024"
+        - generic
+          - button "View The Dark Knight" [ref=e477]
+            - generic
+              - image "The Dark Knight"
+              - StaticText "FILM"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "The Dark Knight" [level=3, ref=e478]
+          - button "Add to watchlist" [ref=e479]
+          - paragraph
+            - StaticText "2008"
+        - generic
+          - button "View Parasite" [ref=e480]
+            - generic
+              - image "Parasite"
+              - StaticText "FILM"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "Parasite" [level=3, ref=e481]
+          - button "Add to watchlist" [ref=e482]
+          - paragraph
+            - StaticText "2019"
+        - generic
+          - button "View Game of Thrones" [ref=e483]
+            - generic
+              - image "Game of Thrones"
+              - StaticText "SERIES"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "Game of Thrones" [level=3, ref=e484]
+          - button "Add to watchlist" [ref=e485]
+          - paragraph
+            - StaticText "2011"
+        - generic
+          - button "View Wednesday" [ref=e486]
+            - generic
+              - image "Wednesday"
+              - StaticText "SERIES"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "Wednesday" [level=3, ref=e487]
+          - button "Add to watchlist" [ref=e488]
+          - paragraph
+            - StaticText "2022"
+        - generic
+          - button "View House of the Dragon" [ref=e489]
+            - generic
+              - image "House of the Dragon"
+              - StaticText "SERIES"
+              - StaticText "8.5"
+              - StaticText "Play"
+          - heading "House of the Dragon" [level=3, ref=e490]
+          - button "Add to watchlist" [ref=e491]
+          - paragraph
+            - StaticText "2022"
+- contentinfo
+  - StaticText "Corsair"
+  - paragraph
+    - StaticText "A self-hostable, console-style streaming application. Aggregate embed providers, open-source scrapers, and your own debrid accounts — no middlemen, no ads in the native player."
+  - heading "DISCOVER" [level=4, ref=e6]
+  - list
+    - listitem [level=1]
+      - button "Home" [ref=e69]
+    - listitem [level=1]
+      - button "Browse Catalog" [ref=e70]
+    - listitem [level=1]
+      - button "Search" [ref=e71]
+    - listitem [level=1]
+      - button "My Watchlist" [ref=e72]
+  - heading "CONSOLE" [level=4, ref=e7]
+  - list
+    - listitem [level=1]
+      - button "Stream Sources" [ref=e73]
+    - listitem [level=1]
+      - button "Debrid Manager" [ref=e74]
+    - listitem [level=1]
+      - button "Security Audit" [ref=e75]
+    - listitem [level=1]
+      - button "Settings" [ref=e76]
+  - heading "ARCHITECTURE" [level=4, ref=e8]
+  - list
+    - listitem [level=1]
+      - StaticText "Embed API → iframe Player"
+    - listitem [level=1]
+      - StaticText "OS Scraper → Native HLS Player"
+    - listitem [level=1]
+      - StaticText "Debrid API → Direct Stream / Download"
+  - paragraph
+    - StaticText "© 2026 Corsair · For educational use only. Use with content you have the rights to stream."
+  - StaticText "AES-256-GCM at rest"
+  - button "Shortcuts ?" [ref=e9]
+    - StaticText "Shortcuts"
+    - StaticText "?"
+  - link "Open Source" [ref=e10]
+  - StaticText "Built with"
+  - StaticText "on Next.js"
+- region "Notifications (F8)" [ref=e1]
+  - list
+- region "Notifications alt+T" [ref=e2]
+- button "Open Next.js Dev Tools" [expanded=false, ref=e80]
+  - image
+- alert

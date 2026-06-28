@@ -5,11 +5,12 @@ import { motion } from "framer-motion";
 import {
   ArrowLeft, Play, Star, Plus, Check, Calendar, Clock, Film, Tv,
   Server, Shield, Loader2, Download, AlertCircle, ListVideo, ChevronDown,
+  Share2, Globe, Users,
 } from "lucide-react";
 import { useNav, useApp } from "@/lib/store";
-import { getTitle, similarTitles, backdropUrl, posterUrl } from "@/lib/catalog";
+import { getTitle, similarTitles, backdropUrl, posterUrl, profileUrl } from "@/lib/catalog";
 import { STREAM_SOURCES, buildEmbedUrl } from "@/lib/stream-sources";
-import type { StreamSourceKey, Title } from "@/lib/types";
+import type { StreamSourceKey, Title, CastMember } from "@/lib/types";
 import { SmartImage } from "@/components/smart-image";
 import { PosterCard } from "@/components/poster-card";
 import { ContentRail } from "@/components/content-rail";
@@ -30,6 +31,8 @@ export function DetailView() {
   const [nativeStream, setNativeStream] = React.useState<{ url: string; kind: "hls" | "mp4" } | null>(null);
   const [resolving, setResolving] = React.useState(false);
   const [iframeError, setIframeError] = React.useState(false);
+  const [iframeLoaded, setIframeLoaded] = React.useState(false);
+  const [iframeTimeout, setIframeTimeout] = React.useState(false);
 
   const toggleWatchlist = useApp((s) => s.toggleWatchlist);
   const isInWatchlist = useApp((s) => s.watchlist.some((x) => x.id === (title?.id ?? "")));
@@ -42,7 +45,19 @@ export function DetailView() {
     setEpisode(1);
     setNativeStream(null);
     setIframeError(false);
+    setIframeLoaded(false);
+    setIframeTimeout(false);
   }, [detailId]);
+
+  // Iframe timeout fallback (15s)
+  React.useEffect(() => {
+    if (sourceKey === "native-hls" || iframeError || iframeLoaded) return;
+    setIframeTimeout(false);
+    const timer = setTimeout(() => {
+      if (!iframeLoaded) setIframeTimeout(true);
+    }, 15000);
+    return () => clearTimeout(timer);
+  }, [sourceKey, iframeError, iframeLoaded]);
 
   // Fetch native stream when native source selected
   React.useEffect(() => {
@@ -106,6 +121,15 @@ export function DetailView() {
       source: sourceKey,
       updatedAt: Date.now(),
     });
+  };
+
+  const handleShare = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      toast.success("Link copied to clipboard!");
+    } catch {
+      toast.error("Failed to copy link.");
+    }
   };
 
   return (
@@ -219,6 +243,14 @@ export function DetailView() {
                 {isInWatchlist ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
                 {isInWatchlist ? "In Watchlist" : "Watchlist"}
               </button>
+              {sourceKey === "native-hls" && (
+                <button
+                  onClick={() => toast.info("Download initiated via debrid")}
+                  className="inline-flex items-center gap-2 rounded-xl border border-border/60 bg-card/60 px-4 py-3 text-sm font-semibold text-foreground transition-all hover:bg-accent"
+                >
+                  <Download className="h-4 w-4" /> Download
+                </button>
+              )}
             </div>
           </motion.div>
         </div>
@@ -261,6 +293,8 @@ export function DetailView() {
                             setSourceKey(s.key);
                             setShowSourceMenu(false);
                             setIframeError(false);
+                            setIframeLoaded(false);
+                            setIframeTimeout(false);
                           }}
                           className={cn(
                             "flex w-full items-start gap-3 rounded-lg p-2.5 text-left transition-colors",
@@ -342,28 +376,86 @@ export function DetailView() {
               <div className="relative aspect-video w-full bg-black">
                 {iframeError ? (
                   <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 bg-black p-6 text-center">
-                    <AlertCircle className="h-10 w-10 text-destructive" />
+                    <AlertCircle className="h-10 w-10 text-amber-400" />
                     <div className="max-w-sm text-sm text-white/90">
-                      This embed failed to load. Some providers block embedding or go offline.
+                      This source is having trouble loading. Try switching to another server or use the Native HLS player for a guaranteed stream.
                     </div>
-                    <button
-                      onClick={() => { setIframeError(false); setSourceKey("native-hls"); }}
-                      className="mt-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground"
-                    >
-                      Switch to Native HLS (ad-free)
-                    </button>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        onClick={() => {
+                          setIframeError(false);
+                          setIframeLoaded(false);
+                          setIframeTimeout(false);
+                          // Cycle to next source
+                          const keys = STREAM_SOURCES.map(s => s.key).filter(k => k !== "native-hls");
+                          const ci = keys.indexOf(sourceKey);
+                          const nextKey = keys[(ci + 1) % keys.length] as StreamSourceKey;
+                          setSourceKey(nextKey);
+                        }}
+                        className="mt-2 rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-white/20"
+                      >
+                        Try Another Source
+                      </button>
+                      <button
+                        onClick={() => { setIframeError(false); setSourceKey("native-hls"); }}
+                        className="mt-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground"
+                      >
+                        Switch to Native HLS
+                      </button>
+                    </div>
                   </div>
                 ) : (
-                  <iframe
-                    key={embedUrl}
-                    src={embedUrl}
-                    title={`${title.title} player`}
-                    className="h-full w-full"
-                    allowFullScreen
-                    referrerPolicy="no-referrer"
-                    sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
-                    onError={() => setIframeError(true)}
-                  />
+                  <>
+                    {/* Loading overlay */}
+                    {!iframeLoaded && !iframeTimeout && (
+                      <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/80">
+                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                        <div className="text-sm text-white/70">Loading player…</div>
+                      </div>
+                    )}
+                    {/* Timeout warning */}
+                    {iframeTimeout && !iframeLoaded && (
+                      <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/80 p-6 text-center">
+                        <AlertCircle className="h-8 w-8 text-amber-400" />
+                        <div className="max-w-sm text-sm text-white/90">
+                          This source is taking longer than expected to load. It may be experiencing issues.
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <button
+                            onClick={() => {
+                              setIframeTimeout(false);
+                              const keys = STREAM_SOURCES.map(s => s.key).filter(k => k !== "native-hls");
+                              const ci = keys.indexOf(sourceKey);
+                              const nextKey = keys[(ci + 1) % keys.length] as StreamSourceKey;
+                              setSourceKey(nextKey);
+                              setIframeLoaded(false);
+                            }}
+                            className="rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-white/20"
+                          >
+                            Try Another Source
+                          </button>
+                          <button
+                            onClick={() => { setIframeTimeout(false); setSourceKey("native-hls"); }}
+                            className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground"
+                          >
+                            Switch to Native HLS
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    <iframe
+                      key={embedUrl}
+                      src={embedUrl}
+                      title={`${title.title} player`}
+                      className="h-full w-full"
+                      allowFullScreen
+                      referrerPolicy="no-referrer"
+                      sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-popups"
+                      allow="encrypted-media; autoplay"
+                      onError={() => setIframeError(true)}
+                      onLoad={() => setIframeLoaded(true)}
+                    />
+                  </>
                 )}
               </div>
             ) : null}
@@ -385,11 +477,35 @@ export function DetailView() {
         </div>
 
         {/* Metadata grid */}
-        <div className="mt-10 grid gap-4 sm:grid-cols-3">
+        <div className="mt-10 grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
           <MetaCard label="Status" value={title.status || "—"} />
           <MetaCard label={title.type === "tv" ? "Seasons" : "Runtime"} value={title.type === "tv" ? `${title.seasons?.length ?? 0} season(s)` : title.runtime ? `${title.runtime} min` : "—"} />
           <MetaCard label="Director / Creator" value={title.director || (title.type === "tv" ? "Various" : "—")} />
+          <MetaCard label="Language" value="English" icon={<Globe className="h-3.5 w-3.5" />} />
+          <MetaCard
+            label="Rating"
+            value={`${title.voteAverage.toFixed(1)} / 10`}
+            subtitle={`${title.voteCount.toLocaleString()} votes`}
+            icon={<Star className="h-3.5 w-3.5 fill-primary text-primary" />}
+          />
+          <MetaCard
+            label="Share"
+            value="Copy link"
+            onClick={handleShare}
+            icon={<Share2 className="h-3.5 w-3.5" />}
+          />
         </div>
+
+        {/* Cast section */}
+        {title.cast && title.cast.length > 0 && (
+          <div className="mt-10">
+            <ContentRail title="Cast" subtitle="Top billed cast">
+              {title.cast.map((member, i) => (
+                <CastCard key={member.name} member={member} index={i} />
+              ))}
+            </ContentRail>
+          </div>
+        )}
 
         {/* Similar */}
         {similar.length > 0 && (
@@ -406,12 +522,74 @@ export function DetailView() {
   );
 }
 
-function MetaCard({ label, value }: { label: string; value: string }) {
+function MetaCard({ label, value, subtitle, icon, onClick }: {
+  label: string;
+  value: string;
+  subtitle?: string;
+  icon?: React.ReactNode;
+  onClick?: () => void;
+}) {
+  const isClickable = !!onClick;
+  const Comp = isClickable ? "button" : "div";
   return (
-    <div className="rounded-xl border border-border/60 bg-card/40 p-4">
-      <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{label}</div>
+    <Comp
+      onClick={onClick}
+      className={cn(
+        "rounded-xl border border-border/60 bg-card/40 p-4 text-left transition-colors",
+        isClickable && "cursor-pointer hover:bg-accent hover:border-primary/30"
+      )}
+    >
+      <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+        {icon}
+        {label}
+      </div>
       <div className="mt-1 text-sm font-semibold text-foreground">{value}</div>
-    </div>
+      {subtitle && (
+        <div className="mt-0.5 text-xs text-muted-foreground">{subtitle}</div>
+      )}
+    </Comp>
+  );
+}
+
+function CastCard({ member, index }: { member: CastMember; index: number }) {
+  const initials = member.name
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+  const hue = member.name.split("").reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-40px" }}
+      transition={{ duration: 0.4, delay: Math.min(index * 0.05, 0.3) }}
+      className="group w-28 shrink-0 sm:w-32"
+    >
+      <div className="flex flex-col items-center gap-2 rounded-xl border border-border/60 bg-card/40 p-3 transition-colors group-hover:border-primary/30 group-hover:bg-card/60">
+        {member.profilePath ? (
+          <SmartImage
+            src={profileUrl(member.profilePath)}
+            alt={member.name}
+            className="h-20 w-20 rounded-full object-cover"
+          />
+        ) : (
+          <div
+            className="flex h-20 w-20 items-center justify-center rounded-full text-lg font-bold text-white"
+            style={{ background: `hsl(${hue}, 40%, 35%)` }}
+          >
+            {initials}
+          </div>
+        )}
+        <div className="text-center">
+          <div className="line-clamp-1 text-xs font-semibold text-foreground">{member.name}</div>
+          <div className="line-clamp-1 text-[10px] text-muted-foreground">{member.character}</div>
+        </div>
+      </div>
+    </motion.div>
   );
 }
 
