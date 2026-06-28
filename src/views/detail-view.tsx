@@ -8,7 +8,7 @@ import {
   Share2, Globe, Users, Zap, X,
 } from "lucide-react";
 import { useNav, useApp } from "@/lib/store";
-import { getTitle, similarTitles, backdropUrl, posterUrl, profileUrl } from "@/lib/catalog";
+import { getTitle, similarTitles, fansAlsoWatched, backdropUrl, posterUrl, profileUrl } from "@/lib/catalog";
 import { STREAM_SOURCES, buildEmbedUrl } from "@/lib/stream-sources";
 import type { StreamSourceKey, Title, CastMember } from "@/lib/types";
 import { SmartImage } from "@/components/smart-image";
@@ -121,6 +121,7 @@ export function DetailView() {
       ? null
       : buildEmbedUrl(sourceKey, { tmdbId: title.tmdbId, type: title.type, season, episode });
   const similar = similarTitles(title);
+  const fansAlso = fansAlsoWatched(title, similar);
 
   const handlePlay = () => {
     recordWatch({
@@ -156,6 +157,15 @@ export function DetailView() {
           alt={title.title}
           className="h-full w-full object-cover"
         />
+        {/* Subtle dot-pattern noise overlay for texture depth */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-[0.03]"
+          style={{
+            backgroundImage: "radial-gradient(circle, oklch(1 0 0 / 80%) 1px, transparent 1px)",
+            backgroundSize: "3px 3px",
+          }}
+        />
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-background/30" />
         <div className="absolute inset-0 bg-gradient-to-r from-background/80 to-transparent" />
         <div className="absolute left-4 top-4 sm:left-6 lg:left-8">
@@ -168,7 +178,12 @@ export function DetailView() {
         </div>
       </div>
 
-      <div className="mx-auto -mt-40 w-full max-w-7xl px-4 sm:-mt-48 sm:px-6 lg:px-8">
+      <div className="relative mx-auto -mt-40 w-full max-w-7xl px-4 sm:-mt-48 sm:px-6 lg:px-8">
+        {/* Ambient glow blobs behind content */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+          <div className="absolute -left-20 top-0 h-[300px] w-[300px] rounded-full bg-primary/8 blur-[80px]" />
+          <div className="absolute -right-20 top-40 h-[300px] w-[300px] rounded-full bg-chart-2/6 blur-[80px]" />
+        </div>
         <div className="flex flex-col gap-6 sm:flex-row sm:gap-8">
           {/* Poster */}
           <motion.div
@@ -599,6 +614,17 @@ export function DetailView() {
           <div className="mt-12">
             <ContentRail title="More Like This">
               {similar.map((t, i) => (
+                <PosterCard key={t.id} title={t} index={i} />
+              ))}
+            </ContentRail>
+          </div>
+        )}
+
+        {/* Fans Also Watched */}
+        {fansAlso.length >= 3 && (
+          <div className="mt-8">
+            <ContentRail title="Fans Also Watched" subtitle="Viewers who watched this also enjoyed">
+              {fansAlso.map((t, i) => (
                 <PosterCard key={t.id} title={t} index={i} />
               ))}
             </ContentRail>

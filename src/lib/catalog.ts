@@ -142,3 +142,17 @@ export function similarTitles(title: Title, limit = 12): Title[] {
 }
 
 export const ALL_GENRES = Array.from(new Set(CATALOG.flatMap((x) => x.genres))).sort();
+
+/**
+ * "Fans Also Watched" — titles that share at least 2 genres with the given title,
+ * sorted by rating, excluding the title itself and any titles already in the
+ * `similar` list. Returns at most `limit` titles.
+ */
+export function fansAlsoWatched(title: Title, similar: Title[], limit = 12): Title[] {
+  const similarIds = new Set(similar.map((x) => x.id));
+  return CATALOG.filter(
+    (x) => x.id !== title.id && !similarIds.has(x.id) && x.genres.filter((g) => title.genres.includes(g)).length >= 2
+  )
+    .sort((a, b) => b.voteAverage - a.voteAverage)
+    .slice(0, limit);
+}

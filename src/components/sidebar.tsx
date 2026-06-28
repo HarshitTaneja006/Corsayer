@@ -95,6 +95,8 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
           open ? "translate-x-0" : "-translate-x-full"
         )}
       >
+        {/* Subtle gradient overlay on right edge */}
+        <div aria-hidden="true" className="pointer-events-none absolute right-0 top-0 bottom-0 w-px bg-gradient-to-r from-transparent to-background/20" />
         {/* Brand */}
         <div className="flex h-16 shrink-0 items-center gap-3 border-b border-sidebar-border px-5">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-lg shadow-primary/30">
@@ -141,7 +143,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
                         "group relative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                         active
                           ? "bg-primary/12 text-primary"
-                          : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-foreground"
+                          : "text-sidebar-foreground/70 hover:bg-gradient-to-r hover:from-sidebar-accent hover:to-transparent hover:text-foreground"
                       )}
                     >
                       {active && (
@@ -294,7 +296,7 @@ function ProfileCard() {
       <div
         className={cn(
           "group/profile relative flex items-center gap-3 overflow-hidden rounded-xl border border-sidebar-border bg-sidebar-accent/40 p-2 transition-all duration-200",
-          "hover:border-primary/40 hover:bg-sidebar-accent"
+          "hover:border-primary/40 hover:bg-sidebar-accent hover:shadow-[0_0_16px_oklch(0.83_0.14_95/15%)]"
         )}
       >
         {/* Avatar — gold gradient with initials */}

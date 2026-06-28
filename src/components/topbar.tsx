@@ -40,12 +40,14 @@ export function Topbar({ onMenu, onShortcuts }: { onMenu: () => void; onShortcut
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border/60 bg-background/80 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-white/5 bg-background/70 px-4 shadow-lg shadow-black/20 backdrop-blur-2xl sm:px-6 lg:px-8">
       {/* Decorative olive-gold scan line at the very top (2px) */}
       <div
         aria-hidden="true"
         className="topbar-scan-line pointer-events-none absolute inset-x-0 top-0 h-0.5"
       />
+      {/* Subtle gradient line at the bottom for depth */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-primary/20 to-transparent" />
       <button
         onClick={onMenu}
         className="rounded-lg p-2 text-muted-foreground hover:bg-accent hover:text-foreground lg:hidden"

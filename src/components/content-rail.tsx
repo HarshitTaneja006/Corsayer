@@ -49,7 +49,7 @@ export function ContentRail({ title, subtitle, children, className, seeAllLabel,
 
   return (
     <section className={cn("group/rail relative", className)}>
-      <div className="mb-3 flex items-end justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <div className="mb-3 flex items-end justify-between gap-4 rounded-xl border border-white/5 bg-background/60 px-4 py-2 shadow-lg shadow-black/20 backdrop-blur-md -mx-4 sm:-mx-6 lg:-mx-8">
         <div>
           <h2 className="text-lg font-bold tracking-tight text-foreground sm:text-xl">
             {title}

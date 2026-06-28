@@ -36,19 +36,21 @@ export function PosterCard({ title, index = 0, className, size = "md", progress 
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-40px" }}
       transition={{ duration: 0.4, delay: Math.min(index * 0.03, 0.3) }}
-      className={cn("group relative shrink-0", dims, className)}
+      className={cn("group relative shrink-0 transition-transform duration-300 group-hover:scale-[1.03]", dims, className)}
     >
       <button
         onClick={() => openDetail(title.id)}
         className="block w-full text-left focus-visible:outline-none"
         aria-label={`View ${title.title}`}
       >
-        <div className="relative aspect-[2/3] overflow-hidden rounded-xl border border-border/60 border-b border-b-primary/40 bg-card shadow-lg shadow-black/40 transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-b-2 group-hover:border-b-primary group-hover:border-primary/50 group-hover:shadow-xl group-hover:shadow-primary/20">
+        <div className="relative aspect-[2/3] overflow-hidden rounded-xl border border-border/60 border-b border-b-primary/40 bg-card shadow-xl shadow-black/60 transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-b-2 group-hover:border-b-primary group-hover:border-primary/50 group-hover:shadow-2xl group-hover:shadow-primary/10">
           <SmartImage
             src={posterUrl(title.posterPath)}
             alt={title.title}
             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
+          {/* Inner highlight on top edge for depth */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-8 rounded-t-xl bg-gradient-to-b from-white/5 to-transparent" />
           {/* Top badges */}
           <div className="absolute left-2 top-2 flex gap-1.5">
             <span className="inline-flex items-center rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white backdrop-blur">

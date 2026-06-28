@@ -7,6 +7,7 @@ import {
   LogOut, Send, Radio, Crown, AlertTriangle, MessageSquare,
   Video, Volume2, Maximize, SkipForward, Loader2, Circle, Wifi,
 } from "lucide-react";
+import { io, Socket } from "socket.io-client";
 import { useApp } from "@/lib/store";
 import { CATALOG, posterUrl, backdropUrl } from "@/lib/catalog";
 import type { Title } from "@/lib/types";
@@ -44,6 +45,12 @@ interface ChatMessage {
 }
 type Mode = "lobby" | "session";
 
+/* server‑sent participant shape */
+interface ServerParticipant {
+  id: string;
+  name: string;
+}
+
 /* ───────────────────────────── helpers ────────────────────────────── */
 
 const AVATAR_COLORS = [
@@ -56,7 +63,6 @@ const AVATAR_COLORS = [
 ];
 
 function makeSessionCode(): string {
-  // e.g. "CRSR-7K" — 4 chars + dash + 2 chars.
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const pick = (n: number) =>
     Array.from({ length: n }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
@@ -100,6 +106,11 @@ export function WatchPartyView() {
   const [isPlaying, setIsPlaying] = React.useState<boolean>(true);
   const [messages, setMessages] = React.useState<ChatMessage[]>([]);
 
+  // Socket state
+  const socketRef = React.useRef<Socket | null>(null);
+  const [isConnected, setIsConnected] = React.useState<boolean>(false);
+  const [mySocketId, setMySocketId] = React.useState<string>("");
+
   // Lobby form state
   const [createName, setCreateName] = React.useState<string>(displayName);
   const [sessionLabel, setSessionLabel] = React.useState<string>("");
@@ -127,7 +138,17 @@ export function WatchPartyView() {
     }
   }, [messages.length]);
 
-  // Mock: advance progress slowly while "playing"
+  // Clean up socket on unmount
+  React.useEffect(() => {
+    return () => {
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+        socketRef.current = null;
+      }
+    };
+  }, []);
+
+  // Advance progress slowly while "playing" (kept from original)
   React.useEffect(() => {
     if (mode !== "session" || !isPlaying) return;
     const id = setInterval(() => {
@@ -135,6 +156,117 @@ export function WatchPartyView() {
     }, 1500);
     return () => clearInterval(id);
   }, [mode, isPlaying]);
+
+  /* ─── helper: convert server participants to UI participants ─── */
+  const mapServerParticipants = React.useCallback(
+    (serverList: ServerParticipant[], host: string, myId: string): Participant[] => {
+      return serverList.map((p, i) => ({
+        id: p.id,
+        name: p.name,
+        status: p.id === myId ? (isPlaying ? "synced" : "paused") : "synced",
+        isHost: p.name === host,
+        color: AVATAR_COLORS[i % AVATAR_COLORS.length],
+      }));
+    },
+    [isPlaying]
+  );
+
+  /* ─── helper: connect socket and set up listeners ─── */
+  const connectSocket = React.useCallback(
+    (code: string, name: string, host: string) => {
+      // Disconnect any existing socket
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+      }
+
+      const socket = io("/?XTransformPort=3003", {
+        transports: ["polling", "websocket"],
+        forceNew: true,
+        reconnection: true,
+        reconnectionAttempts: 5,
+        reconnectionDelay: 1000,
+        timeout: 10000,
+      });
+
+      socketRef.current = socket;
+
+      socket.on("connect", () => {
+        const sid = socket.id ?? "";
+        setMySocketId(sid);
+        setIsConnected(true);
+        // Join the session once connected
+        socket.emit("join-session", { sessionCode: code, name });
+      });
+
+      socket.on("disconnect", () => {
+        setIsConnected(false);
+      });
+
+      socket.on("participant-joined", (data: { participants: ServerParticipant[]; joined: ServerParticipant }) => {
+        const sid = socket.id ?? "";
+        setMySocketId(sid);
+        setParticipants(mapServerParticipants(data.participants, host, sid));
+        if (data.joined.id !== sid) {
+          toast.info(`${data.joined.name} joined the party`);
+        }
+      });
+
+      socket.on("participant-left", (data: { participants: ServerParticipant[]; left: ServerParticipant }) => {
+        const sid = socket.id ?? "";
+        setMySocketId(sid);
+        setParticipants(mapServerParticipants(data.participants, host, sid));
+        toast.info(`${data.left.name} left the party`);
+      });
+
+      socket.on("chat-message", (msg: { id: string; author: string; text: string; at: number }) => {
+        const mine = msg.author === name;
+        // Find the author's color from participants
+        const authorP = participants.find((p) => p.name === msg.author);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: msg.id,
+            author: msg.author,
+            text: msg.text,
+            at: msg.at,
+            mine,
+            color: authorP?.color ?? AVATAR_COLORS[0],
+          },
+        ]);
+      });
+
+      socket.on("play", (data: { time: number }) => {
+        setIsPlaying(true);
+        setProgress(data.time);
+        toast.success("Host pressed Play — syncing");
+      });
+
+      socket.on("pause", (data: { time: number }) => {
+        setIsPlaying(false);
+        setProgress(data.time);
+        toast.info("Host paused playback");
+      });
+
+      socket.on("seek", (data: { time: number }) => {
+        setProgress(data.time);
+        toast.info(`Host seeked to ${Math.round(data.time)}%`);
+      });
+
+      socket.on("title-change", (data: { tmdbId: number; type: string; title: string }) => {
+        // Find title from catalog by name (tmdbId matching would need API, so match by title string)
+        const found = CATALOG.find((t) => t.title === data.title);
+        if (found) {
+          setNowPlaying(found);
+          setProgress(0);
+          setIsPlaying(true);
+          toast.success(`Now playing: ${found.title}`);
+        } else {
+          toast.info(`Title changed to: ${data.title}`);
+        }
+      });
+    },
+    [mapServerParticipants, participants]
+  );
 
   /* ─── create ─── */
   const handleCreate = () => {
@@ -144,33 +276,21 @@ export function WatchPartyView() {
       return;
     }
     setCreating(true);
-    // Simulate a tiny bit of latency for realism
-    setTimeout(() => {
-      const code = makeSessionCode();
-      const title = pickRandomTitle();
-      const me: Participant = {
-        id: "me",
-        name,
-        status: "synced",
-        isHost: true,
-        color: AVATAR_COLORS[0],
-      };
-      const others: Participant[] = [
-        { id: "p2", name: "Riley", status: "synced", isHost: false, color: AVATAR_COLORS[1] },
-        { id: "p3", name: "Sam", status: "buffering", isHost: false, color: AVATAR_COLORS[2] },
-        { id: "p4", name: "Quinn", status: "paused", isHost: false, color: AVATAR_COLORS[3] },
-      ];
-      setSessionCode(code);
-      setHostName(name);
-      setParticipants([me, ...others]);
-      setNowPlaying(title);
-      setProgress(35);
-      setIsPlaying(true);
-      setMessages(seedMessages(name));
-      setMode("session");
-      setCreating(false);
-      toast.success(`Session ${code} created`);
-    }, 350);
+    const code = makeSessionCode();
+    const title = pickRandomTitle();
+
+    setSessionCode(code);
+    setHostName(name);
+    setNowPlaying(title);
+    setProgress(35);
+    setIsPlaying(true);
+    setMessages([]);
+    setMode("session");
+    setCreating(false);
+
+    // Connect socket and join the room
+    connectSocket(code, name, name);
+    toast.success(`Session ${code} created`);
   };
 
   /* ─── join ─── */
@@ -186,35 +306,32 @@ export function WatchPartyView() {
       return;
     }
     setJoining(true);
-    setTimeout(() => {
-      const title = pickRandomTitle();
-      const me: Participant = {
-        id: "me",
-        name,
-        status: "buffering",
-        isHost: false,
-        color: AVATAR_COLORS[0],
-      };
-      const others: Participant[] = [
-        { id: "p2", name: "Alex", status: "synced", isHost: true, color: AVATAR_COLORS[1] },
-        { id: "p3", name: "Jordan", status: "synced", isHost: false, color: AVATAR_COLORS[2] },
-        { id: "p4", name: "Casey", status: "paused", isHost: false, color: AVATAR_COLORS[3] },
-      ];
-      setSessionCode(code);
-      setHostName("Alex");
-      setParticipants([others[0], me, others[1], others[2]]);
-      setNowPlaying(title);
-      setProgress(20);
-      setIsPlaying(true);
-      setMessages(seedMessages(name));
-      setMode("session");
-      setJoining(false);
-      toast.success(`Joined session ${code}`);
-    }, 350);
+    const title = pickRandomTitle();
+
+    setSessionCode(code);
+    setHostName(""); // We don't know the host yet — will be set from participants
+    setNowPlaying(title);
+    setProgress(20);
+    setIsPlaying(true);
+    setMessages([]);
+    setMode("session");
+    setJoining(false);
+
+    // Connect socket and join the room — host will be determined from participant list
+    connectSocket(code, name, "");
+    toast.success(`Joining session ${code}…`);
   };
 
   /* ─── leave ─── */
   const handleLeave = () => {
+    if (socketRef.current) {
+      const myName = participants.find((p) => p.id === mySocketId)?.name ?? "";
+      socketRef.current.emit("leave-session", { sessionCode, name: myName });
+      socketRef.current.disconnect();
+      socketRef.current = null;
+    }
+    setIsConnected(false);
+    setMySocketId("");
     setMode("lobby");
     setSessionCode("");
     setHostName("");
@@ -241,48 +358,69 @@ export function WatchPartyView() {
   /* ─── chat ─── */
   const handleSend = () => {
     const text = chatInput.trim();
-    if (!text) return;
-    const me = participants.find((p) => p.id === "me");
-    setMessages((m) => [
-      ...m,
-      {
-        id: `m-${Date.now()}`,
-        author: me?.name ?? "You",
-        text,
-        at: Date.now(),
-        mine: true,
-        color: me?.color ?? AVATAR_COLORS[0],
-      },
-    ]);
+    if (!text || !socketRef.current) return;
+    const me = participants.find((p) => p.id === mySocketId);
+    socketRef.current.emit("chat-message", {
+      sessionCode,
+      name: me?.name ?? "You",
+      text,
+    });
     setChatInput("");
   };
 
   /* ─── sync controls ─── */
   const handleSync = () => {
+    if (socketRef.current) {
+      socketRef.current.emit("sync-seek", { sessionCode, time: progress });
+    }
     setParticipants((ps) =>
-      ps.map((p) => (p.id === "me" ? { ...p, status: "synced" } : p))
+      ps.map((p) => (p.id === mySocketId ? { ...p, status: "synced" } : p))
     );
     toast.success("Synced everyone to host position");
   };
+
   const handleSeekAll = () => {
+    if (socketRef.current) {
+      socketRef.current.emit("sync-seek", { sessionCode, time: progress });
+    }
     toast.success(`Seek everyone to ${Math.round(progress)}%`);
   };
+
   const handlePlayPause = () => {
-    setIsPlaying((p) => {
-      const next = !p;
-      setParticipants((ps) =>
-        ps.map((p2) => (p2.id === "me" ? { ...p2, status: next ? "synced" : "paused" } : p2))
-      );
-      return next;
-    });
+    if (!socketRef.current) return;
+    const nextPlaying = !isPlaying;
+    if (nextPlaying) {
+      socketRef.current.emit("sync-play", { sessionCode, time: progress });
+    } else {
+      socketRef.current.emit("sync-pause", { sessionCode, time: progress });
+    }
+    setIsPlaying(nextPlaying);
+    setParticipants((ps) =>
+      ps.map((p) =>
+        p.id === mySocketId ? { ...p, status: nextPlaying ? "synced" : "paused" } : p
+      )
+    );
   };
+
   const handleSkip = () => {
     const title = pickRandomTitle();
     setNowPlaying(title);
     setProgress(0);
     setIsPlaying(true);
     toast.success(`Now playing: ${title.title}`);
+    // Notify others about title change
+    if (socketRef.current) {
+      socketRef.current.emit("sync-title", {
+        sessionCode,
+        tmdbId: title.id,
+        type: title.type,
+        title: title.title,
+      });
+    }
   };
+
+  // Determine if current user is the host
+  const amHost = participants.find((p) => p.id === mySocketId)?.isHost ?? false;
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
@@ -303,10 +441,9 @@ export function WatchPartyView() {
       <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">
         <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
         <div>
-          <p className="font-semibold">Watch Party is a preview feature.</p>
+          <p className="font-semibold">Watch Party uses real-time sync via WebSocket.</p>
           <p className="mt-0.5 text-xs text-amber-200/80">
-            Real-time sync requires a websocket service (planned). Currently, sessions
-            are simulated in your browser only — no data leaves this device.
+            Session data is not persisted — rooms disappear when all participants leave.
           </p>
         </div>
       </div>
@@ -415,8 +552,8 @@ export function WatchPartyView() {
                   />
                 </Field>
                 <div className="rounded-md border border-border/40 bg-background/40 px-3 py-2 text-[11px] text-muted-foreground">
-                  Any code of 4+ characters is accepted in this preview. The session
-                  will be populated with simulated participants.
+                  Enter the session code shared by the host. Real-time sync is
+                  powered by WebSocket — all participants must join the same code.
                 </div>
                 <Button
                   onClick={handleJoin}
@@ -451,8 +588,22 @@ export function WatchPartyView() {
                   <Radio className="h-4 w-4" />
                 </span>
                 <div>
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                    Session code
+                  <div className="flex items-center gap-2">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      Session code
+                    </div>
+                    {/* Connection indicator */}
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold">
+                      <span
+                        className={cn(
+                          "h-2 w-2 rounded-full",
+                          isConnected ? "bg-emerald-500" : "bg-rose-500"
+                        )}
+                      />
+                      <span className={isConnected ? "text-emerald-500" : "text-rose-500"}>
+                        {isConnected ? "Connected" : "Disconnected"}
+                      </span>
+                    </span>
                   </div>
                   <div className="font-mono text-lg font-extrabold tracking-widest text-foreground">
                     {sessionCode}
@@ -496,7 +647,7 @@ export function WatchPartyView() {
                       <RefreshCw className="h-4 w-4 text-primary" /> Sync Controls
                     </CardTitle>
                     <CardDescription>
-                      Keep everyone on the same beat. Mock controls — toasts only.
+                      Keep everyone on the same beat. Changes sync via WebSocket.
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
@@ -525,8 +676,9 @@ export function WatchPartyView() {
                     <div className="mt-4 flex items-center gap-2 rounded-md bg-primary/5 px-3 py-2 text-[11px] text-muted-foreground">
                       <Wifi className="h-3.5 w-3.5 text-primary" />
                       <span>
-                        Sync latency: <span className="font-mono text-foreground">~42ms</span> ·
+                        Sync: <span className={cn("font-semibold", isConnected ? "text-emerald-500" : "text-rose-500")}>{isConnected ? "Live" : "Disconnected"}</span> ·
                         Participants: <span className="font-mono text-foreground">{participants.length}</span> / {maxViewers}
+                        {amHost && <span className="ml-1 text-primary font-semibold">(Host)</span>}
                       </span>
                     </div>
                   </CardContent>
@@ -546,52 +698,58 @@ export function WatchPartyView() {
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <ul className="space-y-2">
-                      {participants.map((p) => {
-                        const pill = statusPill(p.status);
-                        return (
-                          <li
-                            key={p.id}
-                            className="flex items-center gap-3 rounded-lg border border-border/40 bg-background/40 px-3 py-2"
-                          >
-                            <div
-                              className={cn(
-                                "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-sm font-bold text-white shadow-md",
-                                p.color
-                              )}
+                    {participants.length === 0 ? (
+                      <div className="py-4 text-center text-xs text-muted-foreground">
+                        Waiting for participants to connect…
+                      </div>
+                    ) : (
+                      <ul className="space-y-2">
+                        {participants.map((p) => {
+                          const pill = statusPill(p.status);
+                          return (
+                            <li
+                              key={p.id}
+                              className="flex items-center gap-3 rounded-lg border border-border/40 bg-background/40 px-3 py-2"
                             >
-                              {initials(p.name)}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-1.5">
-                                <span className="truncate text-sm font-semibold text-foreground">
-                                  {p.name}
-                                  {p.id === "me" && (
-                                    <span className="ml-1 text-[10px] font-bold uppercase tracking-wider text-primary">
-                                      you
-                                    </span>
-                                  )}
-                                </span>
-                                {p.isHost && (
-                                  <Crown className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                              <div
+                                className={cn(
+                                  "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-sm font-bold text-white shadow-md",
+                                  p.color
                                 )}
+                              >
+                                {initials(p.name)}
                               </div>
-                              <div className="mt-1">
-                                <span
-                                  className={cn(
-                                    "inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold",
-                                    pill.className
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="truncate text-sm font-semibold text-foreground">
+                                    {p.name}
+                                    {p.id === mySocketId && (
+                                      <span className="ml-1 text-[10px] font-bold uppercase tracking-wider text-primary">
+                                        you
+                                      </span>
+                                    )}
+                                  </span>
+                                  {p.isHost && (
+                                    <Crown className="h-3.5 w-3.5 shrink-0 text-amber-400" />
                                   )}
-                                >
-                                  <span className={cn("h-1.5 w-1.5 rounded-full", pill.dot)} />
-                                  {pill.label}
-                                </span>
+                                </div>
+                                <div className="mt-1">
+                                  <span
+                                    className={cn(
+                                      "inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold",
+                                      pill.className
+                                    )}
+                                  >
+                                    <span className={cn("h-1.5 w-1.5 rounded-full", pill.dot)} />
+                                    {pill.label}
+                                  </span>
+                                </div>
                               </div>
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
                   </CardContent>
                 </Card>
 
@@ -649,7 +807,7 @@ export function WatchPartyView() {
                           }
                         }}
                       />
-                      <Button onClick={handleSend} size="icon" disabled={!chatInput.trim()}>
+                      <Button onClick={handleSend} size="icon" disabled={!chatInput.trim() || !isConnected}>
                         <Send className="h-4 w-4" />
                       </Button>
                     </div>
@@ -744,7 +902,7 @@ function NowPlaying({
             />
           </div>
         </div>
-        {/* Player controls (mock) */}
+        {/* Player controls */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1">
             <button
@@ -784,55 +942,7 @@ function NowPlaying({
   );
 }
 
-/* ─────────────────────────── seed data ────────────────────────────── */
-
-function seedMessages(myName: string): ChatMessage[] {
-  return [
-    {
-      id: "s1",
-      author: "Riley",
-      text: "Heyy ready for movie night?? 🍿",
-      at: Date.now() - 1000 * 60 * 4,
-      mine: false,
-      color: AVATAR_COLORS[1],
-    },
-    {
-      id: "s2",
-      author: "Sam",
-      text: "Wait what are we watching",
-      at: Date.now() - 1000 * 60 * 3,
-      mine: false,
-      color: AVATAR_COLORS[2],
-    },
-    {
-      id: "s3",
-      author: "Riley",
-      text: "Whatever the host picks lol",
-      at: Date.now() - 1000 * 60 * 2 - 30_000,
-      mine: false,
-      color: AVATAR_COLORS[1],
-    },
-    {
-      id: "s4",
-      author: "Quinn",
-      text: "/audio sync is kinda laggy on my end but the quality is 🔥",
-      at: Date.now() - 1000 * 60 * 1,
-      mine: false,
-      color: AVATAR_COLORS[3],
-    },
-    {
-      id: "s5",
-      author: myName,
-      text: "joining now, give me a sec",
-      at: Date.now() - 1000 * 30,
-      mine: true,
-      color: AVATAR_COLORS[0],
-    },
-  ];
-}
-
 function formatTime(pct: number): string {
-  // Mock: 100% = 120 minutes
   const totalMin = (pct / 100) * 120;
   const h = Math.floor(totalMin / 60);
   const m = Math.floor(totalMin % 60);

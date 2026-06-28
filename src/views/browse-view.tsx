@@ -3,11 +3,13 @@
 import * as React from "react";
 import {
   Compass, Grid3x3, Film, Tv, List, Star, Plus, Check, ArrowUpDown,
+  ChevronRight, Sparkles,
 } from "lucide-react";
 import { useNav, useApp } from "@/lib/store";
-import { CATALOG, ALL_GENRES, posterUrl } from "@/lib/catalog";
+import { CATALOG, ALL_GENRES, posterUrl, backdropUrl } from "@/lib/catalog";
 import { PosterCard } from "@/components/poster-card";
 import { SmartImage } from "@/components/smart-image";
+import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import type { Title } from "@/lib/types";
 
@@ -55,6 +57,16 @@ export function BrowseView() {
   const shown = sorted.slice(0, visible);
   const hasMore = visible < sorted.length;
 
+  // Featured Pick: stable per day based on day-of-year seed from filtered catalog
+  const featuredPick = React.useMemo(() => {
+    const highRated = sorted.filter((x) => x.voteAverage >= 7.5 && x.backdropPath);
+    if (highRated.length === 0) return null;
+    const dayOfYear = Math.floor(
+      (Date.now() - new Date(new Date().getFullYear(), 0, 0).getTime()) / 86400000
+    );
+    return highRated[dayOfYear % highRated.length];
+  }, [sorted]);
+
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-6">
@@ -65,6 +77,9 @@ export function BrowseView() {
           Explore {CATALOG.length} titles in the library.
         </p>
       </div>
+
+      {/* Featured Pick hero card */}
+      {featuredPick && <FeaturedPickCard title={featuredPick} />}
 
       {/* Controls */}
       <div className="mb-6 flex flex-wrap items-center gap-3">
@@ -256,5 +271,69 @@ function BrowseListRow({ title, index }: { title: Title; index: number }) {
         </span>
       </div>
     </button>
+  );
+}
+
+/** Featured Pick hero card — wide banner with backdrop, gradient, metadata. */
+function FeaturedPickCard({ title }: { title: Title }) {
+  const openDetail = useNav((s) => s.openDetail);
+
+  return (
+    <motion.button
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5 }}
+      onClick={() => openDetail(title.id)}
+      className="group relative mb-6 block w-full overflow-hidden rounded-2xl border border-border/60 text-left shadow-xl"
+    >
+      <div className="relative aspect-[21/9] w-full sm:aspect-[21/7]">
+        <SmartImage
+          src={backdropUrl(title.backdropPath, "w1280")}
+          alt={title.title}
+          className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-background via-background/70 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-background/90 to-transparent" />
+      </div>
+      <div className="absolute inset-0 flex flex-col justify-center p-6 sm:p-10">
+        <div className="mb-2 inline-flex w-fit items-center gap-1.5 rounded-full bg-primary/20 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-primary ring-1 ring-primary/30">
+          <Sparkles className="h-3 w-3" /> Featured Pick
+        </div>
+        <div className="flex items-start gap-4">
+          {/* Poster thumbnail */}
+          <div className="hidden overflow-hidden rounded-lg border border-border/60 shadow-lg sm:block">
+            <SmartImage
+              src={posterUrl(title.posterPath, "w200")}
+              alt={title.title}
+              className="h-28 w-[5.25rem] object-cover"
+            />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-balance text-xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+              {title.title}
+            </h2>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1 rounded-full bg-card/80 px-2 py-0.5 font-semibold text-foreground ring-1 ring-border/60">
+                <Star className="h-3 w-3 fill-primary text-primary" /> {title.voteAverage.toFixed(1)}
+              </span>
+              <span className="rounded-full bg-card/80 px-2 py-0.5 font-semibold text-foreground ring-1 ring-border/60">
+                {title.year}
+              </span>
+              {title.genres.slice(0, 2).map((g) => (
+                <span key={g} className="rounded-full bg-card/80 px-2 py-0.5 font-semibold text-foreground ring-1 ring-border/60">
+                  {g}
+                </span>
+              ))}
+            </div>
+            <p className="mt-2 line-clamp-2 max-w-md text-xs text-muted-foreground sm:line-clamp-3 sm:text-sm">
+              {title.overview}
+            </p>
+            <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary transition-transform group-hover:translate-x-1">
+              View Details <ChevronRight className="h-4 w-4" />
+            </span>
+          </div>
+        </div>
+      </div>
+    </motion.button>
   );
 }

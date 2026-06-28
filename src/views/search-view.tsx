@@ -3,7 +3,7 @@
 import * as React from "react";
 import {
   Search as SearchIcon, X, SlidersHorizontal, ArrowUpDown, Clock,
-  TrendingUp, History, Sparkles,
+  TrendingUp, History, Sparkles, FilterX,
 } from "lucide-react";
 import { useNav, useApp } from "@/lib/store";
 import { searchTitles, ALL_GENRES } from "@/lib/catalog";
@@ -174,9 +174,48 @@ export function SearchView() {
         </div>
       )}
 
-      {/* Query entered state: filters, sort, results grid */}
+      {/* Query entered state: quick filters, filters, sort, results grid */}
       {hasQuery && (
         <>
+          {/* Quick Filter genre chips */}
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            {ALL_GENRES.slice(0, 8).map((g) => (
+              <button
+                key={g}
+                onClick={() => {
+                  if (genre === g) {
+                    setGenre("");
+                  } else {
+                    setGenre(g);
+                    if (!local.toLowerCase().includes(g.toLowerCase())) {
+                      runSearch(`${local.trim()} ${g}`);
+                    }
+                  }
+                }}
+                className={cn(
+                  "inline-flex h-8 items-center rounded-full border px-3 text-xs font-semibold transition-colors",
+                  genre === g
+                    ? "border-primary/50 bg-primary text-primary-foreground"
+                    : "border-border/60 bg-card/40 text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                )}
+              >
+                {g}
+              </button>
+            ))}
+            {(genre || type !== "all" || sort !== "relevance") && (
+              <button
+                onClick={() => {
+                  setType("all");
+                  setGenre("");
+                  setSort("relevance");
+                }}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <FilterX className="h-3.5 w-3.5" /> Clear filters
+              </button>
+            )}
+          </div>
+
           <div className="mb-6 flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
               <SlidersHorizontal className="h-4 w-4" /> Filters:
@@ -233,20 +272,34 @@ export function SearchView() {
               <div>
                 <p className="text-lg font-bold text-foreground">No results found</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Try a different keyword or clear the filters. Here are some trending searches:
+                  Try a different keyword or clear the filters.
                 </p>
               </div>
-              <div className="flex flex-wrap justify-center gap-2">
-                {TRENDING_SEARCHES.slice(0, 5).map((q) => (
-                  <button
-                    key={q}
-                    onClick={() => runSearch(q)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-card/40 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary"
-                  >
-                    <Sparkles className="h-3 w-3 text-primary" /> {q}
-                  </button>
-                ))}
-              </div>
+              {/* Did you mean? — suggest 3 trending searches that aren't the current query */}
+              {(() => {
+                const suggestions = TRENDING_SEARCHES.filter(
+                  (s) => s.toLowerCase() !== local.trim().toLowerCase()
+                ).slice(0, 3);
+                if (suggestions.length === 0) return null;
+                return (
+                  <div className="mt-2">
+                    <p className="mb-2 text-sm font-semibold text-muted-foreground">
+                      Did you mean?
+                    </p>
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {suggestions.map((q) => (
+                        <button
+                          key={q}
+                          onClick={() => runSearch(q)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3.5 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/20"
+                        >
+                          <Sparkles className="h-3 w-3" /> {q}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">

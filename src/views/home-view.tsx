@@ -3,7 +3,7 @@
 import { HeroCarousel } from "@/components/hero-carousel";
 import { ContentRail } from "@/components/content-rail";
 import { PosterCard } from "@/components/poster-card";
-import { RAILS, HERO_TITLES, ALL_GENRES, CATALOG } from "@/lib/catalog";
+import { RAILS, HERO_TITLES, ALL_GENRES, CATALOG, similarTitles } from "@/lib/catalog";
 import { useApp, useNav } from "@/lib/store";
 import { posterUrl } from "@/lib/catalog";
 import { SmartImage } from "@/components/smart-image";
@@ -52,6 +52,12 @@ export function HomeView() {
       <HeroCarousel titles={HERO_TITLES} />
 
       <div className="relative z-10 -mt-20 space-y-10 pb-10 sm:-mt-24">
+        {/* Ambient glow blobs — cinematic ambient light behind content */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+          <div className="absolute -top-20 -left-40 h-[600px] w-[600px] rounded-full bg-primary/8 blur-[120px]" />
+          <div className="absolute top-[40%] -right-32 h-[500px] w-[500px] rounded-full bg-chart-2/6 blur-[100px]" />
+          <div className="absolute bottom-20 left-1/3 h-[400px] w-[400px] rounded-full bg-chart-4/5 blur-[80px]" />
+        </div>
         {/* Quick Stats Bar */}
         <div className="px-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-center gap-3">
@@ -130,6 +136,25 @@ export function HomeView() {
             ))}
           </ContentRail>
         )}
+
+        {/* Because You Watched — recommendation rail based on last watched title */}
+        {continueWatching.length > 0 && (() => {
+          const lastWatched = continueWatching[0];
+          const sourceTitle = CATALOG.find((x) => x.id === lastWatched.id);
+          if (!sourceTitle) return null;
+          const recommended = similarTitles(sourceTitle, 8);
+          if (recommended.length === 0) return null;
+          return (
+            <ContentRail
+              title={`Because You Watched ${sourceTitle.title}`}
+              subtitle="Recommended based on your watch history"
+            >
+              {recommended.map((t, i) => (
+                <PosterCard key={t.id} title={t} index={i} />
+              ))}
+            </ContentRail>
+          );
+        })()}
 
         {/* Featured spotlight (first trending title) */}
         <SpotlightSection />

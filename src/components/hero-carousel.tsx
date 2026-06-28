@@ -17,10 +17,28 @@ export function HeroCarousel({ titles }: HeroCarouselProps) {
   const [index, setIndex] = React.useState(0);
   const [paused, setPaused] = React.useState(false);
   const [progress, setProgress] = React.useState(0);
+  const [parallaxY, setParallaxY] = React.useState(0);
+  const rafRef = React.useRef<number>(0);
+  const sectionRef = React.useRef<HTMLElement>(null);
   const openDetail = useNav((s) => s.openDetail);
   const toggleWatchlist = useApp((s) => s.toggleWatchlist);
 
   const ROTATION_MS = 7000;
+
+  // Mouse-move parallax handler
+  const handleMouseMove = React.useCallback((e: React.MouseEvent<HTMLElement>) => {
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(() => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const centerY = rect.top + rect.height / 2;
+      const offset = ((e.clientY - centerY) / (rect.height / 2)) * -20;
+      setParallaxY(Math.max(-20, Math.min(20, offset)));
+    });
+  }, []);
+
+  const handleMouseLeave = React.useCallback(() => {
+    setParallaxY(0);
+  }, []);
 
   // Auto-rotation timer with progress tracking
   React.useEffect(() => {
@@ -53,9 +71,11 @@ export function HeroCarousel({ titles }: HeroCarouselProps) {
 
   return (
     <section
+      ref={sectionRef}
       className="relative h-[68vh] min-h-[460px] w-full overflow-hidden"
       onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
+      onMouseLeave={() => { setPaused(false); handleMouseLeave(); }}
+      onMouseMove={handleMouseMove}
       aria-roledescription="carousel"
     >
       <AnimatePresence mode="wait">
@@ -71,6 +91,7 @@ export function HeroCarousel({ titles }: HeroCarouselProps) {
             src={backdropUrl(current.backdropPath, "original")}
             alt={current.title}
             className="ken-burns h-full w-full object-cover"
+            style={{ transform: `translateY(${parallaxY}px)` }}
           />
         </motion.div>
       </AnimatePresence>
@@ -79,6 +100,14 @@ export function HeroCarousel({ titles }: HeroCarouselProps) {
       <div className="absolute inset-0 hero-fade-top" />
       <div className="absolute inset-0 hero-fade-left" />
       <div className="absolute inset-0 hero-fade-bottom" />
+
+      {/* Floating bokeh particles */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        <div className="animate-float-slow absolute left-[15%] top-[20%] h-3 w-3 rounded-full bg-primary/20 blur-sm" />
+        <div className="animate-float-slower absolute right-[25%] top-[35%] h-4 w-4 rounded-full bg-primary/15 blur-sm" />
+        <div className="animate-float-slow absolute left-[55%] top-[60%] h-2 w-2 rounded-full bg-primary/25 blur-[2px]" style={{ animationDelay: "-3s" }} />
+        <div className="animate-float-slower absolute right-[10%] bottom-[25%] h-3 w-3 rounded-full bg-chart-2/15 blur-sm" style={{ animationDelay: "-5s" }} />
+      </div>
 
       {/* Content */}
       <div className="absolute inset-0 flex items-end pb-16 sm:items-center sm:pb-0">
