@@ -87,6 +87,29 @@ function initials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+/**
+ * Validate a session code in real time.
+ *
+ * Session codes are generated as "XXXX-XX" (4 alphanumeric + dash + 2
+ * alphanumeric = 6 code chars). We accept the code with or without the dash,
+ * case-insensitively. Returns a reason string for the invalid cases so the
+ * UI can show actionable feedback.
+ */
+function validateSessionCode(raw: string): { valid: boolean; reason: string } {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return { valid: false, reason: "" };
+  // Allow letters, numbers, and dashes only.
+  if (!/^[A-Za-z0-9-]+$/.test(trimmed)) {
+    return { valid: false, reason: "Only letters and numbers" };
+  }
+  // Strip dashes to count the actual code characters.
+  const stripped = trimmed.replace(/-/g, "");
+  if (stripped.length !== 6) {
+    return { valid: false, reason: "Code must be 6 characters" };
+  }
+  return { valid: true, reason: "Valid code format" };
+}
+
 function statusPill(status: ParticipantStatus) {
   switch (status) {
     case "synced":
@@ -388,8 +411,9 @@ export function WatchPartyView() {
   const handleJoin = () => {
     const code = joinCode.trim().toUpperCase();
     const name = (joinName || displayName).trim();
-    if (code.length < 4) {
-      toast.error("Enter a valid session code (4+ chars)");
+    const validation = validateSessionCode(code);
+    if (!validation.valid) {
+      toast.error(validation.reason || "Enter a valid session code");
       return;
     }
     if (!name) {
@@ -550,157 +574,247 @@ export function WatchPartyView() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.2 }}
-            className="grid gap-6 lg:grid-cols-2"
+            className="space-y-6"
           >
-            {/* Create Session */}
-            <Card className="border-border/60 bg-card/40">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <Plus className="h-4 w-4 text-primary" /> Create Session
-                </CardTitle>
-                <CardDescription>
-                  Start a new watch party and invite friends with the session code.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <Field label="Session name (optional)">
-                  <Input
-                    value={sessionLabel}
-                    onChange={(e) => setSessionLabel(e.target.value)}
-                    placeholder="e.g. Friday Movie Night"
-                    maxLength={60}
-                    className="transition-shadow focus:ring-2 focus:ring-primary/40 focus:shadow-[0_0_12px_var(--primary)/20]"
-                  />
-                </Field>
-                <Field label="Your name (host)">
-                  <Input
-                    value={createName}
-                    onChange={(e) => setCreateName(e.target.value)}
-                    placeholder={displayName}
-                    maxLength={32}
-                    className="transition-shadow focus:ring-2 focus:ring-primary/40 focus:shadow-[0_0_12px_var(--primary)/20]"
-                  />
-                </Field>
-                <Field label="Max viewers">
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="range"
-                      min={2}
-                      max={16}
-                      step={1}
-                      value={maxViewers}
-                      onChange={(e) => setMaxViewers(Number(e.target.value))}
-                      className="h-2 flex-1 cursor-pointer appearance-none rounded-full bg-muted accent-primary"
-                    />
-                    <span className="w-10 text-right text-sm font-bold tabular-nums text-foreground">
-                      {maxViewers}
+            <div className="relative grid gap-6 lg:grid-cols-2 lg:gap-8">
+              {/* ────────── Create Session (gold accent) ────────── */}
+              <Card className="relative border-border/60 border-l-4 border-l-primary bg-primary/5">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-primary/15 text-primary ring-1 ring-primary/30">
+                      <Plus className="h-4 w-4" />
                     </span>
-                  </div>
-                  <p className="mt-1 text-[10px] text-muted-foreground">
-                    Up to <span className="font-bold text-foreground">{maxViewers}</span> viewers can join this session
-                  </p>
-                </Field>
-                <Button
-                  onClick={handleCreate}
-                  disabled={creating}
-                  className="w-full"
-                  size="lg"
-                >
-                  {creating ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Plus className="h-4 w-4" />
-                  )}
-                  Create Session
-                </Button>
-              </CardContent>
-            </Card>
-
-            {/* Join Session */}
-            <Card className="border-border/60 bg-card/40">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <LogIn className="h-4 w-4 text-primary" /> Join Session
-                </CardTitle>
-                <CardDescription>
-                  Got a code from a friend? Drop it in and join the party.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <Field label="Session code">
-                  <div className="relative">
+                    Create Session
+                  </CardTitle>
+                  <CardDescription>
+                    Start a new watch party and invite friends with the session code.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <Field label="Session name (optional)">
                     <Input
-                      value={joinCode}
-                      onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                      placeholder="e.g. CRSR-7K"
-                      className={cn(
-                        "font-mono uppercase tracking-widest pr-16 transition-shadow focus:ring-2 focus:ring-primary/40 focus:shadow-[0_0_12px_var(--primary)/20]",
-                        joinCode.length > 0 && joinCode.length < 7 && "ring-1 ring-rose-500/50",
-                        joinCode.length >= 7 && "ring-1 ring-emerald-500/50"
-                      )}
-                      maxLength={10}
+                      value={sessionLabel}
+                      onChange={(e) => setSessionLabel(e.target.value)}
+                      placeholder="e.g. Friday Movie Night"
+                      maxLength={60}
+                      className="transition-shadow focus:ring-2 focus:ring-primary/40 focus:shadow-[0_0_12px_var(--primary)/20]"
+                    />
+                  </Field>
+                  <Field label="Your name (host)">
+                    <Input
+                      value={createName}
+                      onChange={(e) => setCreateName(e.target.value)}
+                      placeholder={displayName}
+                      maxLength={32}
+                      className="transition-shadow focus:ring-2 focus:ring-primary/40 focus:shadow-[0_0_12px_var(--primary)/20]"
+                    />
+                    {createName.trim().length === 0 && (
+                      <p className="mt-1 flex items-center gap-1 text-[10px] text-amber-400">
+                        <Info className="h-3 w-3" />
+                        Enter your display name to continue
+                      </p>
+                    )}
+                  </Field>
+                  <Field label="Max viewers">
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="range"
+                        min={2}
+                        max={16}
+                        step={1}
+                        value={maxViewers}
+                        onChange={(e) => setMaxViewers(Number(e.target.value))}
+                        className="h-2 flex-1 cursor-pointer appearance-none rounded-full bg-muted accent-primary"
+                      />
+                      <span className="w-10 text-right text-sm font-bold tabular-nums text-foreground">
+                        {maxViewers}
+                      </span>
+                    </div>
+                    {/* Visual representation: person icons for current max */}
+                    <div className="mt-2 flex flex-wrap items-center gap-1">
+                      {Array.from({ length: maxViewers }).map((_, i) => (
+                        <Users
+                          key={i}
+                          className={cn(
+                            "h-3.5 w-3.5 transition-colors",
+                            i < maxViewers ? "text-primary/70" : "text-muted-foreground/30"
+                          )}
+                        />
+                      ))}
+                    </div>
+                    <p className="mt-1 text-[10px] text-muted-foreground">
+                      Up to <span className="font-bold text-foreground">{maxViewers}</span> viewers can join this session
+                    </p>
+                  </Field>
+                  <Button
+                    onClick={handleCreate}
+                    disabled={creating || createName.trim().length === 0}
+                    className="w-full"
+                    size="lg"
+                  >
+                    {creating ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Plus className="h-4 w-4" />
+                    )}
+                    Create Session
+                  </Button>
+                </CardContent>
+              </Card>
+
+              {/* ────────── OR divider (vertical on desktop, horizontal on mobile) ────────── */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 lg:block"
+              >
+                <div className="flex flex-col items-center gap-2">
+                  <div className="h-16 w-px bg-gradient-to-b from-transparent via-border/60 to-transparent" />
+                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border/60 bg-card text-[10px] font-bold uppercase tracking-wider text-muted-foreground shadow-sm">
+                    OR
+                  </span>
+                  <div className="h-16 w-px bg-gradient-to-b from-transparent via-border/60 to-transparent" />
+                </div>
+              </div>
+              {/* Mobile OR divider (horizontal) */}
+              <div
+                aria-hidden="true"
+                className="flex items-center gap-3 lg:hidden"
+              >
+                <div className="h-px flex-1 bg-gradient-to-r from-transparent via-border/60 to-transparent" />
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-border/60 bg-card text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  OR
+                </span>
+                <div className="h-px flex-1 bg-gradient-to-r from-transparent via-border/60 to-transparent" />
+              </div>
+
+              {/* ────────── Join Session (cyan accent) ────────── */}
+              <Card className="relative border-border/60 border-l-4 border-l-cyan-500/60 bg-cyan-500/5">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-cyan-500/15 text-cyan-400 ring-1 ring-cyan-500/30">
+                      <LogIn className="h-4 w-4" />
+                    </span>
+                    Join Session
+                  </CardTitle>
+                  <CardDescription>
+                    Got a code from a friend? Drop it in and join the party.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {(() => {
+                    const validation = validateSessionCode(joinCode);
+                    return (
+                      <Field label="Session code">
+                        <div className="relative">
+                          <Input
+                            value={joinCode}
+                            onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                            placeholder="e.g. CRSR-7K"
+                            className={cn(
+                              "font-mono uppercase tracking-widest pr-10 transition-shadow focus:ring-2 focus:ring-primary/40 focus:shadow-[0_0_12px_var(--primary)/20]",
+                              joinCode.length > 0 && validation.valid && "ring-1 ring-emerald-500/50",
+                              joinCode.length > 0 && !validation.valid && "ring-1 ring-rose-500/50"
+                            )}
+                            maxLength={10}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" && validation.valid) handleJoin();
+                            }}
+                          />
+                          {/* Validation indicator icon */}
+                          {joinCode.length > 0 && (
+                            <span className="absolute right-3 top-1/2 -translate-y-1/2">
+                              {validation.valid ? (
+                                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                              ) : (
+                                <XCircle className="h-4 w-4 text-rose-400" />
+                              )}
+                            </span>
+                          )}
+                        </div>
+                        {/* Validation message — green when valid, red with reason when invalid */}
+                        {joinCode.length > 0 && (
+                          <div
+                            className={cn(
+                              "mt-1.5 flex items-center gap-1.5 text-[10px] font-medium",
+                              validation.valid ? "text-emerald-400" : "text-rose-400"
+                            )}
+                          >
+                            {validation.valid ? (
+                              <>
+                                <CheckCircle2 className="h-3 w-3" />
+                                {validation.reason}
+                              </>
+                            ) : (
+                              <>
+                                <XCircle className="h-3 w-3" />
+                                {validation.reason}
+                              </>
+                            )}
+                          </div>
+                        )}
+                        {/* Info tooltip below the field */}
+                        <div className="mt-1.5 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                          <TooltipProvider delayDuration={0}>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Info className="h-3 w-3 cursor-help text-primary/60 hover:text-primary" />
+                              </TooltipTrigger>
+                              <TooltipContent side="right" className="max-w-[220px] bg-popover text-popover-foreground border border-border/60 shadow-xl">
+                                <p className="text-xs">Ask the host for their 6-character session code (e.g. CRSR-7K). It&apos;s shown at the top of their session screen.</p>
+                              </TooltipContent>
+                            </Tooltip>
+                          </TooltipProvider>
+                          <span>Ask the host for their 6-character session code</span>
+                        </div>
+                      </Field>
+                    );
+                  })()}
+                  <Field label="Your name">
+                    <Input
+                      value={joinName}
+                      onChange={(e) => setJoinName(e.target.value)}
+                      placeholder={displayName}
+                      maxLength={32}
+                      className="transition-shadow focus:ring-2 focus:ring-primary/40 focus:shadow-[0_0_12px_var(--primary)/20]"
                       onKeyDown={(e) => {
-                        if (e.key === "Enter") handleJoin();
+                        if (e.key === "Enter" && validateSessionCode(joinCode).valid) handleJoin();
                       }}
                     />
-                    {/* Validation indicator */}
-                    {joinCode.length > 0 && (
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2">
-                        {joinCode.length >= 7 ? (
-                          <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                        ) : (
-                          <XCircle className="h-4 w-4 text-rose-400" />
-                        )}
-                      </span>
+                    {joinName.trim().length === 0 && (
+                      <p className="mt-1 flex items-center gap-1 text-[10px] text-amber-400">
+                        <Info className="h-3 w-3" />
+                        Enter your display name to continue
+                      </p>
                     )}
+                  </Field>
+                  <div className="rounded-md border border-border/40 bg-background/40 px-3 py-2 text-[11px] text-muted-foreground">
+                    Enter the session code shared by the host. Real-time sync is
+                    powered by WebSocket — all participants must join the same code.
                   </div>
-                  {/* Info tooltip below the field */}
-                  <div className="mt-1.5 flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                    <TooltipProvider delayDuration={0}>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Info className="h-3 w-3 cursor-help text-primary/60 hover:text-primary" />
-                        </TooltipTrigger>
-                        <TooltipContent side="right" className="max-w-[220px] bg-popover text-popover-foreground border border-border/60 shadow-xl">
-                          <p className="text-xs">Ask the host for their 6-character session code (e.g. CRSR-7K). It&apos;s shown at the top of their session screen.</p>
-                        </TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
-                    <span>Ask the host for their 6-character session code</span>
-                  </div>
-                </Field>
-                <Field label="Your name">
-                  <Input
-                    value={joinName}
-                    onChange={(e) => setJoinName(e.target.value)}
-                    placeholder={displayName}
-                    maxLength={32}
-                    className="transition-shadow focus:ring-2 focus:ring-primary/40 focus:shadow-[0_0_12px_var(--primary)/20]"
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") handleJoin();
-                    }}
-                  />
-                </Field>
-                <div className="rounded-md border border-border/40 bg-background/40 px-3 py-2 text-[11px] text-muted-foreground">
-                  Enter the session code shared by the host. Real-time sync is
-                  powered by WebSocket — all participants must join the same code.
-                </div>
-                <Button
-                  onClick={handleJoin}
-                  disabled={joining}
-                  variant="secondary"
-                  className="w-full"
-                  size="lg"
-                >
-                  {joining ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <LogIn className="h-4 w-4" />
-                  )}
-                  Join Session
-                </Button>
-              </CardContent>
-            </Card>
+                  <Button
+                    onClick={handleJoin}
+                    disabled={joining || !validateSessionCode(joinCode).valid}
+                    variant="secondary"
+                    className="w-full"
+                    size="lg"
+                  >
+                    {joining ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <LogIn className="h-4 w-4" />
+                    )}
+                    Join Session
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* ────────── Live Preview card ────────── */}
+            <SessionPreview
+              hostName={createName.trim() || displayName}
+              maxViewers={maxViewers}
+              sessionLabel={sessionLabel.trim()}
+            />
           </motion.div>
         ) : (
           <motion.div
@@ -1155,4 +1269,66 @@ function formatTime(pct: number): string {
   const m = Math.floor(totalMin % 60);
   if (h > 0) return `${h}h ${m.toString().padStart(2, "0")}m`;
   return `${m}m`;
+}
+
+/* ───────────────────────── Session Preview ───────────────────────── */
+
+/**
+ * Live preview card shown below the lobby form. Reflects the current Create
+ * Session form state so the user can see what their session will look like
+ * before they hit "Create Session". Updates in real time as they type.
+ */
+function SessionPreview({
+  hostName,
+  maxViewers,
+  sessionLabel,
+}: {
+  hostName: string;
+  maxViewers: number;
+  sessionLabel: string;
+}) {
+  return (
+    <div className="rounded-xl border border-dashed border-primary/25 bg-gradient-to-br from-primary/5 via-card/40 to-card/40 p-4">
+      <div className="mb-2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-primary">
+        <Radio className="h-3 w-3" />
+        Live Preview
+        <span className="ml-1 text-[9px] font-normal normal-case tracking-normal text-muted-foreground">
+          — what your session will look like
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1">
+          <span className="font-semibold text-muted-foreground/70">Session Code:</span>
+          <span className="font-mono font-bold tracking-wider text-foreground">AUTO-GEN</span>
+        </span>
+        <span aria-hidden="true" className="text-muted-foreground/30">•</span>
+        <span className="inline-flex items-center gap-1">
+          <span className="font-semibold text-muted-foreground/70">Host:</span>
+          <span className="font-bold text-foreground">{hostName || "—"}</span>
+        </span>
+        <span aria-hidden="true" className="text-muted-foreground/30">•</span>
+        <span className="inline-flex items-center gap-1">
+          <span className="font-semibold text-muted-foreground/70">Max Viewers:</span>
+          <span className="font-bold text-foreground">{maxViewers}</span>
+        </span>
+        <span aria-hidden="true" className="text-muted-foreground/30">•</span>
+        <span className="inline-flex items-center gap-1">
+          <span className="font-semibold text-muted-foreground/70">Auto-sync:</span>
+          <span className="inline-flex items-center gap-0.5 font-bold text-emerald-400">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            On
+          </span>
+        </span>
+        {sessionLabel && (
+          <>
+            <span aria-hidden="true" className="text-muted-foreground/30">•</span>
+            <span className="inline-flex items-center gap-1">
+              <span className="font-semibold text-muted-foreground/70">Label:</span>
+              <span className="font-medium text-foreground/90">{sessionLabel}</span>
+            </span>
+          </>
+        )}
+      </div>
+    </div>
+  );
 }

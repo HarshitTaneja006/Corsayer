@@ -1,0 +1,1346 @@
+     1→"use client";
+     2→
+     3→import * as React from "react";
+     4→import { motion } from "framer-motion";
+     5→import {
+     6→  BarChart3,
+     7→  Bookmark,
+     8→  History,
+     9→  Search,
+    10→  Star,
+    11→  PieChart,
+    12→  Activity,
+    13→  Trophy,
+    14→  ListChecks,
+    15→  Scale,
+    16→  Compass,
+    17→  Clapperboard,
+    18→  Clock,
+    19→  Film,
+    20→  Tv,
+    21→  Sparkles,
+    22→  Info,
+    23→  TrendingUp,
+    24→  TrendingDown,
+    25→  Minus,
+    26→} from "lucide-react";
+    27→import { useApp, useNav } from "@/lib/store";
+    28→import { getTitle, posterUrl } from "@/lib/catalog";
+    29→import { SmartImage } from "@/components/smart-image";
+    30→import {
+    31→  Tooltip,
+    32→  TooltipTrigger,
+    33→  TooltipContent,
+    34→  TooltipProvider,
+    35→} from "@/components/ui/tooltip";
+    36→import { cn } from "@/lib/utils";
+    37→
+    38→/* ──────────────────────────── helpers ──────────────────────────── */
+    39→
+    40→function timeAgo(ts: number): string {
+    41→  const diff = Date.now() - ts;
+    42→  const sec = Math.floor(diff / 1000);
+    43→  const min = Math.floor(sec / 60);
+    44→  const hr = Math.floor(min / 60);
+    45→  const day = Math.floor(hr / 24);
+    46→  if (sec < 60) return "just now";
+    47→  if (min < 60) return `${min}m ago`;
+    48→  if (hr < 24) return `${hr}h ago`;
+    49→  if (day === 1) return "yesterday";
+    50→  if (day < 7) return `${day}d ago`;
+    51→  return new Date(ts).toLocaleDateString();
+    52→}
+    53→
+    54→interface DayBucket {
+    55→  label: string;
+    56→  date: Date;
+    57→  count: number;
+    58→}
+    59→
+    60→function last7Days(): DayBucket[] {
+    61→  const days: DayBucket[] = [];
+    62→  const today = new Date();
+    63→  today.setHours(0, 0, 0, 0);
+    64→  for (let i = 6; i >= 0; i--) {
+    65→    const d = new Date(today);
+    66→    d.setDate(d.getDate() - i);
+    67→    days.push({
+    68→      label: d.toLocaleDateString("en", { weekday: "short" }),
+    69→      date: d,
+    70→      count: 0,
+    71→    });
+    72→  }
+    73→  return days;
+    74→}
+    75→
+    76→function sameDay(a: Date, b: Date): boolean {
+    77→  return (
+    78→    a.getFullYear() === b.getFullYear() &&
+    79→    a.getMonth() === b.getMonth() &&
+    80→    a.getDate() === b.getDate()
+    81→  );
+    82→}
+    83→
+    84→function formatDuration(mins: number): string {
+    85→  if (mins <= 0) return "0m";
+    86→  if (mins < 60) return `${Math.round(mins)}m`;
+    87→  const h = Math.floor(mins / 60);
+    88→  const m = Math.round(mins % 60);
+    89→  if (h < 24) return m > 0 ? `${h}h ${m}m` : `${h}h`;
+    90→  const d = Math.floor(h / 24);
+    91→  const rh = h % 24;
+    92→  return rh > 0 ? `${d}d ${rh}h` : `${d}d`;
+    93→}
+    94→
+    95→/** Map a value (0..max) to a CSS chart color variable name. */
+    96→const CHART_COLORS = [
+    97→  "var(--chart-1)",
+    98→  "var(--chart-2)",
+    99→  "var(--chart-3)",
+   100→  "var(--chart-4)",
+   101→  "var(--chart-5)",
+   102→];
+   103→
+   104→/* ──────────────────────────── count-up ──────────────────────────── */
+   105→
+   106→/**
+   107→ * useCountUp — animates a number from 0 to `target` over `duration` ms
+   108→ * using an easeOutCubic curve. Re-runs whenever `target` changes.
+   109→ */
+   110→function useCountUp(target: number, duration = 900): number {
+   111→  const [val, setVal] = React.useState(0);
+   112→  const fromRef = React.useRef(0);
+   113→  React.useEffect(() => {
+   114→    let raf = 0;
+   115→    const start = performance.now();
+   116→    const from = fromRef.current;
+   117→    const delta = target - from;
+   118→    if (delta === 0) {
+   119→      setVal(target);
+   120→      return;
+   121→    }
+   122→    const tick = (now: number) => {
+   123→      const t = Math.min(1, (now - start) / duration);
+   124→      const eased = 1 - Math.pow(1 - t, 3);
+   125→      setVal(from + delta * eased);
+   126→      if (t < 1) {
+   127→        raf = requestAnimationFrame(tick);
+   128→      } else {
+   129→        fromRef.current = target;
+   130→      }
+   131→    };
+   132→    raf = requestAnimationFrame(tick);
+   133→    return () => cancelAnimationFrame(raf);
+   134→  }, [target, duration]);
+   135→  return val;
+   136→}
+   137→
+   138→function CountUp({
+   139→  value,
+   140→  decimals = 0,
+   141→  suffix = "",
+   142→  prefix = "",
+   143→  duration = 900,
+   144→}: {
+   145→  value: number;
+   146→  decimals?: number;
+   147→  suffix?: string;
+   148→  prefix?: string;
+   149→  duration?: number;
+   150→}) {
+   151→  const v = useCountUp(value, duration);
+   152→  return (
+   153→    <span>
+   154→      {prefix}
+   155→      {v.toLocaleString(undefined, {
+   156→        minimumFractionDigits: decimals,
+   157→        maximumFractionDigits: decimals,
+   158→      })}
+   159→      {suffix}
+   160→    </span>
+   161→  );
+   162→}
+   163→
+   164→/* ──────────────────────────── motion variants ──────────────────────────── */
+   165→
+   166→const containerStagger = {
+   167→  hidden: { opacity: 0 },
+   168→  show: {
+   169→    opacity: 1,
+   170→    transition: { staggerChildren: 0.08, delayChildren: 0.05 },
+   171→  },
+   172→};
+   173→
+   174→const itemFade = {
+   175→  hidden: { opacity: 0, y: 18 },
+   176→  show: {
+   177→    opacity: 1,
+   178→    y: 0,
+   179→    transition: { type: "spring" as const, stiffness: 220, damping: 26 },
+   180→  },
+   181→};
+   182→
+   183→/* ──────────────────────────── main view ──────────────────────────── */
+   184→
+   185→export function StatsView() {
+   186→  const watchlist = useApp((s) => s.watchlist);
+   187→  const continueWatching = useApp((s) => s.continueWatching);
+   188→  const recentSearches = useApp((s) => s.recentSearches);
+   189→
+   190→  const hasData =
+   191→    watchlist.length > 0 ||
+   192→    continueWatching.length > 0 ||
+   193→    recentSearches.length > 0;
+   194→
+   195→  return (
+   196→    <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+   197→      <motion.div
+   198→        initial={{ opacity: 0, y: -8 }}
+   199→        animate={{ opacity: 1, y: 0 }}
+   200→        transition={{ duration: 0.35 }}
+   201→        className="mb-8"
+   202→      >
+   203→        <h1 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight sm:text-3xl">
+   204→          <BarChart3 className="h-6 w-6 text-primary" /> Your Statistics
+   205→        </h1>
+   206→        <p className="mt-1 text-sm text-muted-foreground">
+   207→          Insights into your watching habits
+   208→        </p>
+   209→      </motion.div>
+   210→
+   211→      {!hasData ? (
+   212→        <EmptyStats />
+   213→      ) : (
+   214→        <motion.div
+   215→          variants={containerStagger}
+   216→          initial="hidden"
+   217→          animate="show"
+   218→          className="space-y-6"
+   219→        >
+   220→          <OverviewKPIs
+   221→            watchedCount={continueWatching.length}
+   222→            watchlistCount={watchlist.length}
+   223→            searchCount={recentSearches.length}
+   224→            avgRating={
+   225→              watchlist.length > 0
+   226→                ? watchlist.reduce((s, t) => s + t.voteAverage, 0) /
+   227→                  watchlist.length
+   228→                : 0
+   229→            }
+   230→          />
+   231→
+   232→          <GenreBreakdown
+   233→            watchlist={watchlist}
+   234→            continueWatching={continueWatching}
+   235→          />
+   236→
+   237→          <WatchingActivity continueWatching={continueWatching} />
+   238→
+   239→          <TopGenres watchlist={watchlist} continueWatching={continueWatching} />
+   240→
+   241→          <RecentTimeline continueWatching={continueWatching} />
+   242→
+   243→          <WatchlistVsWatched
+   244→            watchlist={watchlist}
+   245→            continueWatching={continueWatching}
+   246→          />
+   247→
+   248→          <DiscoveryStats
+   249→            watchlist={watchlist}
+   250→            continueWatching={continueWatching}
+   251→            recentSearches={recentSearches}
+   252→          />
+   253→        </motion.div>
+   254→      )}
+   255→    </div>
+   256→  );
+   257→}
+   258→
+   259→/* ──────────────────────────── Section 1: KPI cards ──────────────────────────── */
+   260→
+   261→type TrendDirection = "up" | "down" | "flat";
+   262→
+   263→interface KpiCard {
+   264→  icon: React.ComponentType<{ className?: string }>;
+   265→  label: string;
+   266→  value: number;
+   267→  decimals: number;
+   268→  accent: "text-primary";
+   269→  suffix?: string;
+   270→  /** Mock deterministic trend — shown top-right of each card. */
+   271→  trend: { direction: TrendDirection; pct: string };
+   272→  /** When true, value 0 is rendered muted with a "No data yet" caption. */
+   273→  mutedOnZero?: boolean;
+   274→}
+   275→
+   276→function OverviewKPIs({
+   277→  watchedCount,
+   278→  watchlistCount,
+   279→  searchCount,
+   280→  avgRating,
+   281→}: {
+   282→  watchedCount: number;
+   283→  watchlistCount: number;
+   284→  searchCount: number;
+   285→  avgRating: number;
+   286→}) {
+   287→  // Time saved by skipping intros — mock estimate: watchedCount × 90s (a typical
+   288→  // intro length). Formatted as "Xh Ym" (or "Ym" if under an hour).
+   289→  const timeSavedSeconds = watchedCount * 90;
+   290→  const timeSavedLabel = React.useMemo(() => {
+   291→    if (timeSavedSeconds <= 0) return "0m";
+   292→    const totalMin = Math.round(timeSavedSeconds / 60);
+   293→    const h = Math.floor(totalMin / 60);
+   294→    const m = totalMin % 60;
+   295→    if (h <= 0) return `${m}m`;
+   296→    return m > 0 ? `${h}h ${m}m` : `${h}h`;
+   297→  }, [timeSavedSeconds]);
+   298→
+   299→  const cards: KpiCard[] = [
+   300→    {
+   301→      icon: History,
+   302→      label: "Total Watched",
+   303→      value: watchedCount,
+   304→      decimals: 0,
+   305→      accent: "text-primary",
+   306→      // Watching grows over time — positive trend.
+   307→      trend: { direction: "up", pct: "+12%" },
+   308→    },
+   309→    {
+   310→      icon: Bookmark,
+   311→      label: "Watchlist Size",
+   312→      value: watchlistCount,
+   313→      decimals: 0,
+   314→      accent: "text-primary",
+   315→      // Watchlist tends to shrink as you watch things.
+   316→      trend: { direction: "down", pct: "-3%" },
+   317→      mutedOnZero: true,
+   318→    },
+   319→    {
+   320→      icon: Search,
+   321→      label: "Total Searches",
+   322→      value: searchCount,
+   323→      decimals: 0,
+   324→      accent: "text-primary",
+   325→      trend: { direction: "flat", pct: "+0%" },
+   326→      mutedOnZero: true,
+   327→    },
+   328→    {
+   329→      icon: Star,
+   330→      label: "Avg Rating",
+   331→      value: avgRating,
+   332→      decimals: 1,
+   333→      accent: "text-primary",
+   334→      suffix: "/10",
+   335→      trend: { direction: "up", pct: "+5%" },
+   336→    },
+   337→    {
+   338→      icon: Clock,
+   339→      label: "Time Saved",
+   340→      value: 0, // not used — rendered via customLabel below
+   341→      decimals: 0,
+   342→      accent: "text-primary",
+   343→      trend: { direction: "up", pct: "+8%" },
+   344→    },
+   345→  ];
+   346→
+   347→  return (
+   348→    <motion.div
+   349→      variants={itemFade}
+   350→      className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5"
+   351→    >
+   352→      {cards.map((c) => {
+   353→        const Icon = c.icon;
+   354→        const isZero = c.mutedOnZero && c.value === 0 && c.label !== "Time Saved";
+   355→        const isTimeSaved = c.label === "Time Saved";
+   356→        const TrendIcon =
+   357→          c.trend.direction === "up" ? TrendingUp : c.trend.direction === "down" ? TrendingDown : Minus;
+   358→        const trendColor =
+   359→          c.trend.direction === "up"
+   360→            ? "text-emerald-400"
+   361→            : c.trend.direction === "down"
+   362→              ? "text-rose-400"
+   363→              : "text-muted-foreground";
+   364→        return (
+   365→          <div
+   366→            key={c.label}
+   367→            className={cn(
+   368→              "relative overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-primary/8 via-card to-card p-5 shadow-sm",
+   369→              "transition-transform hover:-translate-y-0.5"
+   370→            )}
+   371→          >
+   372→            {/* subtle gold corner accent */}
+   373→            <div
+   374→              aria-hidden="true"
+   375→              className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-primary/10 blur-2xl"
+   376→            />
+   377→            <div className="flex items-center justify-between">
+   378→              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/15 text-primary ring-1 ring-primary/20">
+   379→                <Icon className="h-5 w-5" />
+   380→              </div>
+   381→              {/* Trend indicator badge — replaces the old "01/02/03" number */}
+   382→              <span
+   383→                className={cn(
+   384→                  "inline-flex items-center gap-0.5 rounded-full bg-background/60 px-1.5 py-0.5 text-[10px] font-bold tabular-nums ring-1 ring-border/40",
+   385→                  trendColor
+   386→                )}
+   387→                title={`Trend vs last week: ${c.trend.pct}`}
+   388→              >
+   389→                <TrendIcon className="h-3 w-3" />
+   390→                {c.trend.pct}
+   391→              </span>
+   392→            </div>
+   393→            <div
+   394→              className={cn(
+   395→                "mt-4 text-4xl font-extrabold tabular-nums text-foreground",
+   396→                isZero && "text-muted-foreground/50"
+   397→              )}
+   398→            >
+   399→              {isTimeSaved ? (
+   400→                timeSavedLabel
+   401→              ) : (
+   402→                <CountUp
+   403→                  value={c.value}
+   404→                  decimals={c.decimals}
+   405→                  suffix={c.suffix ?? ""}
+   406→                />
+   407→              )}
+   408→            </div>
+   409→            <div className="mt-1 text-sm font-medium text-muted-foreground">
+   410→              {c.label}
+   411→              {isTimeSaved && watchedCount > 0 && (
+   412→                <span className="ml-1 text-[10px] text-muted-foreground/70">
+   413→                  · skipping intros
+   414→                </span>
+   415→              )}
+   416→            </div>
+   417→            {isZero && (
+   418→              <div className="mt-1 text-[10px] font-medium text-muted-foreground/60">
+   419→                No data yet
+   420→              </div>
+   421→            )}
+   422→          </div>
+   423→        );
+   424→      })}
+   425→    </motion.div>
+   426→  );
+   427→}
+   428→
+   429→/* ──────────────────────────── Section 2: Genre donut ──────────────────────────── */
+   430→
+   431→interface GenreSlice {
+   432→  genre: string;
+   433→  count: number;
+   434→  color: string;
+   435→}
+   436→
+   437→function computeGenreCounts(
+   438→  watchlist: { genres: string[] }[],
+   439→  continueWatching: { id: string }[]
+   440→): Map<string, number> {
+   441→  const counts = new Map<string, number>();
+   442→  for (const t of watchlist) {
+   443→    for (const g of t.genres) {
+   444→      counts.set(g, (counts.get(g) || 0) + 1);
+   445→    }
+   446→  }
+   447→  for (const item of continueWatching) {
+   448→    const title = getTitle(item.id);
+   449→    if (title) {
+   450→      for (const g of title.genres) {
+   451→        counts.set(g, (counts.get(g) || 0) + 1);
+   452→      }
+   453→    }
+   454→  }
+   455→  return counts;
+   456→}
+   457→
+   458→function buildSlices(counts: Map<string, number>): {
+   459→  slices: GenreSlice[];
+   460→  total: number;
+   461→} {
+   462→  const entries = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+   463→  const total = entries.reduce((s, [, n]) => s + n, 0);
+   464→  if (total === 0) return { slices: [], total: 0 };
+   465→
+   466→  const top = entries.slice(0, 5);
+   467→  const restCount = entries.slice(5).reduce((s, [, n]) => s + n, 0);
+   468→
+   469→  const slices: GenreSlice[] = top.map((e, i) => ({
+   470→    genre: e[0],
+   471→    count: e[1],
+   472→    color: CHART_COLORS[i % CHART_COLORS.length],
+   473→  }));
+   474→  if (restCount > 0) {
+   475→    slices.push({
+   476→      genre: "Other",
+   477→      count: restCount,
+   478→      color: "var(--muted-foreground)",
+   479→    });
+   480→  }
+   481→  return { slices, total };
+   482→}
+   483→
+   484→function buildConicGradient(slices: GenreSlice[], total: number): string {
+   485→  if (slices.length === 0 || total === 0) return "var(--muted)";
+   486→  let cumulative = 0;
+   487→  const stops = slices.map((s) => {
+   488→    const start = (cumulative / total) * 100;
+   489→    cumulative += s.count;
+   490→    const end = (cumulative / total) * 100;
+   491→    return `${s.color} ${start}% ${end}%`;
+   492→  });
+   493→  return `conic-gradient(${stops.join(", ")})`;
+   494→}
+   495→
+   496→function GenreBreakdown({
+   497→  watchlist,
+   498→  continueWatching,
+   499→}: {
+   500→  watchlist: { genres: string[] }[];
+   501→  continueWatching: { id: string }[];
+   502→}) {
+   503→  const [hoveredGenre, setHoveredGenre] = React.useState<string | null>(null);
+   504→  const { slices, total } = React.useMemo(
+   505→    () => buildSlices(computeGenreCounts(watchlist, continueWatching)),
+   506→    [watchlist, continueWatching]
+   507→  );
+   508→  const gradient = React.useMemo(
+   509→    () => buildConicGradient(slices, total),
+   510→    [slices, total]
+   511→  );
+   512→
+   513→  return (
+   514→    <motion.div
+   515→      variants={itemFade}
+   516→      className="rounded-2xl border border-border/60 bg-card/40 p-5"
+   517→    >
+   518→      <div className="mb-4 flex items-center gap-2">
+   519→        <PieChart className="h-4 w-4 text-primary" />
+   520→        <h2 className="text-sm font-bold uppercase tracking-[0.18em] text-foreground">
+   521→          Genre Breakdown
+   522→        </h2>
+   523→      </div>
+   524→
+   525→      {slices.length === 0 ? (
+   526→        <EmptyInline
+   527→          icon={PieChart}
+   528→          title="No genre data yet"
+   529→          desc="Add titles to your watchlist or start watching to see your genre mix."
+   530→        />
+   531→      ) : (
+   532→        <div className="flex flex-col items-center gap-8 lg:flex-row lg:items-center lg:gap-12">
+   533→          {/* Donut */}
+   534→          <TooltipProvider delayDuration={200}>
+   535→            <Tooltip>
+   536→              <TooltipTrigger asChild>
+   537→                <div
+   538→                  className={cn(
+   539→                    "relative h-[200px] w-[200px] shrink-0 rounded-full transition-all duration-300",
+   540→                    hoveredGenre !== null && "ring-2 ring-primary/30 shadow-lg shadow-primary/10"
+   541→                  )}
+   542→                >
+   543→                  <div
+   544→                    className="h-full w-full rounded-full transition-transform duration-300"
+   545→                    style={{
+   546→                      background: gradient,
+   547→                      transform: hoveredGenre !== null ? "scale(1.02)" : "scale(1)",
+   548→                    }}
+   549→                    role="img"
+   550→                    aria-label="Genre breakdown donut chart"
+   551→                  />
+   552→                  {/* donut hole */}
+   553→                  <div className="absolute inset-0 m-auto flex h-[124px] w-[124px] flex-col items-center justify-center rounded-full bg-card text-center shadow-inner ring-1 ring-border/60">
+   554→                    <div className="text-3xl font-extrabold tabular-nums text-foreground animate-pulse-subtle">
+   555→                      <CountUp value={total} />
+   556→                    </div>
+   557→                    <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+   558→                      titles
+   559→                    </div>
+   560→                  </div>
+   561→                </div>
+   562→              </TooltipTrigger>
+   563→              <TooltipContent
+   564→                side="right"
+   565→                className="bg-popover text-popover-foreground border border-border/60 shadow-xl"
+   566→              >
+   567→                <p className="text-xs font-semibold text-foreground">Genre Mix</p>
+   568→                <p className="text-[11px] text-muted-foreground">
+   569→                  {slices.length} genres · {total} titles total
+   570→                </p>
+   571→                <p className="mt-1 text-[10px] text-muted-foreground">
+   572→                  Hover legend items for details
+   573→                </p>
+   574→              </TooltipContent>
+   575→            </Tooltip>
+   576→          </TooltipProvider>
+   577→
+   578→          {/* Legend */}
+   579→          <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 lg:flex-1">
+   580→            {slices.map((s) => {
+   581→              const pct = total > 0 ? (s.count / total) * 100 : 0;
+   582→              const isHovered = hoveredGenre === s.genre;
+   583→              return (
+   584→                <TooltipProvider key={s.genre} delayDuration={100}>
+   585→                  <Tooltip>
+   586→                    <TooltipTrigger asChild>
+   587→                      <div
+   588→                        onMouseEnter={() => setHoveredGenre(s.genre)}
+   589→                        onMouseLeave={() => setHoveredGenre(null)}
+   590→                        className={cn(
+   591→                          "flex items-center gap-3 rounded-lg border px-3 py-2 transition-all duration-200",
+   592→                          isHovered
+   593→                            ? "border-primary/40 bg-primary/8 shadow-md shadow-primary/10 -translate-y-0.5"
+   594→                            : "border-border/40 bg-background/40"
+   595→                        )}
+   596→                      >
+   597→                        <span
+   598→                          aria-hidden="true"
+   599→                          className={cn(
+   600→                            "h-3 w-3 shrink-0 rounded-sm ring-1 ring-black/10 transition-transform duration-200",
+   601→                            isHovered && "scale-125"
+   602→                          )}
+   603→                          style={{ background: s.color }}
+   604→                        />
+   605→                        <div className="min-w-0 flex-1">
+   606→                          <div className="truncate text-sm font-semibold text-foreground">
+   607→                            {s.genre}
+   608→                          </div>
+   609→                          <div className="text-[10px] tabular-nums text-muted-foreground">
+   610→                            {s.count} title{s.count !== 1 ? "s" : ""} · {pct.toFixed(0)}%
+   611→                          </div>
+   612→                        </div>
+   613→                        <div className="text-right">
+   614→                          <div className="text-sm font-bold tabular-nums text-foreground">
+   615→                            {s.count}
+   616→                          </div>
+   617→                          <div className="text-[10px] tabular-nums text-muted-foreground">
+   618→                            {pct.toFixed(0)}%
+   619→                          </div>
+   620→                        </div>
+   621→                      </div>
+   622→                    </TooltipTrigger>
+   623→                    <TooltipContent
+   624→                      side="right"
+   625→                      className="bg-popover text-popover-foreground border border-border/60 shadow-xl"
+   626→                    >
+   627→                      <p className="text-xs font-semibold text-foreground">{s.genre}</p>
+   628→                      <p className="text-[11px] text-muted-foreground">
+   629→                        {s.count} title{s.count !== 1 ? "s" : ""} · {pct.toFixed(1)}%
+   630→                      </p>
+   631→                    </TooltipContent>
+   632→                  </Tooltip>
+   633→                </TooltipProvider>
+   634→              );
+   635→            })}
+   636→          </div>
+   637→        </div>
+   638→      )}
+   639→    </motion.div>
+   640→  );
+   641→}
+   642→
+   643→/* ──────────────────────────── Section 3: Watching activity (last 7 days) ──────────────────────────── */
+   644→
+   645→function WatchingActivity({
+   646→  continueWatching,
+   647→}: {
+   648→  continueWatching: { id: string; updatedAt: number }[];
+   649→}) {
+   650→  const [hoveredBar, setHoveredBar] = React.useState<number | null>(null);
+   651→  const days = React.useMemo(() => {
+   652→    const buckets = last7Days();
+   653→    for (const item of continueWatching) {
+   654→      const d = new Date(item.updatedAt);
+   655→      for (const b of buckets) {
+   656→        if (sameDay(d, b.date)) {
+   657→          b.count++;
+   658→          break;
+   659→        }
+   660→      }
+   661→    }
+   662→    return buckets;
+   663→  }, [continueWatching]);
+   664→
+   665→  const maxCount = Math.max(1, ...days.map((d) => d.count));
+   666→  const totalActivity = days.reduce((s, d) => s + d.count, 0);
+   667→  const todayIdx = days.length - 1;
+   668→
+   669→  return (
+   670→    <motion.div
+   671→      variants={itemFade}
+   672→      className="rounded-2xl border border-border/60 bg-card/40 p-5"
+   673→    >
+   674→      <div className="mb-4 flex items-center justify-between gap-2">
+   675→        <div className="flex items-center gap-2">
+   676→          <Activity className="h-4 w-4 text-primary" />
+   677→          <h2 className="text-sm font-bold uppercase tracking-[0.18em] text-foreground">
+   678→            Watching Activity
+   679→          </h2>
+   680→        </div>
+   681→        <span className="text-[11px] font-semibold text-muted-foreground">
+   682→          Last 7 days · {totalActivity} title{totalActivity !== 1 ? "s" : ""} watched
+   683→        </span>
+   684→        <span className="hidden text-[10px] text-muted-foreground/60 sm:inline">
+   685→          Updated just now
+   686→        </span>
+   687→      </div>
+   688→
+   689→      {totalActivity === 0 ? (
+   690→        <EmptyInline
+   691→          icon={Activity}
+   692→          title="No activity in the last 7 days"
+   693→          desc="Start watching something — your activity will appear here."
+   694→        />
+   695→      ) : (
+   696→        <div className="relative">
+   697→          {/* Horizontal gridlines for scale reference */}
+   698→          <div className="absolute inset-x-0 bottom-7 top-0 pointer-events-none">
+   699→            {[25, 50, 75, 100].map((pct) => (
+   700→              <div
+   701→                key={pct}
+   702→                className="absolute w-full border-t border-dashed border-border/40"
+   703→                style={{ bottom: `${pct}%` }}
+   704→              />
+   705→            ))}
+   706→          </div>
+   707→
+   708→          <div className="relative flex h-56 items-end justify-between gap-2 sm:gap-4">
+   709→            {days.map((d, i) => {
+   710→              const heightPct = (d.count / maxCount) * 100;
+   711→              const isToday = i === todayIdx;
+   712→              const barHeight = Math.max(4, heightPct);
+   713→              const fullDate = d.date.toLocaleDateString("en", {
+   714→                weekday: "short",
+   715→                month: "short",
+   716→                day: "numeric",
+   717→              });
+   718→              const shortDate = d.date.toLocaleDateString("en", {
+   719→                month: "short",
+   720→                day: "numeric",
+   721→              });
+   722→              return (
+   723→                <TooltipProvider key={i} delayDuration={100}>
+   724→                  <Tooltip>
+   725→                    <TooltipTrigger asChild>
+   726→                      <div
+   727→                        className="flex flex-1 flex-col items-center gap-2"
+   728→                        onMouseEnter={() => setHoveredBar(i)}
+   729→                        onMouseLeave={() => setHoveredBar(null)}
+   730→                      >
+   731→                        {/* Count pill badge above bar */}
+   732→                        <div className="relative flex w-full flex-1 items-end justify-center">
+   733→                          {/* TODAY pill — sits above the count pill for today's bar */}
+   734→                          {isToday && (
+   735→                            <span className="absolute -top-[3.5rem] z-20 inline-flex items-center justify-center rounded-full border border-primary/40 bg-primary/20 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.16em] text-primary backdrop-blur-sm">
+   736→                              Today
+   737→                            </span>
+   738→                          )}
+   739→                          {d.count > 0 && (
+   740→                            <span
+   741→                              className={cn(
+   742→                                "absolute -top-7 z-10 inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums transition-all duration-150 whitespace-nowrap",
+   743→                                isToday
+   744→                                  ? "bg-primary text-primary-foreground shadow-md shadow-primary/30"
+   745→                                  : "bg-muted text-muted-foreground"
+   746→                              )}
+   747→                            >
+   748→                              {d.count} watched
+   749→                            </span>
+   750→                          )}
+   751→                          <motion.div
+   752→                            initial={{ height: 0 }}
+   753→                            animate={{ height: `${barHeight}%` }}
+   754→                            transition={{
+   755→                              delay: 0.1 + i * 0.06,
+   756→                              type: "spring",
+   757→                              stiffness: 180,
+   758→                              damping: 22,
+   759→                            }}
+   760→                            className={cn(
+   761→                              "w-full max-w-[42px] rounded-md transition-all duration-150",
+   762→                              isToday
+   763→                                ? "bg-primary shadow-md shadow-primary/30"
+   764→                                : "bg-primary/25",
+   765→                              hoveredBar === i && isToday && "shadow-lg shadow-primary/50",
+   766→                              hoveredBar === i && !isToday && "bg-primary/40"
+   767→                            )}
+   768→                          />
+   769→                          {/* Glow effect for today's bar */}
+   770→                          {isToday && (
+   771→                            <div
+   772→                              className="pointer-events-none absolute inset-x-0 bottom-0 h-full max-w-[42px] mx-auto rounded-md opacity-30"
+   773→                              style={{
+   774→                                background:
+   775→                                  "radial-gradient(ellipse at bottom, var(--primary) 0%, transparent 70%)",
+   776→                              }}
+   777→                            />
+   778→                          )}
+   779→                        </div>
+   780→                        {/* Day label below bar — weekday + short date */}
+   781→                        <div className="flex flex-col items-center gap-0.5 text-center">
+   782→                          <span
+   783→                            className={cn(
+   784→                              "text-xs font-bold transition-colors",
+   785→                              isToday ? "text-primary" : "text-muted-foreground"
+   786→                            )}
+   787→                          >
+   788→                            {d.label}
+   789→                          </span>
+   790→                          <span
+   791→                            className={cn(
+   792→                              "text-[9px] tabular-nums",
+   793→                              isToday ? "text-primary/70" : "text-muted-foreground/60"
+   794→                            )}
+   795→                          >
+   796→                            {shortDate}
+   797→                          </span>
+   798→                        </div>
+   799→                        {/* Today indicator */}
+   800→                        {isToday && (
+   801→                          <span className="h-1 w-4 rounded-full bg-primary" />
+   802→                        )}
+   803→                      </div>
+   804→                    </TooltipTrigger>
+   805→                    <TooltipContent
+   806→                      side="top"
+   807→                      className="bg-popover text-popover-foreground border border-border/60 shadow-xl"
+   808→                    >
+   809→                      <p className="text-xs font-semibold text-foreground">
+   810→                        {fullDate}
+   811→                      </p>
+   812→                      <p className="text-[11px] text-muted-foreground">
+   813→                        {d.count} title{d.count !== 1 ? "s" : ""} watched
+   814→                      </p>
+   815→                    </TooltipContent>
+   816→                  </Tooltip>
+   817→                </TooltipProvider>
+   818→              );
+   819→            })}
+   820→          </div>
+   821→        </div>
+   822→      )}
+   823→    </motion.div>
+   824→  );
+   825→}
+   826→
+   827→/* ──────────────────────────── Section 4: Top genres (horizontal bars) ──────────────────────────── */
+   828→
+   829→function TopGenres({
+   830→  watchlist,
+   831→  continueWatching,
+   832→}: {
+   833→  watchlist: { genres: string[] }[];
+   834→  continueWatching: { id: string }[];
+   835→}) {
+   836→  const top = React.useMemo(() => {
+   837→    const counts = computeGenreCounts(watchlist, continueWatching);
+   838→    return Array.from(counts.entries())
+   839→      .sort((a, b) => b[1] - a[1])
+   840→      .slice(0, 5)
+   841→      .map(([genre, count], i) => ({
+   842→        genre,
+   843→        count,
+   844→        color: CHART_COLORS[i % CHART_COLORS.length],
+   845→      }));
+   846→  }, [watchlist, continueWatching]);
+   847→
+   848→  const max = Math.max(1, ...top.map((t) => t.count));
+   849→
+   850→  return (
+   851→    <motion.div
+   852→      variants={itemFade}
+   853→      className="rounded-2xl border border-border/60 bg-card/40 p-5"
+   854→    >
+   855→      <div className="mb-4 flex items-center gap-2">
+   856→        <Trophy className="h-4 w-4 text-primary" />
+   857→        <h2 className="text-sm font-bold uppercase tracking-[0.18em] text-foreground">
+   858→          Top Genres
+   859→        </h2>
+   860→      </div>
+   861→
+   862→      {top.length === 0 ? (
+   863→        <EmptyInline
+   864→          icon={Trophy}
+   865→          title="No top genres yet"
+   866→          desc="Add or watch titles to see which genres you gravitate toward."
+   867→        />
+   868→      ) : (
+   869→        <div className="space-y-3">
+   870→          {top.map((g, i) => (
+   871→            <div key={g.genre} className="flex items-center gap-3">
+   872→              <div className="w-24 shrink-0 truncate text-sm font-semibold text-foreground sm:w-32">
+   873→                <span className="mr-1.5 text-[10px] font-bold tabular-nums text-muted-foreground">
+   874→                  #{i + 1}
+   875→                </span>
+   876→                {g.genre}
+   877→              </div>
+   878→              <div className="relative h-3 flex-1 overflow-hidden rounded-full bg-border/60">
+   879→                <motion.div
+   880→                  initial={{ width: 0 }}
+   881→                  animate={{ width: `${(g.count / max) * 100}%` }}
+   882→                  transition={{
+   883→                    delay: 0.15 + i * 0.08,
+   884→                    type: "spring",
+   885→                    stiffness: 180,
+   886→                    damping: 24,
+   887→                  }}
+   888→                  className="h-full rounded-full"
+   889→                  style={{ background: g.color }}
+   890→                />
+   891→              </div>
+   892→              <div className="w-8 shrink-0 text-right text-sm font-bold tabular-nums text-foreground">
+   893→                {g.count}
+   894→              </div>
+   895→            </div>
+   896→          ))}
+   897→        </div>
+   898→      )}
+   899→    </motion.div>
+   900→  );
+   901→}
+   902→
+   903→/* ──────────────────────────── Section 5: Recently watched timeline ──────────────────────────── */
+   904→
+   905→function RecentTimeline({
+   906→  continueWatching,
+   907→}: {
+   908→  continueWatching: {
+   909→    id: string;
+   910→    title: string;
+   911→    posterPath: string | null;
+   912→    progress: number;
+   913→    season?: number;
+   914→    episode?: number;
+   915→    updatedAt: number;
+   916→  }[];
+   917→}) {
+   918→  const items = React.useMemo(
+   919→    () =>
+   920→      [...continueWatching]
+   921→        .sort((a, b) => b.updatedAt - a.updatedAt)
+   922→        .slice(0, 8),
+   923→    [continueWatching]
+   924→  );
+   925→
+   926→  const openDetail = useNav((s) => s.openDetail);
+   927→
+   928→  return (
+   929→    <motion.div
+   930→      variants={itemFade}
+   931→      className="rounded-2xl border border-border/60 bg-card/40 p-5"
+   932→    >
+   933→      <div className="mb-4 flex items-center gap-2">
+   934→        <ListChecks className="h-4 w-4 text-primary" />
+   935→        <h2 className="text-sm font-bold uppercase tracking-[0.18em] text-foreground">
+   936→          Recently Watched
+   937→        </h2>
+   938→      </div>
+   939→
+   940→      {items.length === 0 ? (
+   941→        <EmptyInline
+   942→          icon={ListChecks}
+   943→          title="No watch history yet"
+   944→          desc="Pick something to watch — your timeline will fill in as you go."
+   945→        />
+   946→      ) : (
+   947→        <ol className="relative ml-2 border-l border-primary/30 pl-6">
+   948→          {items.map((item, i) => (
+   949→            <motion.li
+   950→              key={item.id}
+   951→              initial={{ opacity: 0, x: -8 }}
+   952→              animate={{ opacity: 1, x: 0 }}
+   953→              transition={{ delay: 0.1 + i * 0.05 }}
+   954→              className="relative mb-4 last:mb-0"
+   955→            >
+   956→              {/* gold dot */}
+   957→              <span
+   958→                aria-hidden="true"
+   959→                className="absolute -left-[31px] top-3 flex h-3 w-3 items-center justify-center rounded-full bg-primary ring-2 ring-card"
+   960→              />
+   961→              <button
+   962→                onClick={() => openDetail(item.id)}
+   963→                className="group flex w-full items-center gap-3 rounded-xl border border-border/40 bg-background/40 p-2.5 text-left transition-colors hover:border-primary/40 hover:bg-accent"
+   964→              >
+   965→                <div className="relative h-16 w-11 shrink-0 overflow-hidden rounded">
+   966→                  <SmartImage
+   967→                    src={posterUrl(item.posterPath, "w200")}
+   968→                    alt={item.title}
+   969→                    className="h-full w-full object-cover"
+   970→                  />
+   971→                </div>
+   972→                <div className="min-w-0 flex-1">
+   973→                  <div className="truncate text-sm font-semibold text-foreground">
+   974→                    {item.title}
+   975→                  </div>
+   976→                  <div className="mt-1 text-[11px] text-muted-foreground">
+   977→                    watched {Math.round(item.progress)}% · {timeAgo(item.updatedAt)}
+   978→                    {item.season ? ` · S${item.season}E${item.episode ?? 1}` : ""}
+   979→                  </div>
+   980→                  <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-border">
+   981→                    <div
+   982→                      className="h-full rounded-full bg-primary transition-[width] duration-500"
+   983→                      style={{ width: `${item.progress}%` }}
+   984→                    />
+   985→                  </div>
+   986→                </div>
+   987→              </button>
+   988→            </motion.li>
+   989→          ))}
+   990→        </ol>
+   991→      )}
+   992→    </motion.div>
+   993→  );
+   994→}
+   995→
+   996→/* ──────────────────────────── Section 6: Watchlist vs Watched ──────────────────────────── */
+   997→
+   998→function WatchlistVsWatched({
+   999→  watchlist,
+  1000→  continueWatching,
+  1001→}: {
+  1002→  watchlist: { id: string }[];
+  1003→  continueWatching: { id: string }[];
+  1004→}) {
+  1005→  const { watchedFromList, ratio, message } = React.useMemo(() => {
+  1006→    const watchlistIds = new Set(watchlist.map((t) => t.id));
+  1007→    const watchedIds = new Set(continueWatching.map((w) => w.id));
+  1008→    const watched = Array.from(watchlistIds).filter((id) =>
+  1009→      watchedIds.has(id)
+  1010→    ).length;
+  1011→    const r =
+  1012→      watchlistIds.size === 0 ? 0 : (watched / watchlistIds.size) * 100;
+  1013→    let msg = "Just getting started!";
+  1014→    if (r >= 75) msg = "Almost caught up!";
+  1015→    else if (r >= 50) msg = "Halfway there!";
+  1016→    else if (r >= 25) msg = "Making progress!";
+  1017→    return { watchedFromList: watched, ratio: r, message: msg };
+  1018→  }, [watchlist, continueWatching]);
+  1019→
+  1020→  return (
+  1021→    <motion.div
+  1022→      variants={itemFade}
+  1023→      className="rounded-2xl border border-border/60 bg-card/40 p-5"
+  1024→    >
+  1025→      <div className="mb-4 flex items-center gap-2">
+  1026→        <Scale className="h-4 w-4 text-primary" />
+  1027→        <h2 className="text-sm font-bold uppercase tracking-[0.18em] text-foreground">
+  1028→          Watchlist vs Watched
+  1029→        </h2>
+  1030→      </div>
+  1031→
+  1032→      {watchlist.length === 0 ? (
+  1033→        <EmptyInline
+  1034→          icon={Scale}
+  1035→          title="No watchlist yet"
+  1036→          desc="Bookmark titles to track your progress against your queue — your watchlist is your personal screening room."
+  1037→          action={<EmptyCTAButton label="Browse titles →" view="home" />}
+  1038→        />
+  1039→      ) : (
+  1040→        <div>
+  1041→          <div className="grid grid-cols-2 gap-4">
+  1042→            <div className="rounded-xl border border-border/40 bg-background/40 p-4 text-center">
+  1043→              <div className="text-3xl font-extrabold tabular-nums text-foreground">
+  1044→                <CountUp value={watchlist.length} />
+  1045→              </div>
+  1046→              <div className="mt-1 text-xs font-medium text-muted-foreground">
+  1047→                In Watchlist
+  1048→              </div>
+  1049→            </div>
+  1050→            <div className="rounded-xl border border-primary/30 bg-primary/8 p-4 text-center">
+  1051→              <div className="text-3xl font-extrabold tabular-nums text-primary">
+  1052→                <CountUp value={watchedFromList} />
+  1053→              </div>
+  1054→              <div className="mt-1 text-xs font-medium text-muted-foreground">
+  1055→                Actually Watched
+  1056→              </div>
+  1057→            </div>
+  1058→          </div>
+  1059→
+  1060→          <div className="mt-5">
+  1061→            <div className="mb-2 flex items-center justify-between text-xs">
+  1062→              <span className="font-semibold text-muted-foreground">
+  1063→                You&apos;ve watched{" "}
+  1064→                <span className="font-extrabold text-primary">
+  1065→                  {ratio.toFixed(0)}%
+  1066→                </span>{" "}
+  1067→                of your watchlist
+  1068→              </span>
+  1069→              <span className="inline-flex items-center gap-1 rounded-full bg-primary/12 px-2 py-0.5 font-bold text-primary">
+  1070→                <Sparkles className="h-3 w-3" />
+  1071→                {message}
+  1072→              </span>
+  1073→            </div>
+  1074→            <div className="h-3 w-full overflow-hidden rounded-full bg-border">
+  1075→              <motion.div
+  1076→                initial={{ width: 0 }}
+  1077→                animate={{ width: `${ratio}%` }}
+  1078→                transition={{
+  1079→                  delay: 0.2,
+  1080→                  type: "spring",
+  1081→                  stiffness: 180,
+  1082→                  damping: 24,
+  1083→                }}
+  1084→                className="h-full rounded-full bg-gradient-to-r from-primary/70 to-primary shadow-md shadow-primary/20"
+  1085→              />
+  1086→            </div>
+  1087→          </div>
+  1088→        </div>
+  1089→      )}
+  1090→    </motion.div>
+  1091→  );
+  1092→}
+  1093→
+  1094→/* ──────────────────────────── Section 7: Discovery stats ──────────────────────────── */
+  1095→
+  1096→function DiscoveryStats({
+  1097→  watchlist,
+  1098→  continueWatching,
+  1099→  recentSearches,
+  1100→}: {
+  1101→  watchlist: { id: string; type: "movie" | "tv"; genres: string[] }[];
+  1102→  continueWatching: {
+  1103→    id: string;
+  1104→    type: "movie" | "tv";
+  1105→    progress: number;
+  1106→  }[];
+  1107→  recentSearches: string[];
+  1108→}) {
+  1109→  const { favType, favTypeCount, otherCount, totalMinutes } = React.useMemo(() => {
+  1110→    // Combine unique ids from watchlist + continueWatching
+  1111→    const seen = new Map<string, "movie" | "tv">();
+  1112→    for (const t of watchlist) seen.set(t.id, t.type);
+  1113→    for (const c of continueWatching) {
+  1114→      if (!seen.has(c.id)) seen.set(c.id, c.type);
+  1115→    }
+  1116→    let movies = 0;
+  1117→    let tv = 0;
+  1118→    seen.forEach((ty) => {
+  1119→      if (ty === "movie") movies++;
+  1120→      else tv++;
+  1121→    });
+  1122→    const fav: "movie" | "tv" | "tie" =
+  1123→      movies === tv
+  1124→        ? "tie"
+  1125→        : movies > tv
+  1126→        ? "movie"
+  1127→        : "tv";
+  1128→
+  1129→    // Total time invested (minutes)
+  1130→    // - Movies: runtime × (progress/100) — actual time spent on this movie
+  1131→    // - TV: 45 × episodeCount × 0.25 — assume ~25% of available episodes watched
+  1132→    //   per series in history (full-series estimate would wildly over-count)
+  1133→    let mins = 0;
+  1134→    const countedTv = new Set<string>();
+  1135→    for (const item of continueWatching) {
+  1136→      const title = getTitle(item.id);
+  1137→      if (!title) continue;
+  1138→      if (title.type === "movie") {
+  1139→        const runtime = title.runtime ?? 0;
+  1140→        mins += runtime * (Math.min(100, Math.max(0, item.progress)) / 100);
+  1141→      } else if (!countedTv.has(title.id)) {
+  1142→        countedTv.add(title.id);
+  1143→        const epCount = (title.seasons || []).reduce(
+  1144→          (s, ss) => s + (ss.episodeCount || 0),
+  1145→          0
+  1146→        );
+  1147→        mins += 45 * epCount * 0.25;
+  1148→      }
+  1149→    }
+  1150→    return {
+  1151→      favType: fav,
+  1152→      favTypeCount: Math.max(movies, tv),
+  1153→      otherCount: Math.min(movies, tv),
+  1154→      totalMinutes: mins,
+  1155→    };
+  1156→  }, [watchlist, continueWatching]);
+  1157→
+  1158→  const favTypeLabel =
+  1159→    favType === "movie" ? "Movies" : favType === "tv" ? "TV Series" : "Tied";
+  1160→  const FavIcon = favType === "tv" ? Tv : Film;
+  1161→
+  1162→  return (
+  1163→    <motion.div
+  1164→      variants={itemFade}
+  1165→      className="rounded-2xl border border-border/60 bg-card/40 p-5"
+  1166→    >
+  1167→      <div className="mb-4 flex items-center gap-2">
+  1168→        <Compass className="h-4 w-4 text-primary" />
+  1169→        <h2 className="text-sm font-bold uppercase tracking-[0.18em] text-foreground">
+  1170→          Discovery Stats
+  1171→        </h2>
+  1172→      </div>
+  1173→
+  1174→      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+  1175→        {/* Most searched queries */}
+  1176→        <div className="rounded-xl border border-border/40 bg-background/40 p-4">
+  1177→          <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+  1178→            <Search className="h-3.5 w-3.5 text-primary" />
+  1179→            Recent Searches
+  1180→          </div>
+  1181→          {recentSearches.length === 0 ? (
+  1182→            <div className="flex flex-col items-center gap-3 py-3">
+  1183→              <p className="text-xs text-muted-foreground">
+  1184→                You haven&apos;t searched for anything yet. Try the search bar to discover new titles.
+  1185→              </p>
+  1186→              <EmptyCTAButton label="Search for something →" view="search" />
+  1187→            </div>
+  1188→          ) : (
+  1189→            <div className="flex flex-wrap gap-2">
+  1190→              {recentSearches.map((q, i) => (
+  1191→                <span
+  1192→                  key={q}
+  1193→                  className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-card px-3 py-1 text-xs font-medium text-foreground"
+  1194→                  title={i === 0 ? "Most recent search" : `${i + 1} searches ago`}
+  1195→                >
+  1196→                  {i === 0 && (
+  1197→                    <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+  1198→                  )}
+  1199→                  {q}
+  1200→                </span>
+  1201→              ))}
+  1202→            </div>
+  1203→          )}
+  1204→          <p className="mt-3 text-[10px] text-muted-foreground/70">
+  1205→            Shown newest first · frequency tracking coming soon
+  1206→          </p>
+  1207→        </div>
+  1208→
+  1209→        {/* Favorite type */}
+  1210→        <div className="rounded-xl border border-border/40 bg-background/40 p-4">
+  1211→          <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+  1212→            <FavIcon className="h-3.5 w-3.5 text-primary" />
+  1213→            Favorite Type
+  1214→          </div>
+  1215→          <div className="flex items-center gap-3">
+  1216→            <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary/15 text-primary ring-1 ring-primary/20">
+  1217→              <FavIcon className="h-7 w-7" />
+  1218→            </div>
+  1219→            <div className="min-w-0 flex-1">
+  1220→              <div className="text-2xl font-extrabold text-foreground">
+  1221→                {favTypeLabel}
+  1222→              </div>
+  1223→              <div className="mt-0.5 text-xs text-muted-foreground">
+  1224→                {favType === "tie"
+  1225→                  ? `Even split: ${favTypeCount} each`
+  1226→                  : `${favTypeCount} vs ${otherCount} ${favType === "movie" ? "TV" : "movies"}`}
+  1227→              </div>
+  1228→            </div>
+  1229→          </div>
+  1230→          <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-border">
+  1231→            <div
+  1232→              className="h-full rounded-full bg-primary"
+  1233→              style={{
+  1234→                width: `${
+  1235→                  favType === "tie"
+  1236→                    ? 50
+  1237→                    : (favTypeCount / Math.max(1, favTypeCount + otherCount)) *
+  1238→                      100
+  1239→                }%`,
+  1240→              }}
+  1241→            />
+  1242→          </div>
+  1243→        </div>
+  1244→
+  1245→        {/* Total time invested */}
+  1246→        <div className="rounded-xl border border-border/40 bg-background/40 p-4">
+  1247→          <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+  1248→            <Clock className="h-3.5 w-3.5 text-primary" />
+  1249→            Total Time Invested
+  1250→          </div>
+  1251→          <div className="flex items-end gap-2">
+  1252→            <div className="text-3xl font-extrabold tabular-nums text-foreground">
+  1253→              {formatDuration(totalMinutes)}
+  1254→            </div>
+  1255→          </div>
+  1256→          <p className="mt-2 text-xs text-muted-foreground">
+  1257→            Estimated watch time across {continueWatching.length} title
+  1258→            {continueWatching.length !== 1 ? "s" : ""} in your history.
+  1259→          </p>
+  1260→          <p className="mt-1 text-[10px] text-muted-foreground/70">
+  1261→            Estimate: movie runtime × progress · 45min × TV episodes
+  1262→          </p>
+  1263→        </div>
+  1264→      </div>
+  1265→    </motion.div>
+  1266→  );
+  1267→}
+  1268→
+  1269→/* ──────────────────────────── Empty states ──────────────────────────── */
+  1270→
+  1271→function EmptyInline({
+  1272→  icon: Icon,
+  1273→  title,
+  1274→  desc,
+  1275→  action,
+  1276→}: {
+  1277→  icon: React.ComponentType<{ className?: string }>;
+  1278→  title: string;
+  1279→  desc: string;
+  1280→  action?: React.ReactNode;
+  1281→}) {
+  1282→  return (
+  1283→    <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-primary/25 bg-gradient-to-br from-primary/5 via-card/40 to-card/40 px-6 py-10 text-center">
+  1284→      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/12 text-primary ring-1 ring-primary/20">
+  1285→        <Icon className="h-6 w-6" />
+  1286→      </div>
+  1287→      <div>
+  1288→        <div className="text-sm font-bold text-foreground">{title}</div>
+  1289→        <p className="mt-1 max-w-sm text-xs text-muted-foreground">{desc}</p>
+  1290→      </div>
+  1291→      {action && <div className="mt-1">{action}</div>}
+  1292→    </div>
+  1293→  );
+  1294→}
+  1295→
+  1296→function EmptyStats() {
+  1297→  const setView = useNav((s) => s.setView);
+  1298→  return (
+  1299→    <motion.div
+  1300→      initial={{ opacity: 0, y: 12 }}
+  1301→      animate={{ opacity: 1, y: 0 }}
+  1302→      transition={{ duration: 0.4 }}
+  1303→      className="flex flex-col items-center justify-center gap-5 rounded-2xl border border-dashed border-primary/30 bg-gradient-to-br from-primary/5 via-card to-card px-6 py-20 text-center"
+  1304→    >
+  1305→      <div className="flex h-24 w-24 items-center justify-center rounded-full bg-primary/12 ring-2 ring-primary/30 shadow-lg shadow-primary/10">
+  1306→        <Clapperboard className="h-12 w-12 text-primary" />
+  1307→      </div>
+  1308→      <div className="max-w-md">
+  1309→        <p className="text-xl font-extrabold text-foreground">
+  1310→          Your stats dashboard awaits
+  1311→        </p>
+  1312→        <p className="mt-2 text-sm text-muted-foreground">
+  1313→          Watch a movie, bookmark a show, or search for something new — your statistics will come to life as you explore. The more you use Corsair, the richer your insights become.
+  1314→        </p>
+  1315→      </div>
+  1316→      <div className="flex flex-wrap items-center justify-center gap-3">
+  1317→        <button
+  1318→          onClick={() => setView("home")}
+  1319→          className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/30 transition-all hover:scale-[1.03]"
+  1320→        >
+  1321→          <Compass className="h-4 w-4" /> Browse Catalog
+  1322→        </button>
+  1323→        <button
+  1324→          onClick={() => setView("search")}
+  1325→          className="inline-flex items-center gap-2 rounded-xl border border-border/60 bg-card px-5 py-2.5 text-sm font-bold text-foreground transition-colors hover:bg-accent"
+  1326→        >
+  1327→          <Search className="h-4 w-4 text-primary" /> Search Titles
+  1328→        </button>
+  1329→      </div>
+  1330→    </motion.div>
+  1331→  );
+  1332→}
+  1333→
+  1334→/** Small CTA button used inside EmptyInline sections */
+  1335→function EmptyCTAButton({ label, view }: { label: string; view: "home" | "search" }) {
+  1336→  const setView = useNav((s) => s.setView);
+  1337→  return (
+  1338→    <button
+  1339→      onClick={() => setView(view)}
+  1340→      className="inline-flex items-center gap-1.5 rounded-lg bg-primary/12 px-3 py-1.5 text-xs font-bold text-primary ring-1 ring-primary/20 transition-all hover:bg-primary/20 hover:shadow-md hover:shadow-primary/10"
+  1341→    >
+  1342→      {label}
+  1343→    </button>
+  1344→  );
+  1345→}
+  1346→

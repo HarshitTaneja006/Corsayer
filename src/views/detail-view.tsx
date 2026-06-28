@@ -4,8 +4,8 @@ import * as React from "react";
 import { motion } from "framer-motion";
 import {
   ArrowLeft, ArrowRight, Play, Star, Plus, Check, Calendar, Clock, Film, Tv,
-  Server, Shield, Loader2, Download, AlertCircle, ListVideo, ChevronDown,
-  Share2, Globe, Users, Zap, X, SkipForward,
+  Server, Shield, Loader2, Download, AlertCircle, ChevronDown,
+  Share2, Globe, Zap, X, SkipForward,
 } from "lucide-react";
 import { useNav, useApp } from "@/lib/store";
 import { getTitle, similarTitles, fansAlsoWatched, backdropUrl, posterUrl, profileUrl } from "@/lib/catalog";
@@ -16,6 +16,9 @@ import { PosterCard } from "@/components/poster-card";
 import { ContentRail } from "@/components/content-rail";
 import { VideoPlayer } from "@/components/video-player";
 import { SourceHealthBadge } from "@/components/source-health-badge";
+import { NowPlayingCard, type NowPlayingEpisode } from "@/components/now-playing-card";
+import { EpisodeListPanel, type EpisodeListItem } from "@/components/episode-list-panel";
+import { RecentlyUsedServers } from "@/components/recently-used-servers";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { getTMDBDetails, isLiveMode } from "@/lib/tmdb";
@@ -42,6 +45,15 @@ export function DetailView() {
   // User dismissed the timeout overlay (clicks the small "x"). Reset on
   // source/title change.
   const [overlayDismissed, setOverlayDismissed] = React.useState(false);
+
+  // ─── NowPlayingCard state ───
+  // `isPlaying` is inferred: for native-hls the VideoPlayer fires onProgress
+  // when actively playing; for iframe sources we assume autoplay is on and
+  // mark as playing once the iframe reports loaded. We can't truly pause the
+  // iframe player from outside, so the toggle is a UI affordance + scroll-to.
+  const [isPlaying, setIsPlaying] = React.useState(false);
+  const [watchProgress, setWatchProgress] = React.useState(0);
+  const lastProgressTickRef = React.useRef<number>(0);
 
   // ─── TMDB Live Mode state ───
   const [liveTitle, setLiveTitle] = React.useState<Title | null>(null);
@@ -85,6 +97,7 @@ export function DetailView() {
 
   const toggleWatchlist = useApp((s) => s.toggleWatchlist);
   const isInWatchlist = useApp((s) => s.watchlist.some((x) => x.id === (catalogTitle?.id ?? "")));
+  const recordServerUsage = useApp((s) => s.recordServerUsage);
   const recordWatch = useApp((s) => s.recordWatch);
   const autoplayNext = useApp((s) => s.sourcePrefs.autoplayNext);
   const defaultQuality = useApp((s) => s.sourcePrefs.defaultQuality);
@@ -100,7 +113,24 @@ export function DetailView() {
     setIframeLoaded(false);
     setIframeTimeout(false);
     setOverlayDismissed(false);
+    setIsPlaying(false);
+    setWatchProgress(0);
+    lastProgressTickRef.current = 0;
   }, [detailId, defaultSourceKey]);
+
+  // When iframe reports loaded → assume autoplay is on (iframe sources auto-play).
+  React.useEffect(() => {
+    if (iframeLoaded && sourceKey !== "native-hls") {
+      setIsPlaying(true);
+    }
+  }, [iframeLoaded, sourceKey]);
+
+  // Reset on source / episode change.
+  React.useEffect(() => {
+    setIsPlaying(false);
+    setWatchProgress(0);
+    lastProgressTickRef.current = 0;
+  }, [sourceKey, season, episode]);
 
   // Iframe timeout fallback (15s) — fires regardless of whether the iframe
   // fired onLoad, because in restricted environments the embed provider
@@ -199,6 +229,8 @@ export function DetailView() {
       source: sourceKey,
       updatedAt: Date.now(),
     });
+    // Track recently-used server for this title (max 3, most-recent-first).
+    recordServerUsage(title.id, sourceKey);
   };
 
   const handleShare = async () => {
@@ -385,7 +417,7 @@ export function DetailView() {
             </div>
 
             <h1
-              className="text-balance text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl lg:text-5xl"
+              className="text-balance text-4xl font-black tracking-tight text-foreground md:text-5xl lg:text-6xl"
               style={{
                 textShadow: [
                   "0 2px 4px oklch(0 0 0 / 80%)",
@@ -441,38 +473,46 @@ export function DetailView() {
               ))}
             </div>
 
-            <p className="mt-4 line-clamp-4 max-w-2xl text-sm leading-relaxed text-foreground/90 sm:text-base">
+            <p className="mt-4 line-clamp-5 max-w-2xl text-base leading-relaxed text-foreground/95 md:text-lg first-letter:float-left first-letter:mr-2 first-letter:leading-none first-letter:text-5xl first-letter:font-black first-letter:text-primary">
               {title.overview}
             </p>
 
-            <div className="mt-5 flex flex-wrap items-center gap-3">
+            <div className="mt-6 flex flex-wrap items-center gap-3">
               <button
                 onClick={() => {
                   handlePlay();
+                  setIsPlaying(true);
                   document.getElementById("player-section")?.scrollIntoView({ behavior: "smooth", block: "center" });
                 }}
-                className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/30 transition-all hover:scale-[1.03] hover:bg-primary/90"
+                className="detail-action-btn inline-flex h-12 items-center gap-2 rounded-xl bg-primary px-6 text-base font-bold text-primary-foreground shadow-lg shadow-primary/30 transition-all hover:scale-[1.03] hover:bg-primary/90 hover:shadow-[0_0_20px_oklch(0.83_0.14_95/30%)]"
               >
-                <Play className="h-4 w-4 fill-primary-foreground" /> Play Now
+                <Play className="h-5 w-5 fill-primary-foreground" /> Play Now
               </button>
               <button
                 onClick={() => toggleWatchlist(title)}
                 className={cn(
-                  "inline-flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold transition-all",
+                  "detail-action-btn inline-flex h-12 items-center gap-2 rounded-xl border px-5 text-base font-semibold transition-all",
                   isInWatchlist
-                    ? "border-primary/40 bg-primary/10 text-primary"
-                    : "border-border/60 bg-card/60 text-foreground hover:bg-accent"
+                    ? "border-primary/40 bg-primary/10 text-primary hover:shadow-[0_0_18px_oklch(0.83_0.14_95/25%)]"
+                    : "border-border/60 bg-card/60 text-foreground hover:bg-accent hover:border-primary/40"
                 )}
               >
-                {isInWatchlist ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                {isInWatchlist ? <Check className="h-5 w-5" /> : <Plus className="h-5 w-5" />}
                 {isInWatchlist ? "In Watchlist" : "Watchlist"}
+              </button>
+              <button
+                onClick={handleShare}
+                className="detail-action-btn inline-flex h-12 items-center gap-2 rounded-xl border border-border/60 bg-card/60 px-5 text-base font-semibold text-foreground transition-all hover:bg-accent hover:border-primary/40"
+                aria-label="Share link"
+              >
+                <Share2 className="h-5 w-5" /> Share
               </button>
               {sourceKey === "native-hls" && (
                 <button
                   onClick={() => toast.info("Download initiated via debrid")}
-                  className="inline-flex items-center gap-2 rounded-xl border border-border/60 bg-card/60 px-4 py-3 text-sm font-semibold text-foreground transition-all hover:bg-accent"
+                  className="detail-action-btn inline-flex h-12 items-center gap-2 rounded-xl border border-border/60 bg-card/60 px-5 text-base font-semibold text-foreground transition-all hover:bg-accent hover:border-primary/40"
                 >
-                  <Download className="h-4 w-4" /> Download
+                  <Download className="h-5 w-5" /> Download
                 </button>
               )}
             </div>
@@ -481,40 +521,54 @@ export function DetailView() {
 
         {/* Player section */}
         <div id="player-section" className="mt-10 scroll-mt-24">
-          <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="flex items-center gap-2 text-lg font-bold">
-                <Play className="h-5 w-5 text-primary" /> Now Playing
-                {title.type === "tv" && (
-                  <span className="text-sm font-normal text-muted-foreground">
-                    · S{season} E{episode}
-                  </span>
-                )}
-              </h2>
-              {/* Meta strip: title · year · runtime/seasons · rating */}
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                <span className="font-bold text-foreground">{title.title}</span>
-                <span aria-hidden="true" className="text-muted-foreground/50">·</span>
-                <span className="inline-flex items-center gap-1">
-                  <Calendar className="h-3 w-3" /> {title.year}
-                </span>
-                <span aria-hidden="true" className="text-muted-foreground/50">·</span>
-                <span className="inline-flex items-center gap-1">
-                  {title.type === "tv" ? <Tv className="h-3 w-3" /> : <Film className="h-3 w-3" />}
-                  {title.type === "tv"
-                    ? `${title.seasons?.length ?? 0} season${(title.seasons?.length ?? 0) === 1 ? "" : "s"}`
-                    : title.runtime
-                      ? `${title.runtime}m`
-                      : "—"}
-                </span>
-                <span aria-hidden="true" className="text-muted-foreground/50">·</span>
-                <span className="inline-flex items-center gap-1 font-semibold text-primary">
-                  <Star className="h-3 w-3 fill-primary" /> {title.voteAverage.toFixed(1)}
-                </span>
-              </div>
-            </div>
+          {/* Now Playing card — replaces the plain text header. Glassmorphism
+              with gold accent left-border + bottom progress bar. */}
+          <NowPlayingCard
+            title={title}
+            currentEpisode={
+              title.type === "tv"
+                ? ({
+                    season,
+                    episode,
+                    name: currentEpisodeName(title, season, episode),
+                    runtime: title.runtime ?? undefined,
+                  } as NowPlayingEpisode)
+                : undefined
+            }
+            nextEpisode={
+              title.type === "tv"
+                ? (() => {
+                    const next = nextEpisode(title, season, episode);
+                    if (!next) return undefined;
+                    return {
+                      season: next.season,
+                      episode: next.episode,
+                      name: currentEpisodeName(title, next.season, next.episode),
+                    };
+                  })()
+                : undefined
+            }
+            isPlaying={isPlaying}
+            watchProgress={watchProgress}
+            isInWatchlist={isInWatchlist}
+            onPlayPause={() => {
+              // Toggle UI state. For iframe sources we can't truly pause from
+              // outside, but we scroll the player into view + flip the icon.
+              // For native-hls the underlying <video> keeps playing unless the
+              // user uses the in-player controls — this is a known limitation.
+              setIsPlaying((p) => !p);
+              if (!isPlaying) {
+                handlePlay();
+                document.getElementById("player-surface")?.scrollIntoView({ behavior: "smooth", block: "center" });
+              }
+            }}
+            onAddToWatchlist={() => toggleWatchlist(title)}
+            onShare={handleShare}
+          />
 
-            {/* Source selector */}
+          {/* Source selector row */}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <SectionHeading icon={<Server className="h-3.5 w-3.5" />}>Streaming Source</SectionHeading>
             <div className="relative">
               <button
                 onClick={() => setShowSourceMenu((s) => !s)}
@@ -533,54 +587,46 @@ export function DetailView() {
                       Streaming Servers
                     </div>
                     <div className="max-h-80 overflow-y-auto p-1.5">
-                      {STREAM_SOURCES.map((s) => {
-                        const isActive = s.key === sourceKey;
-                        const isDefault = s.key === defaultSourceKey;
-                        return (
-                          <button
-                            key={s.key}
-                            onClick={() => {
-                              setSourceKey(s.key);
-                              setShowSourceMenu(false);
-                              setIframeError(false);
-                              setIframeLoaded(false);
-                              setIframeTimeout(false);
-                              setOverlayDismissed(false);
-                            }}
-                            className={cn(
-                              "source-card flex w-full items-start gap-3 rounded-lg border p-2.5 text-left",
-                              isActive
-                                ? "border-primary/40 bg-primary/12"
-                                : "border-transparent hover:border-primary/30 hover:bg-accent"
-                            )}
-                          >
-                            <div className={cn(
-                              "mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
-                              s.resilient ? "bg-emerald-500/15 text-emerald-400" : "bg-primary/12 text-primary"
-                            )}>
-                              {s.resilient ? <Zap className="h-4 w-4" /> : <Server className="h-4 w-4" />}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="text-sm font-semibold text-foreground">{s.label}</span>
-                                {isDefault && (
-                                  <span className="rounded bg-primary px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-primary-foreground">
-                                    Default
-                                  </span>
-                                )}
-                                {s.resilient && (
-                                  <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-400">
-                                    Resilient
-                                  </span>
-                                )}
-                                <SourceHealthBadge sourceKey={s.key} />
-                              </div>
-                              <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{s.description}</p>
-                            </div>
-                            {isActive && <Check className="mt-1 h-4 w-4 shrink-0 text-primary" />}
-                          </button>
-                        );
-                      })}
+                      {/* Group: Embed Sources */}
+                      <div className="px-1.5 pb-1 pt-1.5 text-[9px] font-bold uppercase tracking-[0.18em] text-muted-foreground/70">
+                        Embed Sources
+                      </div>
+                      {STREAM_SOURCES.filter((s) => !s.resilient).map((s) => (
+                        <SourceOption
+                          key={s.key}
+                          s={s}
+                          isActive={s.key === sourceKey}
+                          isDefault={s.key === defaultSourceKey}
+                          onSelect={() => {
+                            setSourceKey(s.key);
+                            setShowSourceMenu(false);
+                            setIframeError(false);
+                            setIframeLoaded(false);
+                            setIframeTimeout(false);
+                            setOverlayDismissed(false);
+                          }}
+                        />
+                      ))}
+                      {/* Group: Native (Resilient) */}
+                      <div className="px-1.5 pb-1 pt-3 text-[9px] font-bold uppercase tracking-[0.18em] text-muted-foreground/70">
+                        Native (Resilient)
+                      </div>
+                      {STREAM_SOURCES.filter((s) => s.resilient).map((s) => (
+                        <SourceOption
+                          key={s.key}
+                          s={s}
+                          isActive={s.key === sourceKey}
+                          isDefault={s.key === defaultSourceKey}
+                          onSelect={() => {
+                            setSourceKey(s.key);
+                            setShowSourceMenu(false);
+                            setIframeError(false);
+                            setIframeLoaded(false);
+                            setIframeTimeout(false);
+                            setOverlayDismissed(false);
+                          }}
+                        />
+                      ))}
                     </div>
                     <div className="border-t border-border/60 px-3 py-2 text-[11px] text-muted-foreground">
                       Embed providers serve an iframe. <span className="text-emerald-400">Native HLS</span> resolves a direct stream via your debrid/scraper — no ads.
@@ -591,19 +637,28 @@ export function DetailView() {
             </div>
           </div>
 
-          {/* Episode selector for TV */}
-          {title.type === "tv" && title.seasons && (
-            <EpisodeSelector
-              title={title}
-              season={season}
-              episode={episode}
-              onSeason={setSeason}
-              onEpisode={setEpisode}
+          {/* Recently-used servers for this title (auto-hides when empty) */}
+          <div className="mt-2">
+            <RecentlyUsedServers
+              titleId={title.id}
+              currentServerKey={sourceKey}
+              onSelect={(key) => {
+                setSourceKey(key as StreamSourceKey);
+                setShowSourceMenu(false);
+                setIframeError(false);
+                setIframeLoaded(false);
+                setIframeTimeout(false);
+                setOverlayDismissed(false);
+                recordServerUsage(title.id, key);
+              }}
             />
-          )}
+          </div>
 
-          {/* Player surface — gradient frame (olive-gold/20) + rounded corners */}
-          <div className="frame-gold overflow-hidden rounded-2xl bg-black shadow-2xl shadow-black/50">
+          {/* Player surface — gradient frame (olive-gold/20) + rounded corners.
+              The NowPlayingCard above already shows episode/title info, so we
+              don't need a separate episode selector above the player. The full
+              EpisodeListPanel appears below the player for TV titles. */}
+          <div id="player-surface" className="frame-gold mt-4 overflow-hidden rounded-2xl bg-black shadow-2xl shadow-black/50">
             {sourceKey === "native-hls" ? (
               <div className="relative aspect-video w-full">
                 {resolving ? (
@@ -625,6 +680,10 @@ export function DetailView() {
                     subtitles={[]}
                     skipIntro={skipIntroPref && title.type === "tv" ? true : undefined}
                     onProgress={(pct) => {
+                      // Track playback state — onProgress fires while playing.
+                      setIsPlaying(true);
+                      lastProgressTickRef.current = Date.now();
+                      setWatchProgress(pct / 100);
                       if (pct > 5) recordWatch({
                         id: title.id, title: title.title, posterPath: title.posterPath,
                         backdropPath: title.backdropPath, type: title.type, year: title.year,
@@ -725,7 +784,7 @@ export function DetailView() {
           </div>
 
           {/* Source info banner */}
-          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-border/60 bg-card/40 p-3 text-xs text-muted-foreground">
+          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-card/60 p-3 text-xs text-muted-foreground backdrop-blur-sm">
             <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
               <Server className="h-3.5 w-3.5 text-primary" /> {source.label}
             </span>
@@ -737,27 +796,56 @@ export function DetailView() {
               </span>
             )}
           </div>
+
+          {/* Episode list panel (TV only) — replaces the simple EpisodeSelector.
+              Appears below the player so users can browse all episodes of the
+              current season while the player keeps playing. */}
+          {title.type === "tv" && title.seasons && title.seasons.length > 0 && (
+            <EpisodeListPanel
+              title={title}
+              currentSeason={season}
+              currentEpisode={episode}
+              episodes={buildEpisodeList(title, season)}
+              seasons={(title.seasons ?? []).map((s) => ({
+                season: s.seasonNumber,
+                name: s.name,
+                episodeCount: s.episodeCount,
+              }))}
+              onSelectEpisode={(s, e) => {
+                if (s !== season) setSeason(s);
+                setEpisode(e);
+                document.getElementById("player-surface")?.scrollIntoView({ behavior: "smooth", block: "center" });
+              }}
+              onSelectSeason={(s) => {
+                setSeason(s);
+                setEpisode(1);
+              }}
+            />
+          )}
         </div>
 
-        {/* Metadata grid — glassmorphism effect */}
-        <div className="mt-10 grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
-          <MetaCard label="Status" value={title.status || "—"} />
-          <MetaCard label={title.type === "tv" ? "Seasons" : "Runtime"} value={title.type === "tv" ? `${title.seasons?.length ?? 0} season(s)` : title.runtime ? `${title.runtime} min` : "—"} />
-          <MetaCard label="Director / Creator" value={title.director || (title.type === "tv" ? "Various" : "—")} />
-          <MetaCard label="Language" value="English" icon={<Globe className="h-3.5 w-3.5" />} />
-          <MetaCard
-            label="Rating"
-            value={`${title.voteAverage.toFixed(1)} / 10`}
-            subtitle={`${title.voteCount.toLocaleString()} votes`}
-            icon={<Star className="h-3.5 w-3.5 fill-primary text-primary" />}
-          />
-          <MetaCard
-            label="Share"
-            value="Copy link"
-            hint="Click to copy"
-            onClick={handleShare}
-            icon={<Share2 className="h-3.5 w-3.5" />}
-          />
+        {/* Metadata grid — glassmorphism effect (enhanced contrast) */}
+        <div className="mt-10">
+          <SectionHeading icon={<Star className="h-3.5 w-3.5" />}>Quick Facts</SectionHeading>
+          <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
+            <MetaCard label="Status" value={title.status || "—"} />
+            <MetaCard label={title.type === "tv" ? "Seasons" : "Runtime"} value={title.type === "tv" ? `${title.seasons?.length ?? 0} season(s)` : title.runtime ? `${title.runtime} min` : "—"} />
+            <MetaCard label="Director / Creator" value={title.director || (title.type === "tv" ? "Various" : "—")} />
+            <MetaCard label="Language" value="English" icon={<Globe className="h-3.5 w-3.5" />} />
+            <MetaCard
+              label="Rating"
+              value={`${title.voteAverage.toFixed(1)} / 10`}
+              subtitle={`${title.voteCount.toLocaleString()} votes`}
+              icon={<Star className="h-3.5 w-3.5 fill-primary text-primary" />}
+            />
+            <MetaCard
+              label="Share"
+              value="Copy link"
+              hint="Click to copy"
+              onClick={handleShare}
+              icon={<Share2 className="h-3.5 w-3.5" />}
+            />
+          </div>
         </div>
 
         {/* Cast section */}
@@ -811,16 +899,16 @@ function MetaCard({ label, value, subtitle, icon, hint, onClick }: {
     <Comp
       onClick={onClick}
       className={cn(
-        "group/meta relative flex flex-col overflow-hidden rounded-xl border border-white/5 bg-card/60 p-4 text-left backdrop-blur-sm transition-all duration-200",
-        isClickable &&
-          "cursor-pointer hover:border-primary/40 hover:bg-accent hover:shadow-[0_0_0_1px_oklch(0.83_0.14_95/40%),0_4px_16px_oklch(0.83_0.14_95/15%)]"
+        "group/meta relative flex flex-col overflow-hidden rounded-xl border border-white/10 bg-card/80 p-4 text-left backdrop-blur-sm transition-all duration-200",
+        "hover:border-primary/40 hover:shadow-[0_0_0_1px_oklch(0.83_0.14_95/40%),0_4px_16px_oklch(0.83_0.14_95/12%)]",
+        isClickable && "cursor-pointer hover:bg-accent"
       )}
     >
-      <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+      <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-primary/80">
         {icon}
         {label}
       </div>
-      <div className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-foreground">
+      <div className="mt-1.5 flex items-center gap-1.5 text-sm font-bold text-foreground">
         <span className="truncate">{value}</span>
         {/* Slide-in arrow on hover for clickable cards */}
         {isClickable && (
@@ -836,6 +924,86 @@ function MetaCard({ label, value, subtitle, icon, hint, onClick }: {
         </div>
       )}
     </Comp>
+  );
+}
+
+/**
+ * SectionHeading — consistent uppercase + tracking + bottom-border style for
+ * inline section headers in the detail view. (Note: ContentRail renders its
+ * own header, so this is only used for sections we render directly.)
+ */
+function SectionHeading({
+  children,
+  icon,
+  className,
+}: {
+  children: React.ReactNode;
+  icon?: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn("flex items-center gap-2 border-b border-white/5 pb-2 mb-3", className)}>
+      <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-primary shadow-[0_0_6px_oklch(0.83_0.14_95/60%)]" />
+      {icon && <span className="text-primary/80">{icon}</span>}
+      <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-primary/80">
+        {children}
+      </h2>
+    </div>
+  );
+}
+
+/**
+ * SourceOption — single server row in the source selector dropdown. Renders
+ * the source icon, label, badges (Recommended / Resilient / Default / health)
+ * and an active-state check mark. Factored out so the parent can render two
+ * groups (Embed Sources + Native Resilient) with the same row component.
+ */
+function SourceOption({
+  s,
+  isActive,
+  isDefault,
+  onSelect,
+}: {
+  s: { key: StreamSourceKey; label: string; description: string; resilient?: boolean };
+  isActive: boolean;
+  isDefault: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      onClick={onSelect}
+      className={cn(
+        "source-card flex w-full items-start gap-3 rounded-lg border p-2.5 text-left",
+        isActive
+          ? "border-primary/40 bg-primary/12"
+          : "border-transparent hover:border-primary/30 hover:bg-accent"
+      )}
+    >
+      <div className={cn(
+        "mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
+        s.resilient ? "bg-emerald-500/15 text-emerald-400" : "bg-primary/12 text-primary"
+      )}>
+        {s.resilient ? <Zap className="h-4 w-4" /> : <Server className="h-4 w-4" />}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-sm font-semibold text-foreground">{s.label}</span>
+          {isDefault && (
+            <span className="rounded-full bg-primary px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-primary-foreground shadow-[0_0_8px_oklch(0.83_0.14_95/35%)]">
+              Recommended
+            </span>
+          )}
+          {s.resilient && (
+            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-400">
+              Resilient
+            </span>
+          )}
+          <SourceHealthBadge sourceKey={s.key} />
+        </div>
+        <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{s.description}</p>
+      </div>
+      {isActive && <Check className="mt-1 h-4 w-4 shrink-0 text-primary" />}
+    </button>
   );
 }
 
@@ -855,26 +1023,28 @@ function CastCard({ member, index }: { member: CastMember; index: number }) {
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-40px" }}
       transition={{ duration: 0.4, delay: Math.min(index * 0.05, 0.3) }}
-      className="group w-32 shrink-0 sm:w-36"
+      className="group w-36 shrink-0 sm:w-40"
     >
-      <div className="cast-card-hover flex flex-col items-center gap-2.5 rounded-xl border border-border/60 bg-card/40 p-3.5 backdrop-blur-sm group-hover:border-primary/50 group-hover:bg-card/60">
+      <div className="cast-card-hover flex flex-col items-center gap-3 rounded-xl border border-white/10 bg-card/70 p-4 backdrop-blur-sm transition-all duration-200 group-hover:border-primary/50 group-hover:bg-card/90 group-hover:shadow-[0_0_18px_oklch(0.83_0.14_95/12%)]">
         {member.profilePath ? (
           <SmartImage
             src={profileUrl(member.profilePath)}
             alt={member.name}
-            className="h-24 w-24 rounded-full object-cover ring-2 ring-transparent transition-shadow group-hover:ring-primary/60"
+            className="h-28 w-24 rounded-lg object-cover ring-2 ring-transparent transition-shadow group-hover:ring-primary/60"
           />
         ) : (
           <div
-            className="flex h-24 w-24 items-center justify-center rounded-full text-xl font-bold text-white ring-2 ring-transparent transition-shadow group-hover:ring-primary/60"
+            className="flex h-28 w-24 items-center justify-center rounded-lg text-xl font-bold text-white ring-2 ring-transparent transition-shadow group-hover:ring-primary/60"
             style={{ background: `hsl(${hue}, 40%, 35%)` }}
           >
             {initials}
           </div>
         )}
         <div className="text-center">
-          <div className="line-clamp-1 text-xs font-bold text-foreground">{member.name}</div>
-          <div className="line-clamp-1 text-[10px] italic text-muted-foreground">{member.character}</div>
+          <div className="line-clamp-1 text-sm font-bold text-foreground">{member.name}</div>
+          <div className="mt-0.5 line-clamp-1 text-[11px] italic font-medium text-primary/90">
+            {member.character}
+          </div>
         </div>
       </div>
     </motion.div>
@@ -953,51 +1123,50 @@ function StreamUnavailableOverlay({
   );
 }
 
-function EpisodeSelector({
-  title, season, episode, onSeason, onEpisode,
-}: {
-  title: Title; season: number; episode: number;
-  onSeason: (n: number) => void; onEpisode: (n: number) => void;
-}) {
-  const seasons = title.seasons ?? [];
-  const currentSeason = seasons.find((s) => s.seasonNumber === season) ?? seasons[0];
-  const epCount = currentSeason?.episodeCount ?? 10;
-  return (
-    <div className="mb-4 flex flex-col gap-3 rounded-xl border border-border/60 bg-card/40 p-3 sm:flex-row sm:items-center">
-      <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-        <ListVideo className="h-4 w-4 text-primary" /> Episodes
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <select
-          value={season}
-          onChange={(e) => { onSeason(Number(e.target.value)); onEpisode(1); }}
-          className="rounded-lg border border-border/60 bg-background px-3 py-1.5 text-sm text-foreground focus:border-primary/50 focus:outline-none"
-        >
-          {seasons.map((s) => (
-            <option key={s.seasonNumber} value={s.seasonNumber}>
-              {s.name} ({s.episodeCount} ep)
-            </option>
-          ))}
-        </select>
-        <div className="flex max-w-xs flex-wrap gap-1">
-          {Array.from({ length: Math.min(epCount, 30) }, (_, i) => i + 1).map((ep) => (
-            <button
-              key={ep}
-              onClick={() => onEpisode(ep)}
-              className={cn(
-                "h-8 w-8 rounded-md text-xs font-semibold transition-colors",
-                ep === episode
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-accent text-muted-foreground hover:bg-accent/80 hover:text-foreground"
-              )}
-            >
-              {ep}
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
+/**
+ * currentEpisodeName — synthesize a human-readable episode label. The catalog
+ * only stores per-season `episodeCount` (no per-episode titles), so we fall
+ * back to "Episode N" — except for the first episode of the first season of
+ * a series, which we label "Pilot" as is conventional.
+ */
+function currentEpisodeName(title: Title, seasonNumber: number, episodeNumber: number): string {
+  if (seasonNumber === 1 && episodeNumber === 1) return "Pilot";
+  return `Episode ${episodeNumber}`;
+}
+
+/**
+ * buildEpisodeList — construct an array of EpisodeListItem entries for a
+ * given season, using the catalog's `episodeCount` and synthesizing air
+ * dates by distributing weekly from the season's `airDate`. Per-episode
+ * runtime is the title's runtime (typical TV episode runtime for the series).
+ */
+function buildEpisodeList(title: Title, seasonNumber: number): EpisodeListItem[] {
+  const season = title.seasons?.find((s) => s.seasonNumber === seasonNumber);
+  if (!season) return [];
+  const count = season.episodeCount;
+  const runtime = title.runtime ?? undefined;
+
+  // Distribute air dates weekly from the season's airDate.
+  const baseDate = season.airDate ? new Date(season.airDate) : null;
+  const isValidBase = baseDate && !isNaN(baseDate.getTime());
+
+  return Array.from({ length: count }, (_, i) => {
+    const ep = i + 1;
+    let airDate: string | undefined;
+    if (isValidBase && baseDate) {
+      const d = new Date(baseDate);
+      d.setDate(d.getDate() + i * 7);
+      airDate = d.toISOString().slice(0, 10);
+    }
+    return {
+      episode: ep,
+      name: currentEpisodeName(title, seasonNumber, ep),
+      overview: undefined,
+      runtime,
+      airDate,
+      stillPath: undefined,
+    } satisfies EpisodeListItem;
+  });
 }
 
 /**

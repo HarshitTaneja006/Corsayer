@@ -1,0 +1,963 @@
+     1→"use client";
+     2→
+     3→import * as React from "react";
+     4→import {
+     5→  Settings, Palette, Database, Trash2, Sun, Moon, Info,
+     6→  PlayCircle, Bell, Download, RotateCcw, HardDrive, User, Pencil, Check,
+     7→  CloudUpload, Loader2, BellRing, BellOff, Send,
+     8→  KeyRound, Zap, ExternalLink, Eye, EyeOff, ChevronDown,
+     9→} from "lucide-react";
+    10→import { useTheme } from "@/components/theme-provider";
+    11→import { useApp } from "@/lib/store";
+    12→import { isLiveMode, invalidateLiveModeCache } from "@/lib/tmdb";
+    13→import { toast } from "sonner";
+    14→import { cn } from "@/lib/utils";
+    15→import {
+    16→  getNotificationPermission,
+    17→  requestNotificationPermission,
+    18→  notifyTest,
+    19→  notificationsSupported,
+    20→} from "@/lib/notifications";
+    21→
+    22→const QUALITY_OPTIONS = [
+    23→  { value: "auto", label: "Auto" },
+    24→  { value: "4k", label: "4K" },
+    25→  { value: "1080p", label: "1080p" },
+    26→  { value: "720p", label: "720p" },
+    27→  { value: "480p", label: "480p" },
+    28→] as const;
+    29→
+    30→const SUBTITLE_OPTIONS = [
+    31→  { value: "off", label: "Off" },
+    32→  { value: "en", label: "English" },
+    33→  { value: "es", label: "Spanish" },
+    34→  { value: "fr", label: "French" },
+    35→  { value: "de", label: "German" },
+    36→  { value: "ja", label: "Japanese" },
+    37→  { value: "ko", label: "Korean" },
+    38→] as const;
+    39→
+    40→export function SettingsView() {
+    41→  const { theme, setTheme } = useTheme();
+    42→  const watchlist = useApp((s) => s.watchlist);
+    43→  const continueWatching = useApp((s) => s.continueWatching);
+    44→  const sourcePrefs = useApp((s) => s.sourcePrefs);
+    45→  const setSourcePref = useApp((s) => s.setSourcePref);
+    46→  const clearHistory = useApp((s) => s.clearHistory);
+    47→  const syncFromServer = useApp((s) => s.syncFromServer);
+    48→  const displayName = useApp((s) => s.displayName);
+    49→  const setDisplayName = useApp((s) => s.setDisplayName);
+    50→  const memberSince = useApp((s) => s.memberSince);
+    51→
+    52→  // Local editing state for the display name.
+    53→  const [editingName, setEditingName] = React.useState(false);
+    54→  const [nameDraft, setNameDraft] = React.useState(displayName);
+    55→  const [syncing, setSyncing] = React.useState(false);
+    56→  React.useEffect(() => setNameDraft(displayName), [displayName]);
+    57→
+    58→  // Browser Notifications permission state — tracked in component state so the
+    59→  // UI re-renders immediately after the user grants/blocks permission.
+    60→  const [notifPerm, setNotifPerm] = React.useState<NotificationPermission>("default");
+    61→  const [notifSupported] = React.useState<boolean>(() => notificationsSupported());
+    62→  const [requestingPerm, setRequestingPerm] = React.useState(false);
+    63→
+    64→  React.useEffect(() => {
+    65→    // Initial read happens after mount (client-only API).
+    66→    setNotifPerm(getNotificationPermission());
+    67→  }, []);
+    68→
+    69→  const handleEnableNotifications = async () => {
+    70→    setRequestingPerm(true);
+    71→    try {
+    72→      const result = await requestNotificationPermission();
+    73→      setNotifPerm(result);
+    74→      if (result === "granted") {
+    75→        toast.success("Notifications enabled — you'll see alerts here");
+    76→      } else if (result === "denied") {
+    77→        toast.error("Notifications were blocked. Update site permissions to enable.");
+    78→      } else {
+    79→        toast.info("No choice yet — you can enable notifications later.");
+    80→      }
+    81→    } finally {
+    82→      setRequestingPerm(false);
+    83→    }
+    84→  };
+    85→
+    86→  const handleTestNotification = () => {
+    87→    const ok = notifyTest();
+    88→    if (!ok) {
+    89→      toast.error("Notifications aren't enabled. Click “Enable” first.");
+    90→    } else {
+    91→      toast.success("Test notification sent");
+    92→    }
+    93→  };
+    94→
+    95→  // Debounced "Saved" toast for sourcePref changes — fires when the
+    96→  // serialized prefs change but not on the very first render.
+    97→  const firstRun = React.useRef(true);
+    98→  const serialized = JSON.stringify(sourcePrefs);
+    99→  React.useEffect(() => {
+   100→    if (firstRun.current) {
+   101→      firstRun.current = false;
+   102→      return;
+   103→    }
+   104→    const t = setTimeout(() => toast.success("Saved", { duration: 1500 }), 250);
+   105→    return () => clearTimeout(t);
+   106→  }, [serialized]);
+   107→
+   108→  const saveName = () => {
+   109→    setDisplayName(nameDraft);
+   110→    setEditingName(false);
+   111→    toast.success("Display name updated");
+   112→  };
+   113→
+   114→  const clearAll = () => {
+   115→    if (!confirm("Clear watch history? Watchlist is kept.")) return;
+   116→    clearHistory();
+   117→    toast.success("History cleared");
+   118→  };
+   119→
+   120→  const exportData = () => {
+   121→    const data = { watchlist, continueWatching, sourcePrefs, exportedAt: new Date().toISOString() };
+   122→    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+   123→    const url = URL.createObjectURL(blob);
+   124→    const a = document.createElement("a");
+   125→    a.href = url; a.download = "corsair-data.json"; a.click();
+   126→    URL.revokeObjectURL(url);
+   127→    toast.success("Data exported");
+   128→  };
+   129→
+   130→  const importData = () => {
+   131→    const input = document.createElement("input");
+   132→    input.type = "file";
+   133→    input.accept = ".json";
+   134→    input.onchange = async (e) => {
+   135→      const file = (e.target as HTMLInputElement).files?.[0];
+   136→      if (!file) return;
+   137→      try {
+   138→        const text = await file.text();
+   139→        const data = JSON.parse(text);
+   140→        if (data.watchlist && Array.isArray(data.watchlist)) {
+   141→          // Import watchlist by toggling each title
+   142→          toast.info(`Importing ${data.watchlist.length} watchlist items…`);
+   143→          for (const t of data.watchlist) {
+   144→            if (!useApp.getState().isInWatchlist(t.id)) {
+   145→              useApp.getState().toggleWatchlist(t);
+   146→            }
+   147→          }
+   148→        }
+   149→        if (data.continueWatching && Array.isArray(data.continueWatching)) {
+   150→          toast.info(`Importing ${data.continueWatching.length} history items…`);
+   151→          for (const item of data.continueWatching) {
+   152→            useApp.getState().recordWatch(item);
+   153→          }
+   154→        }
+   155→        toast.success("Data imported successfully");
+   156→      } catch {
+   157→        toast.error("Invalid JSON file. Make sure it's a Corsair export.");
+   158→      }
+   159→    };
+   160→    input.click();
+   161→  };
+   162→
+   163→  const resetToDefaults = () => {
+   164→    if (!confirm("Reset all preferences to defaults? Watchlist & history are kept.")) return;
+   165→    setSourcePref({
+   166→      enabled: {},
+   167→      default: "vidlink",
+   168→      preferNative: false,
+   169→      autoPlay: true,
+   170→      defaultQuality: "auto",
+   171→      autoplayNext: true,
+   172→      subtitleLang: "off",
+   173→      skipIntro: false,
+   174→      notifyStreamReady: true,
+   175→      notifyNewEpisode: true,
+   176→      syncToServer: false,
+   177→    });
+   178→    toast.success("Preferences reset to defaults");
+   179→  };
+   180→
+   181→  // Toggle server sync. When turning ON, pull existing server-side history so the
+   182→  // user immediately sees their persisted progress.
+   183→  const toggleSyncToServer = async (next: boolean) => {
+   184→    setSourcePref({ syncToServer: next });
+   185→    if (next) {
+   186→      setSyncing(true);
+   187→      try {
+   188→        await syncFromServer();
+   189→        toast.success("Synced watch history from server");
+   190→      } catch {
+   191→        toast.error("Failed to sync from server");
+   192→      } finally {
+   193→        setSyncing(false);
+   194→      }
+   195→    } else {
+   196→      toast.info("Server sync disabled — history will stay local only");
+   197→    }
+   198→  };
+   199→
+   200→  // Compute localStorage usage
+   201→  const storageEstimate = React.useMemo(() => {
+   202→    if (typeof window === "undefined") return "—";
+   203→    try {
+   204→      let total = 0;
+   205→      for (let i = 0; i < localStorage.length; i++) {
+   206→        const key = localStorage.key(i);
+   207→        if (key) {
+   208→          total += key.length + (localStorage.getItem(key)?.length || 0);
+   209→        }
+   210→      }
+   211→      // 2 bytes per char (UTF-16)
+   212→      const bytes = total * 2;
+   213→      if (bytes < 1024) return `${bytes} B`;
+   214→      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+   215→      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+   216→    } catch {
+   217→      return "—";
+   218→    }
+   219→  }, [watchlist, continueWatching, sourcePrefs]);
+   220→
+   221→  // Profile avatar initials from display name.
+   222→  const initials = React.useMemo(() => {
+   223→    const parts = displayName.trim().split(/\s+/).filter(Boolean);
+   224→    if (parts.length === 0) return "C";
+   225→    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+   226→    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+   227→  }, [displayName]);
+   228→
+   229→  const memberSinceLabel = React.useMemo(() => {
+   230→    try {
+   231→      return new Date(memberSince).toLocaleDateString(undefined, {
+   232→        year: "numeric", month: "long", day: "numeric",
+   233→      });
+   234→    } catch {
+   235→      return memberSince;
+   236→    }
+   237→  }, [memberSince]);
+   238→
+   239→  return (
+   240→    <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+   241→      <div className="mb-6">
+   242→        <h1 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight sm:text-3xl">
+   243→          <Settings className="h-6 w-6 text-primary" /> Settings
+   244→        </h1>
+   245→        <p className="mt-1 text-sm text-muted-foreground">Appearance, playback, notifications, and data.</p>
+   246→      </div>
+   247→
+   248→      {/* Profile */}
+   249→      <Section icon={User} title="Profile">
+   250→        <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
+   251→          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary/80 to-primary/40 text-2xl font-extrabold text-primary-foreground shadow-lg shadow-primary/20 ring-2 ring-primary/30">
+   252→            {initials}
+   253→          </div>
+   254→          <div className="min-w-0 flex-1 text-center sm:text-left">
+   255→            {editingName ? (
+   256→              <div className="flex flex-col items-center gap-2 sm:flex-row sm:items-center">
+   257→                <input
+   258→                  value={nameDraft}
+   259→                  autoFocus
+   260→                  onChange={(e) => setNameDraft(e.target.value)}
+   261→                  onKeyDown={(e) => {
+   262→                    if (e.key === "Enter") saveName();
+   263→                    if (e.key === "Escape") { setEditingName(false); setNameDraft(displayName); }
+   264→                  }}
+   265→                  maxLength={32}
+   266→                  className="h-10 w-full max-w-xs rounded-lg border border-border/60 bg-background px-3 text-base font-bold text-foreground focus:border-primary/50 focus:outline-none"
+   267→                />
+   268→                <div className="flex gap-2">
+   269→                  <button onClick={saveName} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-bold text-primary-foreground hover:bg-primary/90">
+   270→                    <Check className="h-4 w-4" /> Save
+   271→                  </button>
+   272→                  <button onClick={() => { setEditingName(false); setNameDraft(displayName); }} className="rounded-lg px-3 py-2 text-sm font-semibold text-muted-foreground hover:text-foreground">
+   273→                    Cancel
+   274→                  </button>
+   275→                </div>
+   276→              </div>
+   277→            ) : (
+   278→              <div className="flex items-center justify-center gap-2 sm:justify-start">
+   279→                <span className="text-xl font-extrabold text-foreground">{displayName}</span>
+   280→                <button
+   281→                  onClick={() => setEditingName(true)}
+   282→                  className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-primary"
+   283→                  aria-label="Edit display name"
+   284→                >
+   285→                  <Pencil className="h-3.5 w-3.5" />
+   286→                </button>
+   287→              </div>
+   288→            )}
+   289→            <p className="mt-1 text-xs text-muted-foreground">
+   290→              Member since <span className="font-semibold text-foreground/80">{memberSinceLabel}</span> · Local profile (no account)
+   291→            </p>
+   292→          </div>
+   293→        </div>
+   294→      </Section>
+   295→
+   296→      {/* Appearance */}
+   297→      <Section icon={Palette} title="Appearance">
+   298→        <p className="text-xs text-muted-foreground">
+   299→          Choose how Corsair looks. The olive-gold accent is shared across both themes.
+   300→        </p>
+   301→        <div className="mt-4 grid grid-cols-2 gap-4">
+   302→          <ThemeCard active={theme === "dark"} onClick={() => { setTheme("dark"); toast.success("Theme updated"); }} label="Dark" desc="Cinematic console" icon={Moon} />
+   303→          <ThemeCard active={theme === "light"} onClick={() => { setTheme("light"); toast.success("Theme updated"); }} label="Light" desc="Clean daylight" icon={Sun} />
+   304→        </div>
+   305→
+   306→        {/* Compact Mode preview — visual comparison so users can see the
+   307→            difference before toggling. Purely informational (no toggle wired
+   308→            to a persisted pref yet; the preview itself is the feature). */}
+   309→        <CompactModePreview />
+   310→
+   311→        <div className="mt-4 rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs text-muted-foreground">
+   312→          <Info className="mr-1 inline h-3 w-3 text-primary" />
+   313→          Corsair defaults to dark — the cinematic mode inspired by gmicloud.ai console.
+   314→        </div>
+   315→      </Section>
+   316→
+   317→      {/* Playback */}
+   318→      <Section icon={PlayCircle} title="Playback">
+   319→        <div>
+   320→          {/* Default Quality */}
+   321→          <SettingRow label="Default Quality" desc="Preferred stream resolution">
+   322→            <SelectWithChevron
+   323→              value={sourcePrefs.defaultQuality}
+   324→              onChange={(v) => setSourcePref({ defaultQuality: v as typeof sourcePrefs.defaultQuality })}
+   325→              options={QUALITY_OPTIONS}
+   326→            />
+   327→          </SettingRow>
+   328→
+   329→          {/* Autoplay Next Episode */}
+   330→          <SettingRow label="Autoplay Next Episode" desc="Auto-advance to next episode for TV shows">
+   331→            <ToggleSwitch
+   332→              checked={sourcePrefs.autoplayNext}
+   333→              onChange={(v) => setSourcePref({ autoplayNext: v })}
+   334→            />
+   335→          </SettingRow>
+   336→
+   337→          {/* Default Subtitle Language */}
+   338→          <SettingRow label="Default Subtitle Language" desc="Subtitle track to enable by default">
+   339→            <SelectWithChevron
+   340→              value={sourcePrefs.subtitleLang}
+   341→              onChange={(v) => setSourcePref({ subtitleLang: v })}
+   342→              options={SUBTITLE_OPTIONS}
+   343→            />
+   344→          </SettingRow>
+   345→
+   346→          {/* Skip Intro Automatically */}
+   347→          <SettingRow label="Skip Intro Automatically" desc="Auto-skip intro sequences when detected" last>
+   348→            <ToggleSwitch
+   349→              checked={sourcePrefs.skipIntro}
+   350→              onChange={(v) => setSourcePref({ skipIntro: v })}
+   351→            />
+   352→          </SettingRow>
+   353→        </div>
+   354→      </Section>
+   355→
+   356→      {/* Notifications */}
+   357→      <Section icon={Bell} title="Notifications">
+   358→        {/* Browser permission status + enable/test controls */}
+   359→        <div className="mb-4 rounded-lg border border-border/60 bg-background/40 p-4">
+   360→          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+   361→            <div className="min-w-0">
+   362→              <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+   363→                {notifPerm === "granted" ? (
+   364→                  <BellRing className="h-4 w-4 text-emerald-500" />
+   365→                ) : (
+   366→                  <BellOff className="h-4 w-4 text-muted-foreground" />
+   367→                )}
+   368→                Browser Notifications
+   369→              </div>
+   370→              <p className="mt-1 text-xs text-muted-foreground">
+   371→                {notifSupported
+   372→                  ? "Corsair can show desktop alerts when streams are ready or new episodes are available."
+   373→                  : "This browser doesn't support desktop notifications."}
+   374→              </p>
+   375→            </div>
+   376→            <div className="flex shrink-0 items-center gap-2">
+   377→              <button
+   378→                onClick={handleEnableNotifications}
+   379→                disabled={!notifSupported || requestingPerm || notifPerm === "denied"}
+   380→                className={cn(
+   381→                  "inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors",
+   382→                  notifPerm === "granted"
+   383→                    ? "border border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+   384→                    : "bg-primary text-primary-foreground hover:bg-primary/90",
+   385→                  (!notifSupported || notifPerm === "denied") && "cursor-not-allowed opacity-50"
+   386→                )}
+   387→              >
+   388→                {requestingPerm ? (
+   389→                  <Loader2 className="h-4 w-4 animate-spin" />
+   390→                ) : notifPerm === "granted" ? (
+   391→                  <Check className="h-4 w-4" />
+   392→                ) : (
+   393→                  <BellRing className="h-4 w-4" />
+   394→                )}
+   395→                {notifPerm === "granted"
+   396→                  ? "Enabled"
+   397→                  : notifPerm === "denied"
+   398→                    ? "Blocked"
+   399→                    : "Enable"}
+   400→              </button>
+   401→              <button
+   402→                onClick={handleTestNotification}
+   403→                disabled={!notifSupported || notifPerm !== "granted"}
+   404→                className={cn(
+   405→                  "inline-flex items-center gap-2 rounded-lg border border-border/60 bg-card px-3 py-2 text-sm font-semibold hover:bg-accent",
+   406→                  (!notifSupported || notifPerm !== "granted") && "cursor-not-allowed opacity-50"
+   407→                )}
+   408→              >
+   409→                <Send className="h-4 w-4 text-primary" /> Test
+   410→              </button>
+   411→            </div>
+   412→          </div>
+   413→          {/* Permission status pill */}
+   414→          <div className="mt-3 flex items-center gap-2 text-[11px]">
+   415→            <span className="text-muted-foreground">Permission status:</span>
+   416→            <span
+   417→              className={cn(
+   418→                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-bold uppercase tracking-wider",
+   419→                notifPerm === "granted" && "border-emerald-500/40 bg-emerald-500/10 text-emerald-400",
+   420→                notifPerm === "denied" && "border-rose-500/40 bg-rose-500/10 text-rose-400",
+   421→                notifPerm === "default" && "border-amber-500/40 bg-amber-500/10 text-amber-400"
+   422→              )}
+   423→            >
+   424→              {notifPerm === "granted" && "Granted"}
+   425→              {notifPerm === "denied" && "Blocked"}
+   426→              {notifPerm === "default" && "Not asked yet"}
+   427→            </span>
+   428→            {!notifSupported && (
+   429→              <span className="text-rose-400">Unsupported in this browser</span>
+   430→            )}
+   431→          </div>
+   432→        </div>
+   433→
+   434→        <div>
+   435→          <SettingRow label="Stream Ready Alerts" desc="Notify when debrid stream is cached and ready">
+   436→            <ToggleSwitch
+   437→              checked={sourcePrefs.notifyStreamReady}
+   438→              onChange={(v) => setSourcePref({ notifyStreamReady: v })}
+   439→            />
+   440→          </SettingRow>
+   441→          <SettingRow label="New Episode Alerts" desc="Notify when a watched series has new episodes" last>
+   442→            <ToggleSwitch
+   443→              checked={sourcePrefs.notifyNewEpisode}
+   444→              onChange={(v) => setSourcePref({ notifyNewEpisode: v })}
+   445→            />
+   446→          </SettingRow>
+   447→        </div>
+   448→      </Section>
+   449→
+   450→      {/* Data */}
+   451→      <Section icon={Database} title="Your Data">
+   452→        <div className="rounded-lg border border-border/60 bg-background/40 p-4">
+   453→          <div className="flex items-start justify-between gap-4">
+   454→            <div className="min-w-0">
+   455→              <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+   456→                <CloudUpload className="h-4 w-4 text-primary" />
+   457→                Sync to Server
+   458→              </div>
+   459→              <p className="mt-1 text-xs text-muted-foreground">
+   460→                Persist watch progress server-side so it survives browser data clears and syncs across devices.
+   461→                When enabled, your existing server-side history is pulled in automatically.
+   462→              </p>
+   463→            </div>
+   464→            <div className="flex items-center gap-2">
+   465→              {syncing && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+   466→              <ToggleSwitch
+   467→                checked={!!sourcePrefs.syncToServer}
+   468→                onChange={toggleSyncToServer}
+   469→              />
+   470→            </div>
+   471→          </div>
+   472→          <div className="mt-3 rounded-md bg-primary/5 px-3 py-2 text-[11px] text-muted-foreground">
+   473→            <Info className="mr-1 inline h-3 w-3 text-primary" />
+   474→            Server-side history is stored in the local SQLite database (max 50 entries). Debrid credentials and other settings are not synced.
+   475→          </div>
+   476→        </div>
+   477→
+   478→        <div className="mt-4 grid gap-3 sm:grid-cols-4">
+   479→          <Stat label="Watchlist" value={watchlist.length} />
+   480→          <Stat label="Continue Watching" value={continueWatching.length} />
+   481→          <Stat label="Storage" value={sourcePrefs.syncToServer ? "Server + Local" : "Local"} />
+   482→          <Stat label="localStorage Usage" value={storageEstimate} icon={HardDrive} />
+   483→        </div>
+   484→        <div className="mt-4 flex flex-wrap gap-2">
+   485→          <button onClick={exportData} className="inline-flex items-center gap-2 rounded-lg border border-border/60 bg-card px-4 py-2 text-sm font-semibold hover:bg-accent">
+   486→            <Database className="h-4 w-4 text-primary" /> Export Data (JSON)
+   487→          </button>
+   488→          <button onClick={importData} className="inline-flex items-center gap-2 rounded-lg border border-border/60 bg-card px-4 py-2 text-sm font-semibold hover:bg-accent">
+   489→            <Download className="h-4 w-4 text-primary" /> Import Data
+   490→          </button>
+   491→          <button onClick={resetToDefaults} className="inline-flex items-center gap-2 rounded-lg border border-border/60 bg-card px-4 py-2 text-sm font-semibold hover:bg-accent">
+   492→            <RotateCcw className="h-4 w-4 text-muted-foreground" /> Reset to Defaults
+   493→          </button>
+   494→          <button onClick={clearAll} className="inline-flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-2 text-sm font-semibold text-destructive hover:bg-destructive/10">
+   495→            <Trash2 className="h-4 w-4" /> Clear History
+   496→          </button>
+   497→        </div>
+   498→        <p className="mt-3 text-[11px] text-muted-foreground">
+   499→          Watchlist & history are stored locally in your browser (localStorage). Debrid credentials are stored server-side, encrypted.
+   500→        </p>
+   501→      </Section>
+   502→
+   503→      {/* TMDB Integration */}
+   504→      <TMDBIntegrationSection />
+   505→
+   506→      {/* About */}
+   507→      <Section icon={Info} title="About Corsair">
+   508→        <div className="space-y-2 text-sm text-muted-foreground">
+   509→          {/* Version line */}
+   510→          <div className="flex flex-wrap items-center gap-2 text-xs">
+   511→            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 font-bold text-primary">
+   512→              <span className="relative flex h-2 w-2">
+   513→                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
+   514→                <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
+   515→              </span>
+   516→              Corsair v1.4.0
+   517→            </span>
+   518→            <span className="text-muted-foreground/70">— Round 7 Build</span>
+   519→          </div>
+   520→
+   521→          <p>Corsair is a self-hostable, console-style streaming application implementing a 3-branch architecture:</p>
+   522→          <ul className="ml-4 space-y-1">
+   523→            <li>• <strong className="text-foreground">Embed API</strong> → iframe Player (vidlink, apiplayer, wfs, vidsrc, …)</li>
+   524→            <li>• <strong className="text-foreground">OS Scraper</strong> → Native HLS Player (self-hosted, ad-free)</li>
+   525→            <li>• <strong className="text-foreground">Debrid API</strong> → Direct Stream / Download (Real-Debrid, Premiumize, AllDebrid)</li>
+   526→          </ul>
+   527→          <p className="mt-2">Use responsibly with content you have the rights to stream.</p>
+   528→
+   529→          {/* Made with — tech stack badges */}
+   530→          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/5 pt-4">
+   531→            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+   532→              Made with
+   533→            </span>
+   534→            {[
+   535→              "Next.js 16",
+   536→              "TypeScript",
+   537→              "Tailwind CSS 4",
+   538→              "Prisma",
+   539→              "shadcn/ui",
+   540→              "Zustand",
+   541→              "Socket.io",
+   542→            ].map((tech) => (
+   543→              <span
+   544→                key={tech}
+   545→                className="inline-flex items-center rounded-md border border-border/60 bg-background/60 px-2 py-0.5 text-[10px] font-bold text-foreground/80"
+   546→              >
+   547→                {tech}
+   548→              </span>
+   549→            ))}
+   550→          </div>
+   551→        </div>
+   552→      </Section>
+   553→    </div>
+   554→  );
+   555→}
+   556→
+   557→/* ─── Sub-components ─── */
+   558→
+   559→function Section({ icon: Icon, title, children }: { icon: any; title: string; children: React.ReactNode }) {
+   560→  return (
+   561→    <div className="mt-10 border-t border-white/5 pt-8 first:mt-0 first:border-t-0 first:pt-0 md:mt-12">
+   562→      <div className="rounded-2xl border border-border/60 bg-card/40 p-5">
+   563→        <h2 className="mb-4 flex items-center gap-2.5 text-lg font-bold text-foreground">
+   564→          <Icon className="size-5 shrink-0 text-primary" /> {title}
+   565→        </h2>
+   566→        {children}
+   567→      </div>
+   568→    </div>
+   569→  );
+   570→}
+   571→
+   572→function ThemeCard({ active, onClick, label, desc, icon: Icon }: { active: boolean; onClick: () => void; label: string; desc: string; icon: any }) {
+   573→  return (
+   574→    <button
+   575→      onClick={onClick}
+   576→      className={cn(
+   577→        "flex items-center gap-3 rounded-xl border p-4 text-left transition-all",
+   578→        active ? "border-primary bg-primary/10 ring-1 ring-primary/30" : "border-border/60 bg-background hover:bg-accent"
+   579→      )}
+   580→    >
+   581→      <div className={cn("flex h-10 w-10 items-center justify-center rounded-lg", active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
+   582→        <Icon className="h-5 w-5" />
+   583→      </div>
+   584→      <div>
+   585→        <div className={cn("text-sm font-bold", active ? "text-primary" : "text-foreground")}>{label}</div>
+   586→        <div className="text-xs text-muted-foreground">{desc}</div>
+   587→      </div>
+   588→    </button>
+   589→  );
+   590→}
+   591→
+   592→/** Standardized full-width toggle row with bottom border separator. */
+   593→function SettingRow({
+   594→  label, desc, children, last,
+   595→}: { label: string; desc: string; children: React.ReactNode; last?: boolean }) {
+   596→  return (
+   597→    <div className={cn(
+   598→      "-mx-3 flex items-center justify-between gap-4 rounded-lg px-3 py-3 transition-colors hover:bg-white/5",
+   599→      !last && "border-b border-border/40"
+   600→    )}>
+   601→      <div className="min-w-0">
+   602→        <div className="text-sm font-medium text-foreground">{label}</div>
+   603→        <div className="text-xs text-muted-foreground">{desc}</div>
+   604→      </div>
+   605→      <div className="shrink-0">{children}</div>
+   606→    </div>
+   607→  );
+   608→}
+   609→
+   610→function ToggleSwitch({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+   611→  return (
+   612→    <button
+   613→      role="switch"
+   614→      aria-checked={checked}
+   615→      onClick={() => onChange(!checked)}
+   616→      className={cn(
+   617→        "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-all",
+   618→        checked
+   619→          ? "bg-primary shadow-[0_0_8px_oklch(0.83_0.14_95/40%)]"
+   620→          : "bg-muted opacity-70"
+   621→      )}
+   622→    >
+   623→      <span
+   624→        className={cn(
+   625→          "pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-lg ring-0 transition-transform",
+   626→          checked ? "translate-x-5" : "translate-x-0.5"
+   627→        )}
+   628→      />
+   629→    </button>
+   630→  );
+   631→}
+   632→
+   633→/**
+   634→ * Native <select> wrapped with a custom ChevronDown icon overlay.
+   635→ * Uses `appearance-none` to hide the browser's default dropdown arrow
+   636→ * so the gold-tinted chevron is always visible and on-brand.
+   637→ */
+   638→function SelectWithChevron({
+   639→  value,
+   640→  onChange,
+   641→  options,
+   642→}: {
+   643→  value: string;
+   644→  onChange: (v: string) => void;
+   645→  options: ReadonlyArray<{ value: string; label: string }>;
+   646→}) {
+   647→  return (
+   648→    <div className="relative">
+   649→      <select
+   650→        value={value}
+   651→        onChange={(e) => onChange(e.target.value)}
+   652→        className="appearance-none rounded-lg border border-border/60 bg-background py-1.5 pl-3 pr-9 text-sm font-medium text-foreground transition-colors focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/30"
+   653→      >
+   654→        {options.map((o) => (
+   655→          <option key={o.value} value={o.value}>{o.label}</option>
+   656→        ))}
+   657→      </select>
+   658→      <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-primary/70" />
+   659→    </div>
+   660→  );
+   661→}
+   662→
+   663→function Stat({ label, value, icon: Icon }: { label: string; value: any; icon?: any }) {
+   664→  return (
+   665→    <div className="rounded-xl border border-border/60 bg-background p-4">
+   666→      <div className="flex items-center gap-1.5">
+   667→        <span className="text-2xl font-extrabold text-foreground">{value}</span>
+   668→        {Icon && <Icon className="h-4 w-4 text-muted-foreground" />}
+   669→      </div>
+   670→      <div className="text-xs text-muted-foreground">{label}</div>
+   671→    </div>
+   672→  );
+   673→}
+   674→
+   675→/* ─── Compact Mode Preview ─── */
+   676→
+   677→/**
+   678→ * Small visual comparison showing how "compact mode" would look compared to
+   679→ * the regular card size. Two mini poster cards side-by-side with labels —
+   680→ * purely informational so users can see the difference before any future
+   681→ * toggle is wired up.
+   682→ */
+   683→function CompactModePreview() {
+   684→  return (
+   685→    <div className="mt-4 rounded-lg border border-border/60 bg-background/40 p-4">
+   686→      <div className="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+   687→        <Palette className="h-3.5 w-3.5 text-primary" />
+   688→        Card Density Preview
+   689→      </div>
+   690→      <div className="grid grid-cols-2 gap-4">
+   691→        {/* Regular size */}
+   692→        <div>
+   693→          <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-primary/80">
+   694→            Regular
+   695→          </div>
+   696→          <div className="overflow-hidden rounded-lg border border-border/60 bg-card shadow-sm">
+   697→            <div className="aspect-[2/3] bg-gradient-to-br from-primary/30 via-card to-card" />
+   698→            <div className="space-y-1 p-2">
+   699→              <div className="h-2 w-3/4 rounded-full bg-foreground/30" />
+   700→              <div className="h-1.5 w-1/2 rounded-full bg-muted-foreground/40" />
+   701→            </div>
+   702→          </div>
+   703→        </div>
+   704→        {/* Compact size */}
+   705→        <div>
+   706→          <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-primary/80">
+   707→            Compact
+   708→          </div>
+   709→          <div className="overflow-hidden rounded-md border border-border/60 bg-card shadow-sm" style={{ transform: "scale(0.82)", transformOrigin: "top left", width: "122%" }}>
+   710→            <div className="aspect-[2/3] bg-gradient-to-br from-primary/30 via-card to-card" />
+   711→            <div className="space-y-0.5 p-1.5">
+   712→              <div className="h-1.5 w-3/4 rounded-full bg-foreground/30" />
+   713→              <div className="h-1 w-1/2 rounded-full bg-muted-foreground/40" />
+   714→            </div>
+   715→          </div>
+   716→        </div>
+   717→      </div>
+   718→      <p className="mt-3 text-[10px] text-muted-foreground/70">
+   719→        Compact mode shrinks poster cards by ~18% so more titles fit per row —
+   720→        great for dense catalogs. (Coming soon)
+   721→      </p>
+   722→    </div>
+   723→  );
+   724→}
+   725→
+   726→/* ─── TMDB Integration ─── */
+   727→
+   728→/**
+   729→ * Self-contained section that lets the user paste a TMDB API key (stored
+   730→ * AES-256-GCM encrypted in the AppSetting table), test the connection, and
+   731→ * remove the key. When a key is present, search & details use live TMDB data;
+   732→ * otherwise the built-in 38-title catalog is used.
+   733→ */
+   734→function TMDBIntegrationSection() {
+   735→  const [live, setLive] = React.useState<boolean | null>(null);
+   736→  const [masked, setMasked] = React.useState<string>("");
+   737→  const [source, setSource] = React.useState<string>("");
+   738→  const [apiKeyInput, setApiKeyInput] = React.useState("");
+   739→  const [showKey, setShowKey] = React.useState(false);
+   740→  const [saving, setSaving] = React.useState(false);
+   741→  const [testing, setTesting] = React.useState(false);
+   742→  const [removing, setRemoving] = React.useState(false);
+   743→
+   744→  // Pull the current config (configured flag + masked preview) from the server.
+   745→  const refresh = React.useCallback(async () => {
+   746→    try {
+   747→      const res = await fetch("/api/tmdb/config", { method: "GET" });
+   748→      if (!res.ok) return;
+   749→      const data: unknown = await res.json();
+   750→      if (data && typeof data === "object") {
+   751→        const d = data as {
+   752→          configured?: boolean;
+   753→          masked?: string;
+   754→          source?: string;
+   755→        };
+   756→        const configured = !!d.configured;
+   757→        setLive(configured);
+   758→        setMasked(d.masked || "");
+   759→        setSource(d.source || "");
+   760→        // Bust the client-side liveness cache so the Search view picks up the
+   761→        // change on its next call.
+   762→        invalidateLiveModeCache();
+   763→      }
+   764→    } catch {
+   765→      /* network error — leave state as-is */
+   766→    }
+   767→  }, []);
+   768→
+   769→  React.useEffect(() => {
+   770→    refresh();
+   771→  }, [refresh]);
+   772→
+   773→  const handleSave = async () => {
+   774→    const key = apiKeyInput.trim();
+   775→    if (key.length < 10) {
+   776→      toast.error("API key looks too short (min 10 characters).");
+   777→      return;
+   778→    }
+   779→    setSaving(true);
+   780→    try {
+   781→      const res = await fetch("/api/tmdb/config", {
+   782→        method: "POST",
+   783→        headers: { "Content-Type": "application/json" },
+   784→        body: JSON.stringify({ apiKey: key }),
+   785→      });
+   786→      if (!res.ok) {
+   787→        const data = (await res.json().catch(() => ({}))) as { error?: string };
+   788→        toast.error(data.error || "Failed to save API key.");
+   789→        return;
+   790→      }
+   791→      setApiKeyInput("");
+   792→      setShowKey(false);
+   793→      // Refresh the configured-status pill from /api/tmdb/config (GET). This
+   794→      // reports whether a key is stored, independent of whether TMDB accepts
+   795→      // it — that's the right semantic for the "Status:" pill.
+   796→      await refresh();
+   797→      // Also force a fresh live-mode probe so the Search view picks up the
+   798→      // new key immediately (rather than serving the 5-min cached value).
+   799→      await isLiveMode(true);
+   800→      toast.success("TMDB API key saved. Click “Test Connection” to verify it works.");
+   801→    } finally {
+   802→      setSaving(false);
+   803→    }
+   804→  };
+   805→
+   806→  const handleTest = async () => {
+   807→    setTesting(true);
+   808→    try {
+   809→      // Force a fresh check (bypass the 5-min client cache).
+   810→      const ok = await isLiveMode(true);
+   811→      if (ok) {
+   812→        toast.success("TMDB live mode is working. Search will use live data.");
+   813→      } else {
+   814→        toast.error("TMDB is not reachable. Check that your API key is valid.");
+   815→      }
+   816→    } finally {
+   817→      setTesting(false);
+   818→    }
+   819→  };
+   820→
+   821→  const handleRemove = async () => {
+   822→    if (!confirm("Remove the stored TMDB API key? Live mode will be disabled.")) return;
+   823→    setRemoving(true);
+   824→    try {
+   825→      const res = await fetch("/api/tmdb/config", { method: "DELETE" });
+   826→      if (!res.ok) {
+   827→        toast.error("Failed to remove API key.");
+   828→        return;
+   829→      }
+   830→      await refresh();
+   831→      await isLiveMode(true);
+   832→      toast.success("TMDB API key removed. Using built-in catalog.");
+   833→    } finally {
+   834→      setRemoving(false);
+   835→    }
+   836→  };
+   837→
+   838→  return (
+   839→    <Section icon={KeyRound} title="TMDB Integration">
+   840→      {/* Live mode status pill */}
+   841→      <div className="mb-4 flex items-center gap-2">
+   842→        <span className="text-xs font-semibold text-muted-foreground">Status:</span>
+   843→        <span
+   844→          className={cn(
+   845→            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider",
+   846→            live
+   847→              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-500"
+   848→              : live === false
+   849→                ? "border-border/60 bg-muted/40 text-muted-foreground"
+   850→                : "border-amber-500/40 bg-amber-500/10 text-amber-500"
+   851→          )}
+   852→        >
+   853→          {live && (
+   854→            <>
+   855→              <span className="relative flex h-2 w-2">
+   856→                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+   857→                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+   858→              </span>
+   859→              Live mode active
+   860→            </>
+   861→          )}
+   862→          {live === false && (
+   863→            <>
+   864→              <Database className="h-3 w-3" />
+   865→              Catalog mode (no key)
+   866→            </>
+   867→          )}
+   868→          {live === null && "Checking…"}
+   869→        </span>
+   870→        {live && source && (
+   871→          <span className="text-[11px] text-muted-foreground">
+   872→            via {source === "env" ? "environment variable" : "stored key"}
+   873→            {masked && ` (${masked})`}
+   874→          </span>
+   875→        )}
+   876→      </div>
+   877→
+   878→      <p className="text-xs text-muted-foreground">
+   879→        When enabled, search and details use live TMDB data. Without a key, the
+   880→        built-in 38-title catalog is used. Get a free API key at{" "}
+   881→        <a
+   882→          href="https://www.themoviedb.org/settings/api"
+   883→          target="_blank"
+   884→          rel="noopener noreferrer"
+   885→          className="inline-flex items-center gap-0.5 font-semibold text-primary hover:underline"
+   886→        >
+   887→          themoviedb.org
+   888→          <ExternalLink className="h-3 w-3" />
+   889→        </a>.
+   890→      </p>
+   891→
+   892→      {/* API key input row */}
+   893→      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+   894→        <div className="relative flex-1">
+   895→          <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+   896→          <input
+   897→            type={showKey ? "text" : "password"}
+   898→            value={apiKeyInput}
+   899→            onChange={(e) => setApiKeyInput(e.target.value)}
+   900→            placeholder="Paste your TMDB API key (v3 auth)…"
+   901→            autoComplete="off"
+   902→            spellCheck={false}
+   903→            className="h-10 w-full rounded-lg border border-border/60 bg-background pl-9 pr-10 text-sm font-medium text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none"
+   904→          />
+   905→          <button
+   906→            type="button"
+   907→            onClick={() => setShowKey((v) => !v)}
+   908→            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:text-foreground"
+   909→            aria-label={showKey ? "Hide API key" : "Show API key"}
+   910→          >
+   911→            {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+   912→          </button>
+   913→        </div>
+   914→        <button
+   915→          onClick={handleSave}
+   916→          disabled={saving || apiKeyInput.trim().length < 10}
+   917→          className={cn(
+   918→            "inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90",
+   919→            (saving || apiKeyInput.trim().length < 10) && "cursor-not-allowed opacity-50"
+   920→          )}
+   921→        >
+   922→          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+   923→          Save Key
+   924→        </button>
+   925→      </div>
+   926→
+   927→      {/* Action buttons */}
+   928→      <div className="mt-3 flex flex-wrap gap-2">
+   929→        <button
+   930→          onClick={handleTest}
+   931→          disabled={testing || live === null}
+   932→          className={cn(
+   933→            "inline-flex items-center gap-2 rounded-lg border border-border/60 bg-card px-4 py-2 text-sm font-semibold hover:bg-accent",
+   934→            (testing || live === null) && "cursor-not-allowed opacity-50"
+   935→          )}
+   936→        >
+   937→          {testing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4 text-primary" />}
+   938→          Test Connection
+   939→        </button>
+   940→        <button
+   941→          onClick={handleRemove}
+   942→          disabled={removing || !live}
+   943→          className={cn(
+   944→            "inline-flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-2 text-sm font-semibold text-destructive hover:bg-destructive/10",
+   945→            (removing || !live) && "cursor-not-allowed opacity-50"
+   946→          )}
+   947→        >
+   948→          {removing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+   949→          Remove Key
+   950→        </button>
+   951→      </div>
+   952→
+   953→      <div className="mt-3 rounded-md bg-primary/5 px-3 py-2 text-[11px] text-muted-foreground">
+   954→        <Info className="mr-1 inline h-3 w-3 text-primary" />
+   955→        The key is stored AES-256-GCM encrypted in the local SQLite database and
+   956→        is never returned in clear text. You can also set{" "}
+   957→        <code className="rounded bg-muted/60 px-1 py-0.5 text-[10px] font-mono">CORSAIR_TMDB_KEY</code>{" "}
+   958→        in the server environment to enable live mode without pasting a key here.
+   959→      </div>
+   960→    </Section>
+   961→  );
+   962→}
+   963→

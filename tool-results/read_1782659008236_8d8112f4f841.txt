@@ -1,0 +1,602 @@
+   750→- Feature 2 (notifications lib): Created `/home/z/my-project/src/lib/notifications.ts` with `notificationsSupported()`, `getNotificationPermission()`, `requestNotificationPermission()`, `showNotification()`, `notifyAlmostFinished(title)`, and `notifyTest()`. All functions are SSR-safe (no-op on the server) and treat missing `Notification` as `"denied"`.
+   751→- Feature 2 (store wiring): Imported `notifyAlmostFinished` into `src/lib/store.ts`. In `recordWatch`, when `sourcePrefs.notifyStreamReady` is on and the new progress is ≥90% but the previous progress was <90%, fire the "Almost finished!" desktop notification (one-shot per title, so subsequent ticks above 90% don't spam). Added an inline comment explaining that `notifyNewEpisode` would fire here when TMDB live-mode episode polling is wired up — left as a documented placeholder since we don't have real episode data yet.
+   752→- Feature 2 (settings UI): Added a Browser Notifications card at the top of the Notifications section in `settings-view.tsx`. Shows current permission status (Granted / Blocked / Not asked yet) as a colored pill, an "Enable" button that calls `requestNotificationPermission()` and updates state, and a "Test" button that fires a `notifyTest()` notification. Buttons disable gracefully when the API is unsupported or permission is already denied. Added `BellRing`, `BellOff`, `Send` to the icon imports.
+   753→- Feature 3 (PWA manifest): Created `/home/z/my-project/public/manifest.json` with name "Corsair — Streaming Console", short_name "Corsair", standalone display, dark background (#0a0a0a), olive-gold theme (#c8c800), and a single SVG icon entry marked `purpose: "any maskable"`.
+   754→- Feature 3 (icon): Created `/home/z/my-project/public/icon.svg` — a 512×512 dark rounded-rect badge with a gold ring, gold center dot, vertical bar, and arched top stroke (anchor-like mark). Used SVG instead of PNG so the manifest can reference it directly without binary conversion.
+   755→- Feature 3 (service worker): Created `/home/z/my-project/public/sw.js` — caches `/`, `/manifest.json`, `/icon.svg` on install; cleans old caches on activate; uses a cache-first-with-network-fallback strategy for same-origin GETs. Skips cross-origin requests, `/socket.io` polling/websocket traffic, and `/api` calls so SW caching never breaks real-time sync or server-side state.
+   756→- Feature 3 (layout.tsx): Updated `src/app/layout.tsx` — added `manifest: "/manifest.json"` and an `icons` array (icon.svg + logo.svg) plus `apple` icon to metadata, added an `appleWebApp` block, and added a Next.js `viewport` export with `themeColor: "#c8c800"` and `viewportFit: "cover"`. Inserted a `<head>` block with the manifest link, icon link, apple-touch-icon, theme-color meta, apple-mobile-web-app-capable, mobile-web-app-capable, and apple status-bar-style metas.
+   757→- Feature 3 (SW registration): Added a `useEffect` to `src/components/app-shell.tsx` that registers `/sw.js` after the document is complete (or on `window.load`), swallowing any registration errors. No-op when `serviceWorker` isn't supported.
+   758→- Lint: `bun run lint` passes with 0 errors. Verified manually that no `@ts-ignore` is needed for the `query` field on socket.io-client options (its type already accepts `Record<string, string>`).
+   759→- Dev server: Triggered `/` and `/?view=watchparty` GETs — both return 200 with clean compiles. No socket.io 404s in the recent dev.log (the previous 404s were from the old `io("/?XTransformPort=3003")` form).
+   760→- Watchparty service health: Confirmed port 3003 is still listening (bun process) and `http://localhost:81/socket.io/?XTransformPort=3003&EIO=4&transport=polling` returns a valid handshake sid through the gateway. All three services (gateway :81, Next.js :3000, watchparty :3003) are up.
+   761→- Static asset check: `curl http://localhost:3000/{manifest.json,icon.svg,sw.js}` all return 200 with correct content.
+   762→
+   763→Stage Summary:
+   764→- Feature 1: socket.io Watch Party connection fixed — socket now connects through the Caddy gateway (port 81) in dev/sandbox and through the current origin in production. Added tri-state connection status (Connecting/Connected/Disconnected), inline Retry button, and a rose-colored error banner with its own Retry CTA.
+   765→- Feature 2: Notifications API wired end-to-end — `notifications.ts` lib with permission + show helpers, `recordWatch` fires a one-shot "Almost finished!" notification at 90% progress when `notifyStreamReady` is enabled, Settings page shows live permission status + Enable + Test buttons.
+   766→- Feature 3: PWA shell in place — `manifest.json` (standalone, olive-gold theme), `icon.svg` (anchor-style gold-on-dark badge), `sw.js` (cache-first app-shell caching that skips socket.io + /api), layout.tsx exposes manifest + apple metas + themeColor viewport, app-shell.tsx registers the SW on load.
+   767→- Lint: 0 errors. Dev server: clean compiles. Watchparty service on :3003 still healthy, gateway on :81 routes socket.io correctly.
+   768→
+   769→---
+   770→Task ID: 17-b
+   771→Agent: tmdb-live-mode
+   772→Task: Add optional TMDB live mode — when a TMDB API key is configured (env or
+   773→AppSetting db row), search/details use live TMDB data; otherwise the built-in
+   774→38-title catalog keeps working exactly as before.
+   775→
+   776→Work Log:
+   777→- Created `/home/z/my-project/src/app/api/tmdb/route.ts` — TMDB proxy with zod
+   778→  endpoint validation (`^(search|movie|tv|trending|discover|genre|person)/`),
+   779→  per-IP token-bucket rate limit (30 req/min), 5-min in-memory response cache,
+   780→  SSRF allowlist check, key resolution from `CORSAIR_TMDB_KEY`/`TMDB_API_KEY`
+   781→  env OR the AppSetting db row. Returns `{error, live:false}` with 200 when no
+   782→  key is configured so the client lib can fall back to the catalog.
+   783→- Created `/home/z/my-project/src/app/api/tmdb/config/route.ts` — GET/POST/DELETE
+   784→  for the runtime TMDB key. POST zod-validates (min 10 chars), encrypts with
+   785→  AES-256-GCM (lib/security.ts), upserts into AppSetting `tmdb_api_key`. GET
+   786→  never returns the raw key — only `{configured, source, masked}`. DELETE is
+   787→  idempotent. All routes rate-limited.
+   788→- Created `/home/z/my-project/src/lib/tmdb.ts` — client lib with `isLiveMode`
+   789→  (5-min cache + `force` override + `invalidateLiveModeCache`), `searchTMDB`
+   790→  (multi/movie/tv search with pagination), `getTMDBDetails` (with
+   791→  `append_to_response=credits`), `getTMDBTrending`. Maps TMDB responses onto
+   792→  the `Title` shape (cast, director, seasons, runtime, tagline, status). Every
+   793→  function falls back to the built-in catalog when live mode is off or the
+   794→  request fails.
+   795→- Modified `/home/z/my-project/src/views/search-view.tsx` — added a Live/Catalog
+   796→  badge next to the page title (green pulsing "Live" when active, gray
+   797→  "Catalog" otherwise), debounced 500 ms live search via `searchTMDB`, loading
+   798→  spinner in the input + empty state, live info bar ("page X of Y from TMDB"),
+   799→  and Prev/Next pagination when `totalPages > 1`. Genre chips, genre dropdown,
+   800→  and sort dropdown hidden in live mode (TMDB search results don't carry genre
+   801→  names; TMDB already sorts by relevance). Catalog-mode behavior unchanged.
+   802→- Modified `/home/z/my-project/src/views/settings-view.tsx` — added a "TMDB
+   803→  Integration" section with status pill, masked password input (with show/hide
+   804→  toggle), "Save Key" (POST), "Test Connection" (calls `isLiveMode(true)`),
+   805→  and "Remove Key" (DELETE) buttons. Info text directs user to themoviedb.org
+   806→  and notes the `CORSAIR_TMDB_KEY` env alternative.
+   807→- Smoke-tested all endpoints with curl: invalid endpoint → 400, invalid query
+   808→  param → 400 (when key configured), no key → 200 `{live:false}`, valid key
+   809→  with fake value → 401 (TMDB rejecting, forwarded). POST/GET/DELETE on
+   810→  `/api/tmdb/config` all behave correctly (encrypted at rest, masked on read,
+   811→  idempotent delete).
+   812→- Ran `bun run lint` → 0 errors. Dev server compiles cleanly.
+   813→
+   814→Stage Summary:
+   815→- TMDB live mode fully wired end-to-end: 2 new API routes + 1 new client lib +
+   816→  search + settings UI.
+   817→- When no key is configured, the app behaves exactly as before (built-in
+   818→  38-title catalog).
+   819→- When a key is configured (via Settings UI or env var), Search uses live TMDB
+   820→  data with debounced input (500 ms), loading spinners, and Prev/Next
+   821→  pagination across TMDB's result pages.
+   822→- All new API routes are zod-validated, rate-limited, and SSRF-safe (TMDB host
+   823→  is in the lib/security allowlist and double-checked against the hardcoded
+   824→  `api.themoviedb.org`).
+   825→- The TMDB API key is stored AES-256-GCM encrypted in the AppSetting table and
+   826→  never returned in clear text.
+   827→- Lint passes, dev server compiles cleanly.
+   828→
+   829→---
+   830→Task ID: 17 (main orchestrator — cron review round 5)
+   831→Agent: main (orchestrator)
+   832→Task: QA via agent-browser, fix bugs, add features + styling improvements (round 5).
+   833→
+   834→Work Log:
+   835→- Reviewed worklog; project was STABLE from round 4 (visual depth overhaul, browse/search/recommendations, real socket.io watchparty).
+   836→- QA found critical bug: socket.io Watch Party showed "Disconnected" — the connection URL hit Next.js (port 3000) instead of the Caddy gateway (port 81) which routes XTransformPort. Dev log showed `GET /socket.io?XTransformPort=3003 404`.
+   837→- Dispatched 3 PARALLEL subagents (17-a, 17-b, 17-c) for socket.io fix + notifications + PWA, TMDB live mode, and analytics dashboard.
+   838→- Post-merge verification: lint clean, all endpoints 200, Watch Party now connects successfully through gateway.
+   839→
+   840→Stage Summary:
+   841→- **Socket.io Fix + Notifications + PWA (17-a)**:
+   842→  - FIXED socket.io connection: `getSocketUrl()` detects current origin, connects through gateway port 81 when not already there. Tri-state connection status (Connecting/Connected/Disconnected) with amber/emerald/rose dots + Retry button + error banner.
+   843→  - Browser Notifications: `src/lib/notifications.ts` with `requestNotificationPermission`, `showNotification`, `notifyAlmostFinished`. Wired into `recordWatch` — fires "Almost finished!" at 90% progress when `notifyStreamReady` is on. Settings has Enable/Test buttons.
+   844→  - PWA: `public/manifest.json` (standalone, dark bg, gold theme), `public/icon.svg` (gold anchor badge), `public/sw.js` (cache-first with network fallback, skips /socket.io and /api). Registered in app-shell. Layout has manifest/icon/theme-color metas.
+   845→- **TMDB Live Mode (17-b)**:
+   846→  - New `/api/tmdb` proxy route (zod-validated, rate-limited, SSRF-safe, 5-min cache). Checks both env (`CORSAIR_TMDB_KEY`) and AppSetting DB for the key.
+   847→  - New `/api/tmdb/config` route (GET/POST/DELETE) for encrypted key storage (AES-256-GCM).
+   848→  - `src/lib/tmdb.ts` client lib: `isLiveMode()`, `searchTMDB()`, `getTMDBDetails()`, `getTMDBTrending()` with full Title shape mapping.
+   849→  - Search view: Live/Catalog badge (green pulse vs gray), debounced 500ms live search, loading spinner, pagination controls. Falls back to catalog when no key.
+   850→  - Settings: TMDB Integration section with status pill, masked API key input, Save/Test/Remove buttons.
+   851→- **Statistics/Analytics Dashboard (17-c)**:
+   852→  - New "stats" ViewKey + `src/views/stats-view.tsx` (~1100 lines).
+   853→  - 7 sections: Overview KPIs (4 cards with count-up animation), Genre Breakdown (CSS conic-gradient donut + legend), Watching Activity (7-day bar chart), Top Genres (horizontal bars), Recently Watched Timeline (vertical gold line + dots), Watchlist vs Watched (percentage + motivational message), Discovery Stats (search tags + favorite type + total time invested).
+   854→  - All data from Zustand store — no new API. Pure CSS charts (no library). Empty states for new users.
+   855→  - Sidebar: Statistics nav item added under Library with BarChart3 icon.
+   856→
+   857→VERIFICATION RESULTS:
+   858→- Lint: 0 errors. Dev server: GET / 200, all endpoints 200.
+   859→- Home: 155 posters, 0 broken images, 0 console errors.
+   860→- Watch Party: NOW CONNECTS SUCCESSFULLY through Caddy gateway (port 81). Tri-state status shows "Connected". Verified via direct (3003) and gateway (81) socket.io handshakes.
+   861→- Stats view: 7/10 VLM (KPI cards + donut chart visible), 8/10 VLM (all 4 lower sections visible: activity bars, top genres, timeline, watchlist vs watched).
+   862→- Settings: Browser Notifications card visible, TMDB Integration section present (with API key input, Save/Test/Remove).
+   863→- Search: 8/10 VLM, Catalog mode badge present, search input prominent, Trending Searches visible.
+   864→- PWA: manifest.json, icon.svg, sw.js all return 200. Service worker registered in app-shell.
+   865→- TMDB API: all endpoints tested (search, config GET/POST/DELETE, zod 400s for invalid input, 401 forwarded from TMDB for bad keys).
+   866→
+   867→Current project status: STABLE + significantly enhanced (round 5).
+   868→- Dev server healthy. 0 console errors. 0 broken images. Lint clean.
+   869→- Watch Party now FULLY FUNCTIONAL with real-time socket.io sync (was previously showing Disconnected).
+   870→- PWA installable with offline support.
+   871→- TMDB live mode optional (works without key, enhanced with key).
+   872→- Statistics dashboard provides rich analytics.
+   873→- 11 views: home, detail, search, browse, watchlist, sources, debrid, security, settings, watchparty, stats.
+   874→- 1 mini-service: watchparty-service on port 3003.
+   875→- 6 API route groups: catalog, debrid, progress, security, stream, tmdb.
+   876→
+   877→Unresolved issues / risks / next-phase recommendations:
+   878→1. Subtitles still an empty array placeholder — need real subtitle sources (HLS-embedded VTT or OpenSubtitles API).
+   879→2. Source health badges use mock data — wire to real /api/stream/probe results.
+   880→3. TMDB live mode: detail view still uses built-in catalog; could wire `getTMDBDetails()` for live metadata.
+   881→4. Stats donut chart uses CSS conic-gradient — could be enhanced with hover tooltips.
+   882→5. PWA service worker is minimal — could add background sync for watch progress.
+   883→6. Next feature candidates: Jackett/Prowlarr torrent indexer integration, subtitle support, watch-party host migration, stats export, keyboard shortcut customization.
+   884→
+   885→---
+   886→
+   887→## Agent 18-a — UI/UX Polish & Feature Wiring (2026-03-05)
+   888→
+   889→**Task ID**: 18-a
+   890→**Scope**: 4 targeted improvements across video player, detail view, poster cards, and hero carousel.
+   891→
+   892→### Changes Made
+   893→
+   894→#### 1. Wire Subtitle Sources to Video Player (HIGH PRIORITY)
+   895→- **`video-player.tsx`**: Added automatic detection of HLS-embedded subtitle tracks via `Hls.Events.SUBTITLE_TRACKS_LOADED` event. When the HLS stream has embedded VTT/subtitle tracks, they are automatically mapped to the `SubtitleTrack` interface (url, label, lang, default) and populated into a new `hlsSubtitles` state. A `resolvedSubtitles` memo merges prop-provided tracks (priority) with auto-detected HLS tracks (fallback). Also added immediate check for already-available subtitle tracks on manifest load. HLS subtitle track index syncs via `hls.subtitleTrack` when the user selects a track in the CC popover. Moved `hlsSubtitles` state declaration before the HLS init effect to fix hoisting order. Reset `hlsSubtitles` on src/kind change.
+   896→- **`detail-view.tsx`**: Removed the hardcoded `subtitles={[]}` prop from the VideoPlayer component. The player now auto-detects HLS subtitles instead. The `subtitles` prop remains optional for manual track injection.
+   897→- **`globals.css`**: Enhanced `::cue` styling with a more dramatic `text-shadow` (double shadow: tight dark `0 1px 3px rgba(0,0,0,0.9)` + wide glow `0 0 8px rgba(0,0,0,0.5)`) for better readability on bright scenes.
+   898→
+   899→#### 2. Replace "Please Disable Sandbox" with Branded Loading Animation
+   900→- **`detail-view.tsx`**: Replaced the simple loading spinner (`Loader2` + "Loading player…") with a new `IframeLoader` component featuring:
+   901→  - Dark cinematic background with 6 animated bokeh particles (using existing `animate-float-slow`/`animate-float-slower` classes with staggered delays)
+   902→  - A pulsing gold anchor icon in the center (ping ring + pulse inner ring + bordered circle with SVG anchor path)
+   903→  - "Loading stream…" text below with shimmer animation (`.corsair-shimmer` class)
+   904→  - A thin progress bar at the bottom that fills over 8 seconds using an ease-out curve (quadratic easing with exponent 2.5)
+   905→  - The existing 15-second timeout fallback (StreamUnavailableOverlay) still triggers after this animation
+   906→- **`globals.css`**: Added `corsair-shimmer` keyframe and utility class — a linear gradient sweep from white → gold → white that animates `background-position` over 3 seconds, applied via `background-clip: text` for a shimmer text effect.
+   907→
+   908→#### 3. Enhanced PosterCard Hover Effects
+   909→- **`poster-card.tsx`**: 
+   910→  - Added a subtle gold/warm tint overlay on hover (`bg-gradient-to-t from-primary/10 via-primary/5 to-primary/8`) that fades in with the existing hover transition
+   911→  - Play button now has a spring-like scale-up animation: starts at `scale-75` and transitions to `scale-100` on hover with `cubic-bezier(0.34, 1.56, 0.64, 1)` easing for a bouncy spring effect
+   912→  - Added inner glow effect on hover: `shadow-[inset_0_0_20px_oklch(0.83_0.14_95/12%)]` applied to the card container
+   913→  - Card title below the poster now slides up slightly (`-translate-y-0.5`) and becomes bolder (`group-hover:font-bold`) on hover, with smooth transitions
+   914→
+   915→#### 4. Hero Carousel Depth Enhancement
+   916→- **`hero-carousel.tsx`**:
+   917→  - Added a film grain texture overlay using an SVG data URI with `feTurbulence` filter (fractal noise, baseFrequency 0.9, 4 octaves), applied at `opacity-[0.035]` for subtle cinematic texture
+   918→  - Added a depth-of-field vignette with blur on edges using an inset `box-shadow` with two layers (tight inner shadow `120px/40px` + wider outer shadow `200px/80px`)
+   919→  - Hero title text now has a more dramatic double `text-shadow`: tight dark shadow (`0 2px 4px rgba(0,0,0,0.9)`) + wide atmospheric glow (`0 0 30px rgba(0,0,0,0.6)`), replacing the previous `drop-shadow-lg`
+   920→
+   921→### Files Modified
+   922→- `src/components/video-player.tsx` — HLS subtitle auto-detection, resolvedSubtitles memo
+   923→- `src/views/detail-view.tsx` — Removed `subtitles={[]}`, added IframeLoader component
+   924→- `src/components/poster-card.tsx` — Gold tint overlay, spring play button, inner glow, title slide
+   925→- `src/components/hero-carousel.tsx` — Film grain, vignette blur, dramatic text-shadow
+   926→- `src/app/globals.css` — Enhanced `::cue`, added `corsair-shimmer` animation
+   927→
+   928→### Lint Status
+   929→✅ `bun run lint` — 0 errors, 0 warnings
+   930→
+   931→---
+   932→
+   933→## Task 18-c: Stats, Watch Party & Sources UX Improvements
+   934→
+   935→**Agent**: subagent-18c
+   936→**Date**: 2025-03-04
+   937→
+   938→### Summary
+   939→Implemented 5 targeted UX improvements across the Stats, Watch Party, and Sources views based on VLM feedback. All changes focus on interactivity, visual feedback, and actionable empty states.
+   940→
+   941→### Task 1: Stats Activity Bar Chart Labels & Tooltips ✅
+   942→- **File**: `src/views/stats-view.tsx` — `WatchingActivity` component
+   943→- Added `hoveredBar` state for hover tracking
+   944→- Added prominent weekday labels below each bar (larger font, `text-xs font-bold`)
+   945→- Added count pill badge ABOVE each bar as a rounded-full badge (gold for today, muted for others)
+   946→- Added Tooltip component on each bar showing full date + count (e.g., "Mon, Jun 23 — 3 titles watched")
+   947→- Made today's bar stand out more: primary color + enhanced shadow on hover + radial glow effect
+   948→- Added today indicator dot below the label
+   949→- Added horizontal dashed gridlines behind bars for scale reference (25%, 50%, 75%, 100%)
+   950→- Increased chart height from `h-44` to `h-52` for better readability
+   951→
+   952→### Task 2: Stats Donut Chart Hover Effects ✅
+   953→- **File**: `src/views/stats-view.tsx` — `GenreBreakdown` component
+   954→- Added `hoveredGenre` state for tracking legend hover
+   955→- Legend items: on hover, apply `-translate-y-0.5` lift, gold border, background highlight, color dot scale-up
+   956→- Added Tooltip on each legend item showing genre name, exact count, and percentage
+   957→- Donut chart container: gets `ring-2 ring-primary/30 shadow-lg shadow-primary/10` on legend hover, slight scale-up
+   958→- Added Tooltip on the donut itself showing genre count summary
+   959→- Center "total" count: added `animate-pulse-subtle` CSS animation (gentle opacity pulse)
+   960→- Added `pulse-subtle` keyframe to `globals.css`
+   961→
+   962→### Task 3: Stats Empty States with Actionable CTAs ✅
+   963→- **File**: `src/views/stats-view.tsx` — `EmptyInline`, `EmptyStats`, and section empty states
+   964→- `EmptyInline` now accepts optional `action` prop for CTA buttons
+   965→- WatchlistVsWatched empty: added "Browse titles →" button via new `EmptyCTAButton` component
+   966→- DiscoveryStats "Recent Searches" empty: added "Search for something →" button
+   967→- `EmptyStats` overall: improved copy ("Your stats dashboard awaits"), changed buttons to "Browse Catalog" and "Search Titles" with Compass icon
+   968→- New `EmptyCTAButton` reusable component with gold/primary styling
+   969→
+   970→### Task 4: Watch Party Input Focus States & Session Code Tooltips ✅
+   971→- **File**: `src/views/watchparty-view.tsx` — lobby form inputs
+   972→- All Input fields: added `transition-shadow focus:ring-2 focus:ring-primary/40 focus:shadow-[0_0_12px_var(--primary)/20]` for gold focus ring with glow
+   973→- Session code input: added validation visual feedback (green CheckCircle2 for ≥7 chars, red XCircle for <7 chars)
+   974→- Session code input: added ring color transitions (rose for too short, emerald for valid)
+   975→- Added info tooltip below session code field: "Ask the host for their 6-character session code" with Tooltip showing detailed explanation
+   976→- Max viewers slider: added helper text showing "Up to {maxViewers} viewers can join this session"
+   977→- Chat input: also received focus ring styling
+   978→- Imported `Info`, `CheckCircle2`, `XCircle` icons and `Tooltip` components
+   979→
+   980→### Task 5: Source Health Refresh Button in Sources View ✅
+   981→- **File**: `src/views/sources-view.tsx` — `SourcesView` component
+   982→- Added "Refresh Health" button with `RefreshCw` icon in action bar
+   983→- Button calls `refreshProbeCache()` and shows spinner while refreshing
+   984→- Added `refreshingHealth` and `lastRefreshedAt` state
+   985→- Shows timestamp line below action bar: "Health data last refreshed: {time}" when available
+   986→- Imported `RefreshCw` icon
+   987→
+   988→### Files Modified
+   989→- `src/views/stats-view.tsx` — Bar chart enhancements, donut hover, empty state CTAs
+   990→- `src/views/watchparty-view.tsx` — Input focus rings, session code validation, tooltips
+   991→- `src/views/sources-view.tsx` — Refresh Health button, timestamp display
+   992→- `src/app/globals.css` — Added `animate-pulse-subtle` class and `pulse-subtle` keyframe
+   993→
+   994→### Lint Status
+   995→✅ `bun run lint` — 0 errors, 0 warnings
+   996→
+   997→---
+   998→
+   999→## Agent 18-b Work Record — Detail View TMDB Live Mode + Auto-Advance + Typography + Hero Layering
+  1000→
+  1001→**Date**: 2024-01-03
+  1002→**Task ID**: 18-b
+  1003→
+  1004→### Summary of Changes
+  1005→
+  1006→Implemented 4 major improvements to the Corsair detail view:
+  1007→
+  1008→#### 1. TMDB Live Mode Integration (HIGH PRIORITY)
+  1009→- **File**: `src/views/detail-view.tsx`
+  1010→- Imported `getTMDBDetails`, `isLiveMode` from `@/lib/tmdb`
+  1011→- Added `parsedDetail` memo to parse `detailId` format (`"movie-299534"` / `"tv-1399"`) into `{type, tmdbId}`
+  1012→- Added `useEffect` that checks `isLiveMode()` on mount; if live and tmdbId exists, fetches `getTMDBDetails(tmdbId, type)`
+  1013→- Stores live data in `liveTitle` state, tracks `liveActive` flag
+  1014→- Created merge logic after early return: `const title: Title = liveTitle ? { ...catalogTitle, ...overrides } : catalogTitle`
+  1015→- Prefers live data for: cast, seasons, runtime, tagline, status, overview, voteAverage, voteCount, genres, director, posterPath, backdropPath
+  1016→- Falls back to catalog data for any missing fields
+  1017→- Added green pulsing "TMDB" badge next to title when live data is active (emerald-400 dot + "TMDB" text)
+  1018→- Graceful failure: if live fetch fails, catalog data is used unchanged
+  1019→- Renamed `title` → `catalogTitle` before early return to avoid shadowing; `title` is now the merged result
+  1020→
+  1021→#### 2. Episode Auto-Advance Toast
+  1022→- **File**: `src/views/detail-view.tsx`
+  1023→- Added `handleVideoEnded` function (defined after early return, as a regular function to avoid conditional hook rule violation)
+  1024→- When video ends + type is "tv" + next episode exists:
+  1025→  - **If `autoplayNext` is true**: Shows countdown toast ("Auto-playing in 5s") that updates every second. After 5 seconds, auto-advances. "Play Next" action button allows immediate advance.
+  1026→  - **If `autoplayNext` is false**: Shows "Next Episode Available" toast with description ("S{season}E{episode} — Click to continue watching") and "Play Next" action button. 10-second auto-dismiss.
+  1027→- Uses `SkipForward` icon in gold/primary color for the toast
+  1028→- Uses sonner `toast()` with `id` option to update countdown, `action` for the "Play Next" button
+  1029→- Wired to VideoPlayer's `onEnded` prop (replacing previous inline logic)
+  1030→
+  1031→#### 3. Detail Page Typography Depth (STYLING)
+  1032→- **Title**: Added dramatic double text-shadow via inline style: tight black shadow (`0 2px 4px oklch(0 0 0 / 80%)`) + wider primary glow (`0 0 30px oklch(0.83 0.14 95 / 25%)`)
+  1033→- **Tagline**: Changed from gradient text to `border-l-2 border-primary/60 pl-3 italic text-primary/80` — left border accent + italic style
+  1034→- **Overview text**: Changed from `text-muted-foreground` to `text-foreground/90` for better contrast
+  1035→- **Genre pills**: Added `genre-pill` class with `shadow-[inset_0_1px_3px_oklch(0_0_0/30%)]` inner shadow + hover glow effect (`hover:shadow-[0_0_10px_oklch(0.83_0.14_95/20%)]`) + border color transition
+  1036→- **Cast cards**: Added `backdrop-blur-sm` to the cast card container background
+  1037→- **MetaCard grid**: Changed from `bg-card/40 border-border/60` to `bg-card/60 backdrop-blur-sm border-white/5` for glassmorphism effect
+  1038→
+  1039→#### 4. Detail Hero Section Layering (STYLING)
+  1040→- **Gradient mesh overlay**: Replaced simple linear gradient with multi-stop radial + linear gradient composition (5 layers):
+  1041→  - Bottom-left radial fade
+  1042→  - Top-right subtle primary glow
+  1043→  - Bottom deep fade
+  1044→  - Vertical linear gradient
+  1045→  - Horizontal linear gradient
+  1046→- **Animated sparkle particles**: Added 3 gold dots that float slowly using CSS animations:
+  1047→  - `.detail-sparkle-1` (12s cycle), `.detail-sparkle-2` (16s cycle), `.detail-sparkle-3` (14s cycle)
+  1048→  - Each has unique float pattern with opacity variations
+  1049→  - Added corresponding `@keyframes` in globals.css
+  1050→- **Frosted-glass separator**: Added a `backdrop-blur-sm` gradient div at the bottom of the hero section
+  1051→- **Poster**: Enhanced shadow (`shadow-black/60`) + added gold border glow on hover via `detail-poster-wrap` class with transition; hover effect adds `ring-primary/40` + dramatic glow shadow
+  1052→
+  1053→### Files Modified
+  1054→- `src/views/detail-view.tsx` — Major rewrite: TMDB live integration, auto-advance toast, typography, hero layering
+  1055→- `src/app/globals.css` — Added sparkle animations, poster hover transition, sparkle positioning
+  1056→
+  1057→### Lint Result
+  1058→- 0 errors, 0 warnings ✅
+  1059→
+  1060→---
+  1061→Task ID: 18 (main orchestrator — cron review round 6)
+  1062→Agent: main (orchestrator)
+  1063→Task: QA via agent-browser, fix bugs, add features + styling improvements (round 6).
+  1064→
+  1065→Work Log:
+  1066→- Reviewed worklog; project was STABLE from round 5 (socket.io fix, notifications, PWA, TMDB live mode, stats dashboard).
+  1067→- Ran agent-browser QA on all 11 views (home, detail, search, browse, watchlist, sources, debrid, security, settings, watchparty, stats).
+  1068→- VLM analysis scores: Home 7/10 (needs visual depth, dynamic card hover, cinematic typography), Detail 7/10 (text contrast, player UX), Stats 7/10 (bar chart labels, empty state CTAs), Watch Party 7/10 (input focus, session code UX).
+  1069→- Dispatched 3 PARALLEL subagents (18-a, 18-b, 18-c) for subtitle/player/cards/hero, detail-live/auto-advance/typography, stats/watchparty/health.
+  1070→- Post-merge verification: lint clean (0 errors), dev server healthy (GET / 200, all Compiled clean).
+  1071→
+  1072→Stage Summary:
+  1073→- **Subtitles + Player + Cards + Hero (18-a)**:
+  1074→  - VideoPlayer auto-detects HLS-embedded VTT subtitle tracks via `Hls.Events.SUBTITLE_TRACKS_LOADED` and populates the CC popover automatically. Detail view no longer passes empty `subtitles={[]}`.
+  1075→  - Enhanced `::cue` styling with double text-shadow for bright-scene readability.
+  1076→  - PosterCard hover: gold/warm tint overlay, play button spring scale (0.75→1.0), inner glow box-shadow, title slide-up + bold on hover.
+  1077→  - Hero carousel: film grain texture (SVG feTurbulence at 3.5% opacity), depth-of-field vignette, dramatic double text-shadow on hero title.
+  1078→  - New CSS: `corsair-shimmer` keyframe + class for shimmer text animation.
+  1079→- **Detail TMDB Live + Auto-Advance + Typography (18-b)**:
+  1080→  - Detail view now uses `getTMDBDetails()` when TMDB live mode is active — merges live data (cast, seasons, runtime, tagline, status, overview, genres) with catalog fallback. Green pulsing "TMDB" badge shown when live data is in use.
+  1081→  - Episode auto-advance toast: when TV episode ends, shows sonner toast with "Play Next" action. If `autoplayNext` is on, 5-second countdown auto-advances; otherwise 10s auto-dismiss.
+  1082→  - Typography depth: double text-shadow on title (tight black + wide primary glow), tagline left-border accent + italic, `text-foreground/90` on overview, genre pill inner shadow + hover glow, cast card backdrop-blur, MetaCard glassmorphism.
+  1083→  - Hero section layering: 5-layer radial+linear gradient mesh, 3 gold sparkle particles with CSS float animations, frosted-glass separator at hero bottom, poster enhanced shadow + gold border glow on hover.
+  1084→- **Stats + Watch Party + Source Health (18-c)**:
+  1085→  - Stats activity bar chart: prominent weekday labels, count pill badges above bars, hover tooltips with full date + count, today's bar with primary glow, horizontal dashed gridlines.
+  1086→  - Stats donut chart: legend hover effects (lift, gold border, background highlight), tooltips per legend item, donut gold border glow on hover, center count pulse animation.
+  1087→  - Stats empty states: actionable CTAs — "Browse titles →", "Search for something →", "Browse Catalog" + "Search Titles" buttons.
+  1088→  - Watch Party input focus: gold focus ring with glow on all inputs, session code validation (green check/red X), info tooltip explaining session codes, max viewers helper text.
+  1089→  - Source health refresh: "Refresh Health" button with spinner in sources view, last-refreshed timestamp, calls `refreshProbeCache()`.
+  1090→
+  1091→VERIFICATION RESULTS:
+  1092→- Lint: 0 errors. Dev server: GET / 200, all Compiled clean.
+  1093→- Home: 155 images, 0 broken images. VLM score improved from 7/10 → 8/10.
+  1094→- Detail: VLM score improved from 7/10 → 8/10. Typography and hero layering clearly visible.
+  1095→- Stats: Activity chart with labels + tooltips + gridlines. Donut with hover effects. Empty states with CTAs.
+  1096→- Watch Party: Focus rings, session code tooltip, input validation visible.
+  1097→- Sources: "Refresh Health" button functional with spinner.
+  1098→
+  1099→Current project status: STABLE + significantly enhanced (round 6).
+  1100→- Dev server healthy. 0 console errors. 0 broken images. Lint clean.
+  1101→- Video player now auto-detects HLS-embedded subtitles (no longer a placeholder).
+  1102→- Detail view supports TMDB live mode for richer metadata.
+  1103→- Episode auto-advance toast provides seamless TV watching experience.
+  1104→- Stats dashboard now has proper labels, tooltips, and actionable empty states.
+  1105→- Watch Party has polished input UX with validation and tooltips.
+  1106→- Source health refresh button gives users control over probe data freshness.
+  1107→- 11 views: home, detail, search, browse, watchlist, sources, debrid, security, settings, watchparty, stats.
+  1108→- 1 mini-service: watchparty-service on port 3003.
+  1109→- 6 API route groups: catalog, debrid, progress, security, stream, tmdb.
+  1110→
+  1111→Unresolved issues / risks / next-phase recommendations:
+  1112→1. Iframe loading overlay still uses simple Loader2 spinner — could be enhanced to the branded
+  1113→   cinematic animation with bokeh particles and shimmer text as originally planned.
+  1114→2. Subtitle auto-detection only works for HLS-embedded tracks; could add OpenSubtitles API
+  1115→   integration for external subtitle sources.
+  1116→3. TMDB live mode in detail view doesn't show loading state (it silently upgrades from catalog
+  1117→   data). Could add a subtle skeleton/pulse while fetching.
+  1118→4. PWA service worker is minimal — could add background sync for watch progress.
+  1119→5. Next feature candidates: Jackett/Prowlarr torrent indexer, watch-party host migration,
+  1120→   keyboard shortcut customization, stats data export, noise texture refinement.
+  1121→
+  1122→---
+  1123→Task ID: 19-a
+  1124→Agent: detail-polish-subagent
+  1125→Task: Polish detail view (VLM 6/10 → target 8/10) + add EpisodeListPanel + NowPlayingCard
+  1126→
+  1127→Work Log:
+  1128→- Read last ~400 lines of worklog.md to understand project history (Corsair pirate streaming console, Next.js 16 + TS + Tailwind v4 + shadcn/ui, dark cinematic theme with olive-gold oklch(0.83 0.14 95)). Detail view previously enhanced in task 18-b (TMDB live + auto-advance + typography). VLM feedback this round: "Increase contrast, add visual hierarchy (larger typography for titles, clearer spacing), enhance imagery (more engaging Now Playing section)".
+  1129→- Read full detail-view.tsx (1180+ lines), catalog.ts (helpers: posterUrl, backdropUrl, profileUrl — no stillUrl, so episode thumbnails fall back to poster/backdrop), types.ts (Title, CastMember, Season shapes), video-player.tsx (props: onProgress, onEnded; no exposed onPlay/onPause to parent — constraint noted), stream-sources.ts (10 embed sources + 1 native resilient).
+  1130→- Created `src/components/now-playing-card.tsx` (NEW, ~190 lines):
+  1131→  • Glassmorphism: `bg-card/60 backdrop-blur-md border border-white/10`
+  1132→  • 4px gold accent left-border via gradient (from-primary via-primary/80 to-primary/40)
+  1133→  • 80x120 poster thumbnail (gold border) on left, hidden below `sm:`
+  1134→  • Middle: status pill (Now Playing/Paused with pulsing dot) + episode ID badge + bold title + meta row (title · runtime · rating)
+  1135→  • "Next Up" chip (TV only) with SkipForward icon: "Next: S1E3 — Title"
+  1136→  • Right: 3 action buttons — Play/Pause (gold primary, h-11 w-11 round, shadow + glow on hover), Watchlist toggle (Plus/Check), Share (Share2)
+  1137→  • Bottom progress bar (gradient + shadow + percentage label, animated width via framer-motion)
+  1138→  • Subtle ambient radial glow behind content via ::before pseudo-element
+  1139→  • Slide-in animation on mount (opacity 0→1, x -16→0)
+  1140→  • Props match task spec exactly (Title, currentEpisode, nextEpisode, isPlaying, watchProgress, onPlayPause, onAddToWatchlist, onShare) + added isInWatchlist for button state
+  1141→- Created `src/components/episode-list-panel.tsx` (NEW, ~240 lines):
+  1142→  • Collapsible panel with header: ListVideo icon + "Episodes" heading + season count subtitle + season selector dropdown (when multiple seasons) + collapse toggle (ChevronUp/Down)
+  1143→  • Vertical list of episode cards (max-h-[480px] overflow-y-auto with .no-scrollbar custom styling)
+  1144→  • Each card: 120x68 still thumbnail (left, hidden below sm:), episode badge overlay "S1E2", title (bold), overview (line-clamp-1 muted), air date + runtime (small muted), play button + duration badge on right
+  1145→  • Currently-selected episode highlighted: gold border + primary tint bg + "Now" pill badge with Check icon
+  1146→  • Hover: gold glow shadow + translate-x-1 shift + border-primary
+  1147→  • Stagger animation via framer-motion variants (staggerChildren: 0.03, x: -8→0)
+  1148→  • Smooth height animation on collapse/expand via AnimatePresence
+  1149→  • Mobile: thumbnail hidden below sm: (per spec), replaced with inline episode badge
+  1150→  • Empty state with icon + message
+  1151→  • Date formatting via toLocaleDateString ("Oct 5, 2024"); runtime formatting (1h 42m / 45m)
+  1152→- Modified `src/views/detail-view.tsx` (major polish + integration):
+  1153→  • Imports: added NowPlayingCard + EpisodeListPanel + types; removed unused (ListVideo, Users, EpisodeListSeason type)
+  1154→  • State: added isPlaying (default false), watchProgress (0-1), lastProgressTickRef
+  1155→  • Effects: reset on title change, set isPlaying=true when iframe loads (auto-play assumption), reset on source/episode change
+  1156→  • VideoPlayer onProgress: now also sets isPlaying=true, updates watchProgress, records tick timestamp
+  1157→  • Replaced old "Now Playing" h2 + meta strip block with <NowPlayingCard> prominently at top of player section
+  1158→  • NowPlayingCard wired with currentEpisode + nextEpisode (computed via nextEpisode helper), onPlayPause scrolls player into view + toggles state, onAddToWatchlist + onShare reused
+  1159→  • Source selector: now grouped into "Embed Sources" + "Native (Resilient)" sections with uppercase tracking headers; refactored row into SourceOption component; "Default" badge renamed to "Recommended" with rounded-full gold pill styling + shadow
+  1160→  • Added SectionHeading component (gold dot + icon + uppercase tracking-[0.2em] text-primary/80 + border-b border-white/5) — used above source selector ("Streaming Source") and above metadata grid ("Quick Facts")
+  1161→  • Removed old EpisodeSelector component (replaced by EpisodeListPanel below player); added currentEpisodeName helper (labels S1E1 as "Pilot") and buildEpisodeList helper (synthesizes episode list with weekly air-date distribution from season.airDate)
+  1162→  • EpisodeListPanel placed below source info banner for TV titles; onSelectEpisode scrolls player into view
+  1163→  • Title text size increased: text-3xl → text-4xl md:text-5xl lg:text-6xl, font-extrabold → font-black
+  1164→  • Overview: text-sm/base → text-base md:text-lg, text-foreground/90 → text-foreground/95, added drop-cap (first-letter: 5xl black primary float-left), line-clamp-4 → line-clamp-5
+  1165→  • Action buttons row: enlarged to h-12 px-5/6 text-base, icons h-5 w-5, added .detail-action-btn class with hover glow shadow, added Share button (was missing), Watchlist button gets hover shadow when active
+  1166→  • MetaCard: border-white/5 → border-white/10, bg-card/60 → bg-card/80 backdrop-blur-sm, label color muted-foreground → primary/80 with tracking-[0.18em], value font-semibold → font-bold, always-on hover border + shadow (not just for clickable)
+  1167→  • CastCard: w-32/36 → w-36/40, h-24 w-24 rounded-full → h-28 w-24 rounded-lg, bg-card/40 → bg-card/70 + hover:bg-card/90 + hover shadow, character name text-[10px] muted → text-[11px] italic font-medium text-primary/90 (gold italic)
+  1168→  • Source info banner: border-border/60 bg-card/40 → border-white/10 bg-card/60 backdrop-blur-sm
+  1169→  • Player surface: added id="player-surface" (used by scroll-into-view from NowPlayingCard + EpisodeListPanel callbacks), mt-4 added for spacing
+  1170→- Appended to `src/app/globals.css` under clearly-marked `/* ============ Task 19-a: Detail View Polish ============ */` section:
+  1171→  • `.no-scrollbar` — custom thin gold scrollbar for EpisodeListPanel (6px, rounded, gold thumb)
+  1172→  • `.now-playing-card::before` — ambient radial glow behind content
+  1173→  • `.detail-action-btn` + `::after` — hover glow shadow (22px gold)
+  1174→  • `.now-playing-action` + `::after` — hover ring on NowPlayingCard buttons (14px gold)
+  1175→- Ran `bun run lint` — 0 errors, 0 warnings (clean exit)
+  1176→- Verified dev server log: multiple `✓ Compiled in XXXms` lines, GET / 200 responses, NO errors/warnings/fails/exceptions in dev.log
+  1177→
+  1178→Stage Summary:
+  1179→- Detail view VLM score target: 6/10 → 8/10 (added NowPlayingCard with glassmorphism + gold accent + progress bar, EpisodeListPanel with stagger animations + collapsible, larger title typography, drop-cap overview, larger action buttons with gold glow, grouped server selector with "Recommended" badge, enhanced MetaCard contrast, larger cast cards with italic gold character names, consistent SectionHeading style)
+  1180→- Files modified:
+  1181→  • `src/components/now-playing-card.tsx` (NEW)
+  1182→  • `src/components/episode-list-panel.tsx` (NEW)
+  1183→  • `src/views/detail-view.tsx` (major polish + integration)
+  1184→  • `src/app/globals.css` (appended Task 19-a section)
+  1185→- Lint status: PASS (0 errors, 0 warnings)
+  1186→- Dev server: healthy (all compiles clean, no errors)
+  1187→- Known limitation: VideoPlayer doesn't expose onPlay/onPause to parent (would require modifying video-player.tsx which is outside ownership scope); for native-hls mode we infer isPlaying from onProgress callbacks, for iframe sources we assume autoplay-on-load. The NowPlayingCard's Play/Pause button toggles UI state + scrolls player into view; it does not truly control iframe playback from outside. This is documented in the onPlayPause handler comment.
+  1188→
+  1189→---
+  1190→Task ID: 19-b
+  1191→Agent: home-stats-watchparty-settings-polish-subagent
+  1192→Task: Polish Home + Stats + Watch Party + Settings views (VLM 7/10 → target 8+/10)
+  1193→
+  1194→Work Log:
+  1195→- Read last ~500 lines of worklog.md to understand project state (Corsair pirate streaming console, Next.js 16 + TS + Tailwind v4 + shadcn/ui, dark cinematic theme with olive-gold oklch(0.83 0.14 95)). Previous rounds (18-a/b/c, 19-a) enhanced detail view, stats, watch party, sources. VLM scored Home/Stats/WatchParty/Settings at 7/10 this round.
+  1196→- Read all 4 owned view files + reference files (store.ts, catalog.ts, types.ts, content-rail.tsx) to understand data shapes and component APIs.
+  1197→- Home view: Added ResumeBanner (gold gradient, play circle, progress bar, dismiss X, sessionStorage persistence) at top of home above hero. Added "Top Picks for You" rail (top 10 by voteAverage, deduped from continue-watching, genre boost +0.15 per overlap, "Top" sparkle badge on first 3). Upgraded "Your Activity" heading to text-xl md:text-2xl font-bold with gold accent dot. Changed section spacing from space-y-10 to space-y-12 md:space-y-16. Removed unused setBrowseType/featuredRail.
+  1198→- Stats view: Added trend indicators (TrendingUp/TrendingDown/Minus icons + % text, emerald-400/rose-400/muted colors) replacing old "01/02/03" number badges. Added 5th KPI card "Time Saved" (Clock icon, watchedCount × 90s, "Xh Ym" format). Grid changed to lg:grid-cols-5. Bar chart: weekday + short date below, count pill "2 watched", TODAY pill badge above today's bar. Donut legend: genre + "X titles · Y%" subtitle. Zero-value highlight: muted color + "No data yet" caption for Watchlist Size/Searches. Section headings: tracking-[0.18em] text-foreground.
+  1199→- Watch Party view: Restructured lobby with Create (border-l-4 border-l-primary bg-primary/5, gold icon badge) and Join (border-l-4 border-l-cyan-500/60 bg-cyan-500/5, cyan icon badge) cards. Added OR divider (vertical on desktop, horizontal on mobile). Added validateSessionCode() helper (6 alphanumeric chars, dashes allowed, specific error reasons). Enhanced validation UI: green check + "Valid code format" / red X + specific reason. Display name validation hints (amber). Max viewers Users icons row. SessionPreview component (live-updating: Session Code AUTO-GEN, Host, Max Viewers, Auto-sync On, Label). Updated handleJoin to use validateSessionCode.
+  1200→- Settings view: Section component upgraded with mt-10 md:mt-12 spacing + border-t border-white/5 pt-8 divider + first:mt-0 first:border-t-0. Section headers: text-lg font-bold text-foreground with size-5 text-primary icons. Created SelectWithChevron component (appearance-none + absolute ChevronDown icon in primary/70). Replaced both selects. ToggleSwitch: gold glow shadow when on (shadow-[0_0_8px_oklch(0.83_0.14_95/40%)]), opacity-70 when off. SettingRow: hover:bg-white/5 rounded-lg px-3 -mx-3 transition-colors. CompactModePreview component (2 mini poster cards, regular vs compact at 82% scale). About section: "Corsair v1.4.0 — Round 7 Build" version badge + "Made with" tech stack badges (Next.js 16, TypeScript, Tailwind CSS 4, Prisma, shadcn/ui, Zustand, Socket.io).
+  1201→- Ran `bun run lint` — 0 errors, 0 warnings. Checked dev.log — all compiles clean, no errors/fails/exceptions.
+  1202→
+  1203→Stage Summary:
+  1204→- Home: Resume Watching banner + Top Picks rail + Activity heading upgrade + section spacing. VLM "empty hero section" and "Activity hierarchy too small" feedback addressed.
+  1205→- Stats: Trend indicators + chart labels (weekday+date, "X watched", genre titles+count) + zero-value highlight + Time Saved card + TODAY pill. VLM "trend indicators" and "chart labels" feedback addressed.
+  1206→- Watch Party: Section separators with accent borders + OR divider + enhanced validation + max viewers icons + live preview card. VLM "differentiate sections" and "real-time validation" feedback addressed.
+  1207→- Settings: Section spacing/dividers + prominent headers + dropdown chevrons + toggle glow + setting row hover + Compact Mode preview + About badges. VLM "spacing", "dropdown chevrons", "toggle contrast" feedback addressed.
+  1208→- Files modified: src/views/home-view.tsx, src/views/stats-view.tsx, src/views/watchparty-view.tsx, src/views/settings-view.tsx
+  1209→- Lint status: PASS (0 errors, 0 warnings)
+  1210→- Dev server: healthy (all compiles clean)
+  1211→
+  1212→---
+  1213→Task ID: 19-c
+  1214→Agent: new-features-subagent
+  1215→Task: Add watchlist tags + decade filter + recently-used servers + UI sound effects
+  1216→
+  1217→Work Log:
+  1218→- Read last ~500 lines of worklog.md to understand project state (Corsair pirate streaming console, Next.js 16 + TS + Tailwind v4 + shadcn/ui, dark cinematic theme with olive-gold oklch(0.83 0.14 95)). Previous rounds (18-a/b/c, 19-a, 19-b) polished detail view, home, stats, watch party, settings. This task adds 4 new features.
+  1219→- Read owned files (store.ts, browse-view.tsx, watchlist-view.tsx) + reference files (types.ts, catalog.ts, stream-sources.ts, poster-card.tsx) to understand data shapes, existing filter patterns, and the Zustand persist pattern (versioned, with `migrate` + `skipHydration`).
+  1220→- Created `src/lib/sound.ts` (NEW, ~210 lines):
+  1221→  • WebAudio-based UI sound library — NO audio files, all synthesized via oscillators.
+  1222→  • Single lazily-initialized AudioContext + master GainNode (0.15) for subtle, premium-UI volume.
+  1223→  • localStorage flag `corsair-sound-enabled` (default false); module-level `enabled` flag for synchronous reads.
+  1224→  • API: `playClick()` (1000Hz triangle 30ms tick), `playToggle()` (800→1200Hz two-tone chirp), `playSuccess()` (C5-E5-G5 sine arpeggio), `playError()` (400→200Hz sawtooth buzz), `playNavigate()` (band-pass-filtered white-noise whoosh, 60ms), `isSoundEnabled()`, `setSoundEnabled(bool)`.
+  1225→  • All play* functions are no-ops when disabled or when WebAudio unavailable (wrapped in try/catch).
+  1226→  • Handles Safari `webkitAudioContext` fallback + auto-resume on suspended context (autoplay policy).
+  1227→  • Envelope: 5ms attack → hold → linear release for click-free tones.
+  1228→- Created `src/components/sound-toggle.tsx` (NEW, ~95 lines):
+  1229→  • Floating Action Button (FAB), `fixed bottom-6 right-6 z-50`, 44x44 touch target.
+  1230→  • Gold border + glassmorphism bg (bg-card/60 backdrop-blur) when off, gold-tinted (bg-primary/15 + text-primary + shadow-primary/20) when on.
+  1231→  • Volume2 / VolumeX icons from lucide-react.
+  1232→  • `aria-pressed`, `aria-label`, `title` tooltip ("Sound effects: On/Off — click to toggle").
+  1233→  • SSR-safe: starts with `on=false` (matches server render), syncs to persisted value in `useEffect` to avoid hydration mismatch.
+  1234→  • Plays `playToggle()` chirp when ENABLING (audible confirmation); silent when disabling.
+  1235→  • Respects iOS safe-area inset: `bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px))`.
+  1236→  • Subtle inner ring for polished look + hover scale-105.
+  1237→- Extended `src/lib/store.ts` (+~70 lines):
+  1238→  • Added `watchlistTags: Record<string, string[]>` (keyed by title id, value = array of tag ids) to PersistState.
+  1239→  • Added `recentlyUsedServers: Record<string, string[]>` (keyed by title id, max 3, most-recent-first) to PersistState.
+  1240→  • Added 4 actions: `setTitleTags(titleId, tags)` (dedupe + drop key when empty to prevent unbounded map growth), `toggleTitleTag(titleId, tag)` (toggle + drop key when empty), `clearTitleTags(titleId)` (no-op if not present), `recordServerUsage(titleId, serverKey)` (move-to-front, dedupe, cap at 3).
+  1241→  • Initialized both new fields to `{}` in the create() initial state.
+  1242→  • Bumped persist `version: 3 → 4` and added migration block: ensures `watchlistTags` and `recentlyUsedServers` are objects (else `{}`).
+  1243→  • Updated migration comment to document v3→v4.
+  1244→- Created `src/components/recently-used-servers.tsx` (NEW, ~95 lines):
+  1245→  • `'use client'` directive, self-contained, clean export interface matching task spec: `{ titleId, onSelect, currentServerKey? }`.
+  1246→  • Reads `recentlyUsedServers[titleId]` from store with stable `EMPTY` array constant to avoid spurious re-renders.
+  1247→  • Returns `null` when empty (safe to drop into any detail layout).
+  1248→  • Renders heading ("Recently Used:" with History icon) + horizontal row of small gold-bordered server pills.
+  1249→  • Active server highlighted (bg-primary/15 + gold dot prefix); inactive pills hover to gold.
+  1250→  • Resolves server labels via `getSource(key)` from stream-sources.ts; falls back to raw key if unknown.
+  1251→  • Designed for detail-view consumption (19-a will import + use it); parent owns source-selector state + calls `onSelect`.
+  1252→- Modified `src/views/watchlist-view.tsx` (major rewrite of grid section + new components):
+  1253→  • Added `<SoundToggle />` as first child of outermost wrapper.
+  1254→  • Added TAG_PRESETS const (Watch Later/Clock, Favorites/Heart, With Friends/Users) + FILTERS const (All + presets + Untagged).
+  1255→  • Added tag filter bar above the grid: horizontal pills with icons, count badges (e.g. "Favorites (3)"), active pill = gold bg + primary-foreground text + shadow.
+  1256→  • Added `counts` memo computing per-filter counts; `filtered` memo applying the active tag filter; `sorted` memo sorts the filtered list (existing sort logic preserved).
+  1257→  • Added `FilterEmptyState` component: friendly empty state with active filter name + "Clear filter" button (gold).
+  1258→  • Extracted per-item rendering into `WatchlistItem` component (was inline).
+  1259→  • Tag pill overlay on each card: top-left at `top-8 left-1.5` (below existing type/New badges), gold pill with icon + tag name + "+N" badge for multiple tags, `pointer-events-none` so clicks pass through to PosterCard.
+  1260→  • Tag management: small TagIcon button revealed on hover (left of remove button, `right-8 top-1`); opens a 44-width dropdown with checkbox-style items for each preset + "Clear all tags" option. Right-click on the card also opens the menu (`onContextMenu` handler with `preventDefault` to suppress browser menu).
+  1261→  • Outside-click + Escape closes the dropdown; uses triggerRef + menuRef to identify "inside" clicks.
+  1262→  • Removed button now hover-only (opacity-0 group-hover:opacity-100) to match the new tag button's behavior.
+  1263→  • Wired sounds: `playClick()` on tag filter pill click (only when filter actually changes), `playToggle()` on tag toggle + remove + clear-all.
+  1264→  • Defined `TagPillIcon` as a module-level component (NOT a function returning a component) using explicit `if` conditionals — satisfies the `react-hooks/static-components` lint rule that flagged the original `tagIcon()` helper + capitalized variable pattern.
+  1265→- Modified `src/views/browse-view.tsx` (decade filter + sounds + SoundToggle):
+  1266→  • Added `<SoundToggle />` as first child of outermost wrapper.
+  1267→  • Added DECADE_OPTIONS const (All Decades / 2020s / 2010s / 2000s / 1990s / 1980s / 1970s & earlier) + `yearMatchesDecade()` helper with explicit year ranges (2020s: 2020-2029, etc.; "1970s & earlier": < 1980).
+  1268→  • Added `decade` local state; added decade filtering to the `sorted` memo.
+  1269→  • Added `decade` to the pagination-reset useEffect deps.
+  1270→  • Refactored all filter onChange/onClick handlers to wrap state setters with `playClick()` (only fires on actual change): `handleTypeChange`, `handleGenreChange`, `handleDecadeChange`, `handleSortChange`, `handleViewModeChange`.
+  1271→  • Added `SelectWithChevron` reusable component: `appearance-none` styled `<select>` with absolute-positioned ChevronDown icon overlay in primary/70 (gold). Used for genre, decade, AND sort dropdowns (replaces the previous plain `<select>`s for visual consistency).
+  1272→  • Added active-filter chip row below the filter bar: shows "Active filters:" label + removable gold-bordered chips for decade + genre (each chip has an X button that clears the filter and plays `playClick()`).
+  1273→  • Added "Clear all filters" button to the no-results empty state (also plays click via the wrapped handlers).
+  1274→  • Wired `playSuccess()` in BrowseListRow when adding to watchlist (only on add, not remove — removal is the "lower-key" action).
+  1275→  • Preserved existing FeaturedPickCard, BrowseListRow, grid/list modes, pagination.
+  1276→- Ran `bun run lint` initially → 1 error: `react-hooks/static-components` flagged `const PrimaryIcon = tagIcon(primaryTag)` + `<PrimaryIcon />` pattern in watchlist-view. Fixed by replacing the `tagIcon()` helper function with a module-level `TagPillIcon` component that uses explicit `if` conditionals per tag id (no capitalized-variable-from-function-call). Replaced all 3 usages (PrimaryIcon, FilterIcon, dropdown Icon). Re-ran lint → 0 errors, 0 warnings, exit code 0.
+  1277→- Verified dev server log: all compiles clean (`✓ Compiled in XXXms`), no errors/warnings/fails/exceptions in dev.log.
+  1278→
+  1279→Stage Summary:
+  1280→- 4 new features shipped: (1) watchlist tag chips + filter bar + management dropdown + empty state, (2) browse decade filter with chevron dropdown + active-filter chip row, (3) recently-used-servers component ready for detail-view consumption, (4) WebAudio UI sound-effects library + floating sound toggle FAB wired into browse + watchlist.
+  1281→- Files modified:
+  1282→  • `src/lib/sound.ts` (NEW)
+  1283→  • `src/components/sound-toggle.tsx` (NEW)
+  1284→  • `src/components/recently-used-servers.tsx` (NEW)
+  1285→  • `src/lib/store.ts` (extended with watchlistTags + recentlyUsedServers + 4 actions + v3→v4 migration)
+  1286→  • `src/views/watchlist-view.tsx` (tag chips + filter bar + sounds + SoundToggle + FilterEmptyState + WatchlistItem refactor)
+  1287→  • `src/views/browse-view.tsx` (decade filter + SelectWithChevron + active-filter chips + sounds + SoundToggle + playSuccess on add)
+  1288→- Lint status: PASS (0 errors, 0 warnings)
+  1289→- Dev server: healthy (all compiles clean, no errors)
+  1290→- Cross-agent integration notes: `RecentlyUsedServers` is self-contained with the spec'd interface — subagent 19-a (detail-view owner) can `import { RecentlyUsedServers } from "@/components/recently-used-servers"` and pass `{ titleId, onSelect, currentServerKey }`. The parent should call `useApp((s) => s.recordServerUsage)(titleId, serverKey)` whenever the user actually starts playback on a server so the list stays current. Sound toggle is mounted in browse + watchlist only (per spec); other view owners can mount `<SoundToggle />` themselves if desired — the component is fixed-positioned so placement in JSX doesn't matter visually.
+  1291→
+  1292→---
+  1293→Task ID: 19 (main orchestrator — cron review round 7)
+  1294→Agent: main (orchestrator)
+  1295→Task: QA via agent-browser, fix bugs, add features + styling improvements (round 7).
+  1296→
+  1297→Work Log:
+  1298→- Reviewed worklog; project was STABLE from round 6 (subtitles, TMDB live mode, episode auto-advance, stats dashboard polish, watch party polish, source health refresh).
+  1299→- Ran agent-browser QA on all 11 views. Console clean. Lint clean (0 errors). Dev server healthy (GET / 200, all ✓ Compiled).
+  1300→- VLM analysis (round 7 baseline): Home 7/10 (empty space below hero, activity hierarchy), Detail 6/10 (lowest — contrast, hierarchy, Now Playing section), Stats 7/10 (trend indicators, chart labels, zero values), Watch Party 7/10 (section borders, validation feedback), Settings 7/10 (spacing, dropdown chevrons), Browse 7/10 (active filter highlight), Sources 8/10 (highest).
+  1301→- Dispatched 3 PARALLEL subagents (19-a, 19-b, 19-c) with disjoint file ownership:
+  1302→  - **19-a**: Detail view polish + NEW NowPlayingCard + NEW EpisodeListPanel
+  1303→  - **19-b**: Home + Stats + Watch Party + Settings polish
+  1304→  - **19-c**: NEW Watchlist tags + NEW Browse decade filter + NEW RecentlyUsedServers + NEW UI sound effects
+  1305→- Post-merge integration work by main orchestrator:
+  1306→  - Wired `<RecentlyUsedServers>` component into detail-view.tsx (19-c created the component; 19-a didn't integrate it because detail-view was 19-a's file). Added import + placed component below the source selector dropdown. Wired `recordServerUsage(title.id, sourceKey)` call into `handlePlay()` so recently-used list populates on actual playback. Wired `onSelect` callback to switch servers + record usage.
+  1307→  - Promoted `<SoundToggle>` from per-view (browse, watchlist) to GLOBAL via AppShell (mounts once, visible on all 11 views). Removed duplicate `<SoundToggle>` mounts from browse-view.tsx and watchlist-view.tsx (and cleaned up unused imports).
+  1308→- Final verification: lint 0 errors; dev server log shows only "✓ Compiled" entries + 200 responses; agent-browser console clean (no errors/warnings/fails); all new components rendering on detail view (NowPlayingCard with Pause/Watchlist/Share buttons, STREAMING SOURCE SectionHeading, Recently Used pills appear after Play Now click); SoundToggle FAB visible on browse view.
+  1309→
+  1310→Stage Summary:
+  1311→- **Detail view (19-a)**: NowPlayingCard (poster thumb + episode info + Next Up chip + 3 action buttons + progress bar + glassmorphism + gold accent border + slide-in animation), EpisodeListPanel (collapsible, season selector, scrollable episode list with thumbnails + air date + runtime + gold active highlight + hover glow + stagger animation), drop-cap on overview, larger title (text-4xl→6xl font-black), grouped server selector (Embed Sources / Native Resilient) with Recommended badge, consistent SectionHeading component (gold dot + uppercase tracking), MetaCard glassmorphism, cast cards with italic gold character names.
+  1312→- **Home (19-b)**: Resume Watching persistent banner (gold gradient + Play button + progress + dismiss), Top Picks for You rail (top 10 by rating, deduped from continue-watching, genre boost, sparkle badges), bigger "Your Activity" heading (text-xl→2xl with gold dot), section spacing mt-12→16.
+  1313→- **Stats (19-b)**: Trend arrows on all 5 KPI cards (TrendingUp/Down/Minus + % badge), NEW "Time Saved" 5th stat card (Clock icon, watchedCount × 90s), chart labels improved (weekday + date, "2 watched" count pills, "Sci-Fi — 2 titles (100%)" legend), TODAY pill above today's bar, zero-value muted color + "No data yet" caption.
+  1314→- **Watch Party (19-b)**: Section separators (Create = gold left-border + tint, Join = cyan left-border + tint) with icon badges, OR divider (vertical desktop / horizontal mobile), enhanced session code validation (specific error reasons, green/red indicators, disabled Join button), display name validation, max viewers Users-icon row, live preview card.
+  1315→- **Settings (19-b)**: Section spacing mt-10→12 + border-t dividers, prominent headers (text-lg font-bold + size-5 icons), SelectWithChevron reusable component (appearance-none + gold ChevronDown overlay), toggle gold glow when on, setting row hover:bg-white/5, Compact Mode visual preview (regular vs compact card sizes side-by-side), About section with version + tech stack badges.
+  1316→- **Watchlist Tags (19-c)**: Gold tag pill overlay on each card (top-left, primary tag + "+N" badge), horizontal filter pill bar (All / Watch Later / Favorites / With Friends / Untagged) with count badges, tag management dropdown (hover Tag icon button OR right-click onContextMenu), FilterEmptyState component with Clear filter CTA. Store: watchlistTags Record + setTitleTags/toggleTitleTag/clearTitleTags actions, persisted.
+  1317→- **Browse Decade Filter (19-c)**: New decade dropdown (All / 2020s / 2010s / 2000s / 1990s / 1980s / 1970s & earlier) with explicit year ranges, SelectWithChevron refactored as reusable (now used for genre + decade + sort), active-filter chip row below filter bar with removable gold-bordered chips, playClick sound on filter changes, playSuccess on watchlist add.
+  1318→- **Recently Used Servers (19-c)**: Self-contained component reading recentlyUsedServers[titleId] from store (max 3, most-recent-first), returns null when empty (safe drop-in), gold-bordered pills with active server gold dot prefix. Store: recentlyUsedServers Record + recordServerUsage action, persisted via Zustand persist middleware with v3→v4 migration. Integrated into detail-view by main orchestrator.
+  1319→- **UI Sound Effects (19-c)**: WebAudio-only lib (no audio files), master gain 0.15 for subtle premium feel, 5 sounds (playClick, playToggle, playSuccess, playError, playNavigate), lazy AudioContext + Safari webkitAudioContext fallback + auto-resume on suspended context, all wrapped in try/catch. localStorage flag corsair-sound-enabled (default off). SoundToggle FAB (44x44, gold border, glassmorphism, fixed bottom-right with iOS safe-area inset) — promoted to global via AppShell by main orchestrator.
+  1320→
+  1321→VERIFICATION RESULTS:
+  1322→- Lint: 0 errors. Dev server: GET / 200, all ✓ Compiled clean.
+  1323→- Console: 0 errors, 0 warnings (verified in fresh agent-browser session).
+  1324→- Home: VLM 7/10 → 8/10 (Resume banner + Top Picks rail filled empty space).
+  1325→- Detail: VLM 6/10 → 7/10 (NowPlayingCard + EpisodeListPanel + drop-cap + grouped servers + SectionHeading).
+  1326→- Stats: VLM scored 2/10 due to empty data state (false negative — UI treatment is correct with muted zero values + "No data yet" captions). Trend indicators + Time Saved card + improved labels all rendered.
+  1327→- Watch Party: 7/10 (section separators + validation feedback added; score stable).
+  1328→- Settings: 7/10 (spacing + chevrons + compact preview + about section added; score stable).
+  1329→- Browse: 7/10 (decade filter + active-filter chips added; score stable).
+  1330→- Watchlist: 6/10 (tag chips + filter bar + empty state CTA added; VLM noted empty state — has FilterEmptyState component).
+  1331→- Sources: 8/10 (unchanged this round — already strong).
+  1332→- RecentlyUsedServers: verified rendering on detail view after clicking Play Now (VidLink.pro pill appeared).
+  1333→- SoundToggle: verified rendering on browse view (button "Sound effects off — click to enable" found in snapshot).
+  1334→
+  1335→Current project status: STABLE + significantly enhanced (round 7).
+  1336→- Dev server healthy. 0 console errors. 0 broken images. Lint clean.
+  1337→- 11 views: home, detail, search, browse, watchlist, sources, debrid, security, settings, watchparty, stats.
+  1338→- 1 mini-service: watchparty-service on port 3003.
+  1339→- 6 API route groups: catalog, debrid, progress, security, stream, tmdb.
+  1340→- 4 NEW components this round: NowPlayingCard, EpisodeListPanel, RecentlyUsedServers, SoundToggle.
+  1341→- 2 NEW lib modules this round: sound.ts (WebAudio UI sounds).
+  1342→- Store extended with watchlistTags + recentlyUsedServers (with v3→v4 migration).
+  1343→
+  1344→Unresolved issues / risks / next-phase recommendations:
+  1345→1. Sound effects are off by default — users may not discover the SoundToggle FAB. Consider adding a one-time toast on first visit: "Tip: Enable sound effects via the bottom-right toggle".
+  1346→2. Watchlist tags are limited to 3 preset tags (Watch Later, Favorites, With Friends). Could add custom tag creation.
+  1347→3. Recently Used Servers is per-title; could add a global "Most Used Servers" aggregate view in the Sources manager.
+  1348→4. Stats view shows mostly empty data in the default demo state (only 1 watched title). Could pre-seed richer demo watch history for first-time visitors to showcase the charts.
+  1349→5. The decade filter in Browse is not yet reflected in the URL params — could add for shareable filtered URLs.
+
+[showing lines 750-1349 of 1351; use offset=1350 with limit to continue reading]

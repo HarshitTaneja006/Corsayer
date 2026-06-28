@@ -38,6 +38,18 @@ interface PersistState {
   watchlist: Title[];
   /** Internal ordering timestamps for stable "Date Added" sort. */
   watchlistOrder: Record<string, number>;
+  /**
+   * Per-title tag assignments for the watchlist.
+   * Keyed by title id; value is an array of tag ids
+   * (e.g. "Watch Later", "Favorites", "With Friends").
+   */
+  watchlistTags: Record<string, string[]>;
+  /**
+   * Per-title recently-used streaming servers.
+   * Keyed by title id; value is an array of StreamSourceKey strings
+   * (max 3 entries, most-recent-first).
+   */
+  recentlyUsedServers: Record<string, string[]>;
   continueWatching: WatchItem[];
   sourcePrefs: {
     enabled: Record<string, boolean>;
@@ -82,6 +94,14 @@ interface PersistState {
   setBrowsePageSize: (n: number) => void;
   setWatchlistSort: (s: WatchlistSort) => void;
   setDisplayName: (name: string) => void;
+  /** Replace the entire tag set for a title. */
+  setTitleTags: (titleId: string, tags: string[]) => void;
+  /** Toggle a single tag on/off for a title. */
+  toggleTitleTag: (titleId: string, tag: string) => void;
+  /** Remove all tags for a title. */
+  clearTitleTags: (titleId: string) => void;
+  /** Record that a server was used for a title (most-recent-first, max 3). */
+  recordServerUsage: (titleId: string, serverKey: string) => void;
 }
 
 export const useNav = create<NavState>((set) => ({
@@ -103,6 +123,8 @@ export const useApp = create<PersistState>()(
     (set, get) => ({
       watchlist: [],
       watchlistOrder: {},
+      watchlistTags: {},
+      recentlyUsedServers: {},
       continueWatching: [],
       sourcePrefs: {
         enabled: {},
@@ -289,17 +311,55 @@ export const useApp = create<PersistState>()(
       setWatchlistSort: (s) => set({ watchlistSort: s }),
       setDisplayName: (name) =>
         set({ displayName: name.trim().slice(0, 32) || "Captain" }),
+      setTitleTags: (titleId, tags) =>
+        set((s) => {
+          // Dedupe + filter empties. Drop the key entirely when no tags remain
+          // so the persisted map doesn't grow unbounded.
+          const next = Array.from(new Set(tags.map((t) => t).filter(Boolean)));
+          const nextMap = { ...s.watchlistTags };
+          if (next.length === 0) delete nextMap[titleId];
+          else nextMap[titleId] = next;
+          return { watchlistTags: nextMap };
+        }),
+      toggleTitleTag: (titleId, tag) =>
+        set((s) => {
+          const current = s.watchlistTags[titleId] ?? [];
+          const next = current.includes(tag)
+            ? current.filter((t) => t !== tag)
+            : [...current, tag];
+          const nextMap = { ...s.watchlistTags };
+          if (next.length === 0) delete nextMap[titleId];
+          else nextMap[titleId] = next;
+          return { watchlistTags: nextMap };
+        }),
+      clearTitleTags: (titleId) =>
+        set((s) => {
+          if (!(titleId in s.watchlistTags)) return s;
+          const nextMap = { ...s.watchlistTags };
+          delete nextMap[titleId];
+          return { watchlistTags: nextMap };
+        }),
+      recordServerUsage: (titleId, serverKey) =>
+        set((s) => {
+          const current = s.recentlyUsedServers[titleId] ?? [];
+          // Move to front, dedupe, cap at 3.
+          const next = [serverKey, ...current.filter((k) => k !== serverKey)].slice(0, 3);
+          return {
+            recentlyUsedServers: { ...s.recentlyUsedServers, [titleId]: next },
+          };
+        }),
     }),
     {
       name: "corsair-app",
       storage: createJSONStorage(() => localStorage),
-      version: 3,
+      version: 4,
       // Avoid SSR/CSR hydration mismatches: keep default (empty) state on the
       // first client render, then rehydrate from localStorage after mount.
       skipHydration: true,
       // Migrate older persisted shapes onto the current schema.
       // v1 → v2 added recentSearches, browse prefs, watchlistSort, displayName,
       // memberSince, watchlistOrder. v2 → v3 added sourcePrefs.syncToServer.
+      // v3 → v4 added watchlistTags and recentlyUsedServers (per-title maps).
       // We keep the old fields and add safe defaults for the new ones rather
       // than dropping user data.
       migrate: (persisted: any, version: number) => {
@@ -346,6 +406,17 @@ export const useApp = create<PersistState>()(
               notifyNewEpisode: true,
               syncToServer: false,
             };
+          }
+        }
+        if (version < 4) {
+          if (!next.watchlistTags || typeof next.watchlistTags !== "object") {
+            next.watchlistTags = {};
+          }
+          if (
+            !next.recentlyUsedServers ||
+            typeof next.recentlyUsedServers !== "object"
+          ) {
+            next.recentlyUsedServers = {};
           }
         }
         return next as PersistState;

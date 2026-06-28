@@ -3,12 +3,14 @@
 import * as React from "react";
 import {
   Compass, Grid3x3, Film, Tv, List, Star, Plus, Check, ArrowUpDown,
-  ChevronRight, Sparkles,
+  ChevronRight, ChevronDown, Sparkles, X, Library, ArrowUp, ArrowDown,
 } from "lucide-react";
 import { useNav, useApp } from "@/lib/store";
 import { CATALOG, ALL_GENRES, posterUrl, backdropUrl } from "@/lib/catalog";
 import { PosterCard } from "@/components/poster-card";
 import { SmartImage } from "@/components/smart-image";
+
+import { playClick, playSuccess } from "@/lib/sound";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import type { Title } from "@/lib/types";
@@ -22,6 +24,42 @@ const SORT_OPTIONS = [
   { value: "name", label: "Name A-Z" },
 ] as const;
 
+/** Decade filter options. Empty value = "All Decades". */
+const DECADE_OPTIONS = [
+  { value: "", label: "All Decades" },
+  { value: "2020s", label: "2020s" },
+  { value: "2010s", label: "2010s" },
+  { value: "2000s", label: "2000s" },
+  { value: "1990s", label: "1990s" },
+  { value: "1980s", label: "1980s" },
+  { value: "1970s", label: "1970s & earlier" },
+] as const;
+
+/** Returns true if a title's release year falls within the given decade. */
+function yearMatchesDecade(year: string | null, decade: string): boolean {
+  if (!decade) return true;
+  if (!year) return false; // unknown year can't match a specific decade
+  const y = parseInt(year, 10);
+  if (Number.isNaN(y)) return false;
+  switch (decade) {
+    case "2020s": return y >= 2020 && y <= 2029;
+    case "2010s": return y >= 2010 && y <= 2019;
+    case "2000s": return y >= 2000 && y <= 2009;
+    case "1990s": return y >= 1990 && y <= 1999;
+    case "1980s": return y >= 1980 && y <= 1989;
+    case "1970s": return y < 1980; // "1970s & earlier"
+    default: return true;
+  }
+}
+
+/** Default sort direction per sort option (the "natural" order). */
+const DEFAULT_DIR: Record<string, "asc" | "desc"> = {
+  relevance: "desc",
+  rating: "desc",
+  year: "desc",
+  name: "asc",
+};
+
 export function BrowseView() {
   const browseType = useNav((s) => s.browseType);
   const setBrowseType = useNav((s) => s.setBrowseType);
@@ -31,31 +69,45 @@ export function BrowseView() {
   const setViewMode = useApp((s) => s.setBrowseViewMode);
 
   const [genre, setGenre] = React.useState("");
+  const [decade, setDecade] = React.useState<string>("");
   const [visible, setVisible] = React.useState(PAGE_SIZE);
+  // Sort direction toggle — starts at the default for each sort option.
+  const [sortDir, setSortDir] = React.useState<"asc" | "desc">(DEFAULT_DIR[sort] ?? "desc");
 
   // Reset pagination when filters change.
-  React.useEffect(() => { setVisible(PAGE_SIZE); }, [browseType, genre, sort]);
+  React.useEffect(() => { setVisible(PAGE_SIZE); }, [browseType, genre, decade, sort, sortDir]);
+
+  // When the sort option changes, reset the direction to the new option's default.
+  React.useEffect(() => {
+    setSortDir(DEFAULT_DIR[sort] ?? "desc");
+  }, [sort]);
 
   const sorted = React.useMemo(() => {
     let list = CATALOG.filter((x) => (browseType === "all" ? true : x.type === browseType));
     if (genre) list = list.filter((x) => x.genres.includes(genre));
+    if (decade) list = list.filter((x) => yearMatchesDecade(x.year, decade));
+    const dir = sortDir === "asc" ? 1 : -1;
     return [...list].sort((a, b) => {
       switch (sort) {
         case "rating":
-          return b.voteAverage - a.voteAverage;
+          return (a.voteAverage - b.voteAverage) * dir;
         case "year":
-          return (b.year || "").localeCompare(a.year || "");
+          return ((a.year || "").localeCompare(b.year || "")) * dir;
         case "name":
-          return a.title.localeCompare(b.title);
+          return a.title.localeCompare(b.title) * dir;
         case "relevance":
         default:
-          return b.voteCount - a.voteCount;
+          return (a.voteCount - b.voteCount) * dir;
       }
     });
-  }, [browseType, genre, sort]);
+  }, [browseType, genre, decade, sort, sortDir]);
 
   const shown = sorted.slice(0, visible);
   const hasMore = visible < sorted.length;
+
+  // Total vs filtered counts (for the prominent count badge).
+  const totalCount = CATALOG.length;
+  const isFiltered = sorted.length !== totalCount;
 
   // Featured Pick: stable per day based on day-of-year seed from filtered catalog
   const featuredPick = React.useMemo(() => {
@@ -67,70 +119,162 @@ export function BrowseView() {
     return highRated[dayOfYear % highRated.length];
   }, [sorted]);
 
+  // Sound-wired filter setters.
+  const handleTypeChange = (k: "movie" | "tv" | "all") => {
+    if (k !== browseType) {
+      setBrowseType(k);
+      playClick();
+    }
+  };
+  const handleGenreChange = (v: string) => {
+    if (v !== genre) {
+      setGenre(v);
+      playClick();
+    }
+  };
+  const handleDecadeChange = (v: string) => {
+    if (v !== decade) {
+      setDecade(v);
+      playClick();
+    }
+  };
+  const handleSortChange = (v: typeof sort) => {
+    if (v !== sort) {
+      setSort(v);
+      playClick();
+    }
+  };
+  const handleViewModeChange = (m: "grid" | "list") => {
+    if (m !== viewMode) {
+      setViewMode(m);
+      playClick();
+    }
+  };
+  const handleToggleSortDir = () => {
+    setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    playClick();
+  };
+
+  const activeDecadeLabel = DECADE_OPTIONS.find((o) => o.value === decade)?.label;
+  const activeSortLabel = SORT_OPTIONS.find((o) => o.value === sort)?.label;
+  const activeTypeLabel = browseType === "movie" ? "Movies" : browseType === "tv" ? "Series" : "All titles";
+
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-6">
-        <h1 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight sm:text-3xl">
-          <Compass className="h-6 w-6 text-primary" /> Browse Catalog
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Explore {CATALOG.length} titles in the library.
-        </p>
+
+      {/* Header with prominent total-count badge */}
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight sm:text-3xl">
+            <Compass className="h-6 w-6 text-primary" /> Browse Catalog
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Explore the library — hand-curated titles across movies & series.
+          </p>
+        </div>
+        {/* Prominent count badge — gold pill with Library icon. */}
+        <div
+          className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-sm font-bold text-primary shadow-[0_0_16px_oklch(0.83_0.14_95/18%)]"
+          role="status"
+          aria-label={`${isFiltered ? `${sorted.length} of ${totalCount} titles` : `${totalCount} titles`} in catalog`}
+        >
+          <Library className="size-4" />
+          {isFiltered ? (
+            <span>
+              <span className="tabular-nums">{sorted.length}</span>
+              <span className="mx-1 text-primary/50">of</span>
+              <span className="tabular-nums">{totalCount}</span>
+              <span className="ml-1 text-primary/70">titles</span>
+            </span>
+          ) : (
+            <span>
+              <span className="tabular-nums">{totalCount}</span>
+              <span className="ml-1 text-primary/70">titles</span>
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Featured Pick hero card */}
       {featuredPick && <FeaturedPickCard title={featuredPick} />}
 
       {/* Controls */}
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        {/* Type filter — button group */}
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        {/* Type filter — button group with prominent active state */}
         <div className="flex gap-1 rounded-lg border border-border/60 bg-card/40 p-1">
           {([
             { k: "all", label: "All", icon: Grid3x3 },
             { k: "movie", label: "Movies", icon: Film },
             { k: "tv", label: "Series", icon: Tv },
-          ] as const).map(({ k, label, icon: Icon }) => (
-            <button
-              key={k}
-              onClick={() => setBrowseType(k)}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
-                browseType === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Icon className="h-3.5 w-3.5" /> {label}
-            </button>
-          ))}
+          ] as const).map(({ k, label, icon: Icon }) => {
+            const active = browseType === k;
+            return (
+              <button
+                key={k}
+                onClick={() => handleTypeChange(k)}
+                aria-pressed={active}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all",
+                  active
+                    ? "bg-primary text-primary-foreground shadow-[0_0_12px_oklch(0.83_0.14_95/30%)]"
+                    : "border border-transparent text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                )}
+              >
+                <Icon className="h-3.5 w-3.5" /> {label}
+              </button>
+            );
+          })}
         </div>
 
-        {/* Genre — dropdown (too many options for a button group) */}
-        <select
+        {/* Genre — dropdown with chevron overlay */}
+        <SelectWithChevron
           value={genre}
-          onChange={(e) => setGenre(e.target.value)}
-          className="rounded-lg border border-border/60 bg-card/40 px-3 py-1.5 text-xs font-semibold text-foreground focus:border-primary/50 focus:outline-none"
+          onChange={handleGenreChange}
+          ariaLabel="Filter by genre"
         >
           <option value="">All Genres</option>
           {ALL_GENRES.map((g) => <option key={g} value={g}>{g}</option>)}
-        </select>
+        </SelectWithChevron>
 
-        {/* Sort — dropdown */}
+        {/* Decade — dropdown with chevron overlay */}
+        <SelectWithChevron
+          value={decade}
+          onChange={handleDecadeChange}
+          ariaLabel="Filter by decade"
+        >
+          {DECADE_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>{o.label}</option>
+          ))}
+        </SelectWithChevron>
+
+        {/* Sort — dropdown with chevron overlay + direction toggle */}
         <div className="flex items-center gap-1.5">
           <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
-          <select
+          <SelectWithChevron
             value={sort}
-            onChange={(e) => setSort(e.target.value as any)}
-            className="rounded-lg border border-border/60 bg-card/40 px-3 py-1.5 text-xs font-semibold text-foreground focus:border-primary/50 focus:outline-none"
+            onChange={(v) => handleSortChange(v as typeof sort)}
+            ariaLabel="Sort by"
           >
             {SORT_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
-          </select>
+          </SelectWithChevron>
+          {/* Direction toggle button */}
+          <button
+            type="button"
+            onClick={handleToggleSortDir}
+            aria-label={`Sort ${sortDir === "asc" ? "ascending" : "descending"}. Click to toggle.`}
+            title={`Sorted ${sortDir === "asc" ? "ascending" : "descending"} — click to flip`}
+            className="inline-flex size-7 items-center justify-center rounded-md border border-border/60 bg-card/40 text-primary transition-all hover:border-primary/50 hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          >
+            {sortDir === "asc" ? <ArrowUp className="size-3.5" /> : <ArrowDown className="size-3.5" />}
+          </button>
         </div>
 
         {/* View mode toggle */}
         <div className="flex gap-1 rounded-lg border border-border/60 bg-card/40 p-1">
           <button
-            onClick={() => setViewMode("grid")}
+            onClick={() => handleViewModeChange("grid")}
             className={cn(
               "inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors",
               viewMode === "grid" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
@@ -141,7 +285,7 @@ export function BrowseView() {
             <Grid3x3 className="h-3.5 w-3.5" />
           </button>
           <button
-            onClick={() => setViewMode("list")}
+            onClick={() => handleViewModeChange("list")}
             className={cn(
               "inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors",
               viewMode === "list" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
@@ -158,10 +302,68 @@ export function BrowseView() {
         </span>
       </div>
 
+      {/* Active filter chip row (decade + genre, when set) */}
+      {(decade || genre) && (
+        <div className="mb-5 flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            Active filters:
+          </span>
+          {decade && (
+            <FilterChip
+              label={activeDecadeLabel ?? decade}
+              onRemove={() => handleDecadeChange("")}
+            />
+          )}
+          {genre && (
+            <FilterChip label={genre} onRemove={() => handleGenreChange("")} />
+          )}
+        </div>
+      )}
+
+      {/* Live results summary line — hidden when no results */}
+      {sorted.length > 0 && (
+        <div className="mb-4 text-xs text-muted-foreground">
+          Showing{" "}
+          <span className="font-semibold text-foreground">{sorted.length}</span>{" "}
+          {sorted.length === 1 ? "title" : "titles"} ·{" "}
+          <span className="text-foreground/80">{activeTypeLabel}</span>
+          {" · sorted by "}
+          <span className="font-semibold text-foreground">{activeSortLabel}</span>
+          {" ("}
+          <span className="text-foreground/80">{sortDir === "asc" ? "ascending" : "descending"}</span>
+          {")"}
+          {decade && (
+            <>
+              {" · in "}
+              <span className="font-semibold text-foreground">{activeDecadeLabel}</span>
+            </>
+          )}
+          {genre && (
+            <>
+              {" · "}
+              <span className="font-semibold text-foreground">{genre}</span>
+            </>
+          )}
+        </div>
+      )}
+
       {sorted.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-3 py-20 text-center text-muted-foreground">
           <Grid3x3 className="h-12 w-12 opacity-40" />
           <p>No titles match these filters.</p>
+          {(decade || genre || browseType !== "all") && (
+            <button
+              type="button"
+              onClick={() => {
+                handleDecadeChange("");
+                handleGenreChange("");
+                handleTypeChange("all");
+              }}
+              className="mt-2 inline-flex items-center gap-2 rounded-lg border border-border/60 bg-card px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/40"
+            >
+              <X className="h-3.5 w-3.5" /> Clear all filters
+            </button>
+          )}
         </div>
       ) : viewMode === "grid" ? (
         <>
@@ -210,11 +412,68 @@ export function BrowseView() {
   );
 }
 
+/**
+ * Styled `<select>` with `appearance-none` and a gold ChevronDown icon overlay.
+ * Reusable across the filter bar so decade / genre / sort all look identical.
+ */
+function SelectWithChevron({
+  value,
+  onChange,
+  children,
+  ariaLabel,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  children: React.ReactNode;
+  ariaLabel: string;
+}) {
+  return (
+    <div className="relative inline-flex items-center">
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-label={ariaLabel}
+        className="appearance-none rounded-lg border border-border/60 bg-card/40 py-1.5 pl-3 pr-9 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 focus:border-primary/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+      >
+        {children}
+      </select>
+      <ChevronDown
+        aria-hidden
+        className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-primary/70"
+      />
+    </div>
+  );
+}
+
+/** Small removable gold-bordered chip shown for each active filter. */
+function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+      {label}
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`Remove ${label} filter`}
+        className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-primary/15 text-primary transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+      >
+        <X className="h-3 w-3" />
+      </button>
+    </span>
+  );
+}
+
 /** Compact horizontal list-row card for browse's "list" view mode. */
 function BrowseListRow({ title, index }: { title: Title; index: number }) {
   const openDetail = useNav((s) => s.openDetail);
   const toggleWatchlist = useApp((s) => s.toggleWatchlist);
   const isInWatchlist = useApp((s) => s.watchlist.some((x) => x.id === title.id));
+
+  const handleToggleWatchlist = (e: React.MouseEvent | React.KeyboardEvent) => {
+    e.stopPropagation();
+    // Audible confirmation only when *adding* — removal is the "lower-key" action.
+    if (!isInWatchlist) playSuccess();
+    toggleWatchlist(title);
+  };
 
   return (
     <button
@@ -257,8 +516,8 @@ function BrowseListRow({ title, index }: { title: Title; index: number }) {
         <span
           role="button"
           tabIndex={0}
-          onClick={(e) => { e.stopPropagation(); toggleWatchlist(title); }}
-          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); toggleWatchlist(title); } }}
+          onClick={handleToggleWatchlist}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") handleToggleWatchlist(e); }}
           className={cn(
             "inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors",
             isInWatchlist
@@ -328,8 +587,14 @@ function FeaturedPickCard({ title }: { title: Title }) {
             <p className="mt-2 line-clamp-2 max-w-md text-xs text-muted-foreground sm:line-clamp-3 sm:text-sm">
               {title.overview}
             </p>
-            <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary transition-transform group-hover:translate-x-1">
-              View Details <ChevronRight className="h-4 w-4" />
+            {/* Prominent View Details CTA — gold gradient + pulse animation */}
+            <span
+              className={cn(
+                "play-pulse mt-4 inline-flex h-12 items-center gap-2 rounded-xl bg-gradient-to-r from-primary to-primary/80 px-6 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/30 ring-1 ring-primary/40 transition-transform group-hover:scale-[1.04]"
+              )}
+            >
+              View Details
+              <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </span>
           </div>
         </div>

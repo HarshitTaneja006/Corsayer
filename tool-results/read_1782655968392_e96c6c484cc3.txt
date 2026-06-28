@@ -1,0 +1,845 @@
+     1→     1→"use client";
+     2→     2→
+     3→     3→import * as React from "react";
+     4→     4→import {
+     5→     5→  Settings, Palette, Database, Trash2, Sun, Moon, Info,
+     6→     6→  PlayCircle, Bell, Download, RotateCcw, HardDrive, User, Pencil, Check,
+     7→     7→  CloudUpload, Loader2, BellRing, BellOff, Send,
+     8→     8→  KeyRound, Zap, ExternalLink, Eye, EyeOff,
+     9→     9→} from "lucide-react";
+    10→    10→import { useTheme } from "@/components/theme-provider";
+    11→    11→import { useApp } from "@/lib/store";
+    12→    12→import { isLiveMode, invalidateLiveModeCache } from "@/lib/tmdb";
+    13→    13→import { toast } from "sonner";
+    14→    14→import { cn } from "@/lib/utils";
+    15→    15→import {
+    16→    16→  getNotificationPermission,
+    17→    17→  requestNotificationPermission,
+    18→    18→  notifyTest,
+    19→    19→  notificationsSupported,
+    20→    20→} from "@/lib/notifications";
+    21→    21→
+    22→    22→const QUALITY_OPTIONS = [
+    23→    23→  { value: "auto", label: "Auto" },
+    24→    24→  { value: "4k", label: "4K" },
+    25→    25→  { value: "1080p", label: "1080p" },
+    26→    26→  { value: "720p", label: "720p" },
+    27→    27→  { value: "480p", label: "480p" },
+    28→    28→] as const;
+    29→    29→
+    30→    30→const SUBTITLE_OPTIONS = [
+    31→    31→  { value: "off", label: "Off" },
+    32→    32→  { value: "en", label: "English" },
+    33→    33→  { value: "es", label: "Spanish" },
+    34→    34→  { value: "fr", label: "French" },
+    35→    35→  { value: "de", label: "German" },
+    36→    36→  { value: "ja", label: "Japanese" },
+    37→    37→  { value: "ko", label: "Korean" },
+    38→    38→] as const;
+    39→    39→
+    40→    40→export function SettingsView() {
+    41→    41→  const { theme, setTheme } = useTheme();
+    42→    42→  const watchlist = useApp((s) => s.watchlist);
+    43→    43→  const continueWatching = useApp((s) => s.continueWatching);
+    44→    44→  const sourcePrefs = useApp((s) => s.sourcePrefs);
+    45→    45→  const setSourcePref = useApp((s) => s.setSourcePref);
+    46→    46→  const clearHistory = useApp((s) => s.clearHistory);
+    47→    47→  const syncFromServer = useApp((s) => s.syncFromServer);
+    48→    48→  const displayName = useApp((s) => s.displayName);
+    49→    49→  const setDisplayName = useApp((s) => s.setDisplayName);
+    50→    50→  const memberSince = useApp((s) => s.memberSince);
+    51→    51→
+    52→    52→  // Local editing state for the display name.
+    53→    53→  const [editingName, setEditingName] = React.useState(false);
+    54→    54→  const [nameDraft, setNameDraft] = React.useState(displayName);
+    55→    55→  const [syncing, setSyncing] = React.useState(false);
+    56→    56→  React.useEffect(() => setNameDraft(displayName), [displayName]);
+    57→    57→
+    58→    58→  // Browser Notifications permission state — tracked in component state so the
+    59→    59→  // UI re-renders immediately after the user grants/blocks permission.
+    60→    60→  const [notifPerm, setNotifPerm] = React.useState<NotificationPermission>("default");
+    61→    61→  const [notifSupported] = React.useState<boolean>(() => notificationsSupported());
+    62→    62→  const [requestingPerm, setRequestingPerm] = React.useState(false);
+    63→    63→
+    64→    64→  React.useEffect(() => {
+    65→    65→    // Initial read happens after mount (client-only API).
+    66→    66→    setNotifPerm(getNotificationPermission());
+    67→    67→  }, []);
+    68→    68→
+    69→    69→  const handleEnableNotifications = async () => {
+    70→    70→    setRequestingPerm(true);
+    71→    71→    try {
+    72→    72→      const result = await requestNotificationPermission();
+    73→    73→      setNotifPerm(result);
+    74→    74→      if (result === "granted") {
+    75→    75→        toast.success("Notifications enabled — you'll see alerts here");
+    76→    76→      } else if (result === "denied") {
+    77→    77→        toast.error("Notifications were blocked. Update site permissions to enable.");
+    78→    78→      } else {
+    79→    79→        toast.info("No choice yet — you can enable notifications later.");
+    80→    80→      }
+    81→    81→    } finally {
+    82→    82→      setRequestingPerm(false);
+    83→    83→    }
+    84→    84→  };
+    85→    85→
+    86→    86→  const handleTestNotification = () => {
+    87→    87→    const ok = notifyTest();
+    88→    88→    if (!ok) {
+    89→    89→      toast.error("Notifications aren't enabled. Click “Enable” first.");
+    90→    90→    } else {
+    91→    91→      toast.success("Test notification sent");
+    92→    92→    }
+    93→    93→  };
+    94→    94→
+    95→    95→  // Debounced "Saved" toast for sourcePref changes — fires when the
+    96→    96→  // serialized prefs change but not on the very first render.
+    97→    97→  const firstRun = React.useRef(true);
+    98→    98→  const serialized = JSON.stringify(sourcePrefs);
+    99→    99→  React.useEffect(() => {
+   100→   100→    if (firstRun.current) {
+   101→   101→      firstRun.current = false;
+   102→   102→      return;
+   103→   103→    }
+   104→   104→    const t = setTimeout(() => toast.success("Saved", { duration: 1500 }), 250);
+   105→   105→    return () => clearTimeout(t);
+   106→   106→  }, [serialized]);
+   107→   107→
+   108→   108→  const saveName = () => {
+   109→   109→    setDisplayName(nameDraft);
+   110→   110→    setEditingName(false);
+   111→   111→    toast.success("Display name updated");
+   112→   112→  };
+   113→   113→
+   114→   114→  const clearAll = () => {
+   115→   115→    if (!confirm("Clear watch history? Watchlist is kept.")) return;
+   116→   116→    clearHistory();
+   117→   117→    toast.success("History cleared");
+   118→   118→  };
+   119→   119→
+   120→   120→  const exportData = () => {
+   121→   121→    const data = { watchlist, continueWatching, sourcePrefs, exportedAt: new Date().toISOString() };
+   122→   122→    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+   123→   123→    const url = URL.createObjectURL(blob);
+   124→   124→    const a = document.createElement("a");
+   125→   125→    a.href = url; a.download = "corsair-data.json"; a.click();
+   126→   126→    URL.revokeObjectURL(url);
+   127→   127→    toast.success("Data exported");
+   128→   128→  };
+   129→   129→
+   130→   130→  const importData = () => {
+   131→   131→    const input = document.createElement("input");
+   132→   132→    input.type = "file";
+   133→   133→    input.accept = ".json";
+   134→   134→    input.onchange = async (e) => {
+   135→   135→      const file = (e.target as HTMLInputElement).files?.[0];
+   136→   136→      if (!file) return;
+   137→   137→      try {
+   138→   138→        const text = await file.text();
+   139→   139→        const data = JSON.parse(text);
+   140→   140→        if (data.watchlist && Array.isArray(data.watchlist)) {
+   141→   141→          // Import watchlist by toggling each title
+   142→   142→          toast.info(`Importing ${data.watchlist.length} watchlist items…`);
+   143→   143→          for (const t of data.watchlist) {
+   144→   144→            if (!useApp.getState().isInWatchlist(t.id)) {
+   145→   145→              useApp.getState().toggleWatchlist(t);
+   146→   146→            }
+   147→   147→          }
+   148→   148→        }
+   149→   149→        if (data.continueWatching && Array.isArray(data.continueWatching)) {
+   150→   150→          toast.info(`Importing ${data.continueWatching.length} history items…`);
+   151→   151→          for (const item of data.continueWatching) {
+   152→   152→            useApp.getState().recordWatch(item);
+   153→   153→          }
+   154→   154→        }
+   155→   155→        toast.success("Data imported successfully");
+   156→   156→      } catch {
+   157→   157→        toast.error("Invalid JSON file. Make sure it's a Corsair export.");
+   158→   158→      }
+   159→   159→    };
+   160→   160→    input.click();
+   161→   161→  };
+   162→   162→
+   163→   163→  const resetToDefaults = () => {
+   164→   164→    if (!confirm("Reset all preferences to defaults? Watchlist & history are kept.")) return;
+   165→   165→    setSourcePref({
+   166→   166→      enabled: {},
+   167→   167→      default: "vidlink",
+   168→   168→      preferNative: false,
+   169→   169→      autoPlay: true,
+   170→   170→      defaultQuality: "auto",
+   171→   171→      autoplayNext: true,
+   172→   172→      subtitleLang: "off",
+   173→   173→      skipIntro: false,
+   174→   174→      notifyStreamReady: true,
+   175→   175→      notifyNewEpisode: true,
+   176→   176→      syncToServer: false,
+   177→   177→    });
+   178→   178→    toast.success("Preferences reset to defaults");
+   179→   179→  };
+   180→   180→
+   181→   181→  // Toggle server sync. When turning ON, pull existing server-side history so the
+   182→   182→  // user immediately sees their persisted progress.
+   183→   183→  const toggleSyncToServer = async (next: boolean) => {
+   184→   184→    setSourcePref({ syncToServer: next });
+   185→   185→    if (next) {
+   186→   186→      setSyncing(true);
+   187→   187→      try {
+   188→   188→        await syncFromServer();
+   189→   189→        toast.success("Synced watch history from server");
+   190→   190→      } catch {
+   191→   191→        toast.error("Failed to sync from server");
+   192→   192→      } finally {
+   193→   193→        setSyncing(false);
+   194→   194→      }
+   195→   195→    } else {
+   196→   196→      toast.info("Server sync disabled — history will stay local only");
+   197→   197→    }
+   198→   198→  };
+   199→   199→
+   200→   200→  // Compute localStorage usage
+   201→   201→  const storageEstimate = React.useMemo(() => {
+   202→   202→    if (typeof window === "undefined") return "—";
+   203→   203→    try {
+   204→   204→      let total = 0;
+   205→   205→      for (let i = 0; i < localStorage.length; i++) {
+   206→   206→        const key = localStorage.key(i);
+   207→   207→        if (key) {
+   208→   208→          total += key.length + (localStorage.getItem(key)?.length || 0);
+   209→   209→        }
+   210→   210→      }
+   211→   211→      // 2 bytes per char (UTF-16)
+   212→   212→      const bytes = total * 2;
+   213→   213→      if (bytes < 1024) return `${bytes} B`;
+   214→   214→      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+   215→   215→      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+   216→   216→    } catch {
+   217→   217→      return "—";
+   218→   218→    }
+   219→   219→  }, [watchlist, continueWatching, sourcePrefs]);
+   220→   220→
+   221→   221→  // Profile avatar initials from display name.
+   222→   222→  const initials = React.useMemo(() => {
+   223→   223→    const parts = displayName.trim().split(/\s+/).filter(Boolean);
+   224→   224→    if (parts.length === 0) return "C";
+   225→   225→    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+   226→   226→    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+   227→   227→  }, [displayName]);
+   228→   228→
+   229→   229→  const memberSinceLabel = React.useMemo(() => {
+   230→   230→    try {
+   231→   231→      return new Date(memberSince).toLocaleDateString(undefined, {
+   232→   232→        year: "numeric", month: "long", day: "numeric",
+   233→   233→      });
+   234→   234→    } catch {
+   235→   235→      return memberSince;
+   236→   236→    }
+   237→   237→  }, [memberSince]);
+   238→   238→
+   239→   239→  return (
+   240→   240→    <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+   241→   241→      <div className="mb-6">
+   242→   242→        <h1 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight sm:text-3xl">
+   243→   243→          <Settings className="h-6 w-6 text-primary" /> Settings
+   244→   244→        </h1>
+   245→   245→        <p className="mt-1 text-sm text-muted-foreground">Appearance, playback, notifications, and data.</p>
+   246→   246→      </div>
+   247→   247→
+   248→   248→      {/* Profile */}
+   249→   249→      <Section icon={User} title="Profile">
+   250→   250→        <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
+   251→   251→          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary/80 to-primary/40 text-2xl font-extrabold text-primary-foreground shadow-lg shadow-primary/20 ring-2 ring-primary/30">
+   252→   252→            {initials}
+   253→   253→          </div>
+   254→   254→          <div className="min-w-0 flex-1 text-center sm:text-left">
+   255→   255→            {editingName ? (
+   256→   256→              <div className="flex flex-col items-center gap-2 sm:flex-row sm:items-center">
+   257→   257→                <input
+   258→   258→                  value={nameDraft}
+   259→   259→                  autoFocus
+   260→   260→                  onChange={(e) => setNameDraft(e.target.value)}
+   261→   261→                  onKeyDown={(e) => {
+   262→   262→                    if (e.key === "Enter") saveName();
+   263→   263→                    if (e.key === "Escape") { setEditingName(false); setNameDraft(displayName); }
+   264→   264→                  }}
+   265→   265→                  maxLength={32}
+   266→   266→                  className="h-10 w-full max-w-xs rounded-lg border border-border/60 bg-background px-3 text-base font-bold text-foreground focus:border-primary/50 focus:outline-none"
+   267→   267→                />
+   268→   268→                <div className="flex gap-2">
+   269→   269→                  <button onClick={saveName} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-bold text-primary-foreground hover:bg-primary/90">
+   270→   270→                    <Check className="h-4 w-4" /> Save
+   271→   271→                  </button>
+   272→   272→                  <button onClick={() => { setEditingName(false); setNameDraft(displayName); }} className="rounded-lg px-3 py-2 text-sm font-semibold text-muted-foreground hover:text-foreground">
+   273→   273→                    Cancel
+   274→   274→                  </button>
+   275→   275→                </div>
+   276→   276→              </div>
+   277→   277→            ) : (
+   278→   278→              <div className="flex items-center justify-center gap-2 sm:justify-start">
+   279→   279→                <span className="text-xl font-extrabold text-foreground">{displayName}</span>
+   280→   280→                <button
+   281→   281→                  onClick={() => setEditingName(true)}
+   282→   282→                  className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-primary"
+   283→   283→                  aria-label="Edit display name"
+   284→   284→                >
+   285→   285→                  <Pencil className="h-3.5 w-3.5" />
+   286→   286→                </button>
+   287→   287→              </div>
+   288→   288→            )}
+   289→   289→            <p className="mt-1 text-xs text-muted-foreground">
+   290→   290→              Member since <span className="font-semibold text-foreground/80">{memberSinceLabel}</span> · Local profile (no account)
+   291→   291→            </p>
+   292→   292→          </div>
+   293→   293→        </div>
+   294→   294→      </Section>
+   295→   295→
+   296→   296→      {/* Appearance */}
+   297→   297→      <Section icon={Palette} title="Appearance">
+   298→   298→        <p className="text-xs text-muted-foreground">
+   299→   299→          Choose how Corsair looks. The olive-gold accent is shared across both themes.
+   300→   300→        </p>
+   301→   301→        <div className="mt-4 grid grid-cols-2 gap-4">
+   302→   302→          <ThemeCard active={theme === "dark"} onClick={() => { setTheme("dark"); toast.success("Theme updated"); }} label="Dark" desc="Cinematic console" icon={Moon} />
+   303→   303→          <ThemeCard active={theme === "light"} onClick={() => { setTheme("light"); toast.success("Theme updated"); }} label="Light" desc="Clean daylight" icon={Sun} />
+   304→   304→        </div>
+   305→   305→        <div className="mt-4 rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs text-muted-foreground">
+   306→   306→          <Info className="mr-1 inline h-3 w-3 text-primary" />
+   307→   307→          Corsair defaults to dark — the cinematic mode inspired by gmicloud.ai console.
+   308→   308→        </div>
+   309→   309→      </Section>
+   310→   310→
+   311→   311→      {/* Playback */}
+   312→   312→      <Section icon={PlayCircle} title="Playback">
+   313→   313→        <div>
+   314→   314→          {/* Default Quality */}
+   315→   315→          <SettingRow label="Default Quality" desc="Preferred stream resolution">
+   316→   316→            <select
+   317→   317→              value={sourcePrefs.defaultQuality}
+   318→   318→              onChange={(e) => setSourcePref({ defaultQuality: e.target.value as any })}
+   319→   319→              className="rounded-lg border border-border/60 bg-background px-3 py-1.5 text-sm font-medium text-foreground focus:border-primary/50 focus:outline-none"
+   320→   320→            >
+   321→   321→              {QUALITY_OPTIONS.map((o) => (
+   322→   322→                <option key={o.value} value={o.value}>{o.label}</option>
+   323→   323→              ))}
+   324→   324→            </select>
+   325→   325→          </SettingRow>
+   326→   326→
+   327→   327→          {/* Autoplay Next Episode */}
+   328→   328→          <SettingRow label="Autoplay Next Episode" desc="Auto-advance to next episode for TV shows">
+   329→   329→            <ToggleSwitch
+   330→   330→              checked={sourcePrefs.autoplayNext}
+   331→   331→              onChange={(v) => setSourcePref({ autoplayNext: v })}
+   332→   332→            />
+   333→   333→          </SettingRow>
+   334→   334→
+   335→   335→          {/* Default Subtitle Language */}
+   336→   336→          <SettingRow label="Default Subtitle Language" desc="Subtitle track to enable by default">
+   337→   337→            <select
+   338→   338→              value={sourcePrefs.subtitleLang}
+   339→   339→              onChange={(e) => setSourcePref({ subtitleLang: e.target.value })}
+   340→   340→              className="rounded-lg border border-border/60 bg-background px-3 py-1.5 text-sm font-medium text-foreground focus:border-primary/50 focus:outline-none"
+   341→   341→            >
+   342→   342→              {SUBTITLE_OPTIONS.map((o) => (
+   343→   343→                <option key={o.value} value={o.value}>{o.label}</option>
+   344→   344→              ))}
+   345→   345→            </select>
+   346→   346→          </SettingRow>
+   347→   347→
+   348→   348→          {/* Skip Intro Automatically */}
+   349→   349→          <SettingRow label="Skip Intro Automatically" desc="Auto-skip intro sequences when detected" last>
+   350→   350→            <ToggleSwitch
+   351→   351→              checked={sourcePrefs.skipIntro}
+   352→   352→              onChange={(v) => setSourcePref({ skipIntro: v })}
+   353→   353→            />
+   354→   354→          </SettingRow>
+   355→   355→        </div>
+   356→   356→      </Section>
+   357→   357→
+   358→   358→      {/* Notifications */}
+   359→   359→      <Section icon={Bell} title="Notifications">
+   360→   360→        {/* Browser permission status + enable/test controls */}
+   361→   361→        <div className="mb-4 rounded-lg border border-border/60 bg-background/40 p-4">
+   362→   362→          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+   363→   363→            <div className="min-w-0">
+   364→   364→              <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+   365→   365→                {notifPerm === "granted" ? (
+   366→   366→                  <BellRing className="h-4 w-4 text-emerald-500" />
+   367→   367→                ) : (
+   368→   368→                  <BellOff className="h-4 w-4 text-muted-foreground" />
+   369→   369→                )}
+   370→   370→                Browser Notifications
+   371→   371→              </div>
+   372→   372→              <p className="mt-1 text-xs text-muted-foreground">
+   373→   373→                {notifSupported
+   374→   374→                  ? "Corsair can show desktop alerts when streams are ready or new episodes are available."
+   375→   375→                  : "This browser doesn't support desktop notifications."}
+   376→   376→              </p>
+   377→   377→            </div>
+   378→   378→            <div className="flex shrink-0 items-center gap-2">
+   379→   379→              <button
+   380→   380→                onClick={handleEnableNotifications}
+   381→   381→                disabled={!notifSupported || requestingPerm || notifPerm === "denied"}
+   382→   382→                className={cn(
+   383→   383→                  "inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors",
+   384→   384→                  notifPerm === "granted"
+   385→   385→                    ? "border border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+   386→   386→                    : "bg-primary text-primary-foreground hover:bg-primary/90",
+   387→   387→                  (!notifSupported || notifPerm === "denied") && "cursor-not-allowed opacity-50"
+   388→   388→                )}
+   389→   389→              >
+   390→   390→                {requestingPerm ? (
+   391→   391→                  <Loader2 className="h-4 w-4 animate-spin" />
+   392→   392→                ) : notifPerm === "granted" ? (
+   393→   393→                  <Check className="h-4 w-4" />
+   394→   394→                ) : (
+   395→   395→                  <BellRing className="h-4 w-4" />
+   396→   396→                )}
+   397→   397→                {notifPerm === "granted"
+   398→   398→                  ? "Enabled"
+   399→   399→                  : notifPerm === "denied"
+   400→   400→                    ? "Blocked"
+   401→   401→                    : "Enable"}
+   402→   402→              </button>
+   403→   403→              <button
+   404→   404→                onClick={handleTestNotification}
+   405→   405→                disabled={!notifSupported || notifPerm !== "granted"}
+   406→   406→                className={cn(
+   407→   407→                  "inline-flex items-center gap-2 rounded-lg border border-border/60 bg-card px-3 py-2 text-sm font-semibold hover:bg-accent",
+   408→   408→                  (!notifSupported || notifPerm !== "granted") && "cursor-not-allowed opacity-50"
+   409→   409→                )}
+   410→   410→              >
+   411→   411→                <Send className="h-4 w-4 text-primary" /> Test
+   412→   412→              </button>
+   413→   413→            </div>
+   414→   414→          </div>
+   415→   415→          {/* Permission status pill */}
+   416→   416→          <div className="mt-3 flex items-center gap-2 text-[11px]">
+   417→   417→            <span className="text-muted-foreground">Permission status:</span>
+   418→   418→            <span
+   419→   419→              className={cn(
+   420→   420→                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-bold uppercase tracking-wider",
+   421→   421→                notifPerm === "granted" && "border-emerald-500/40 bg-emerald-500/10 text-emerald-400",
+   422→   422→                notifPerm === "denied" && "border-rose-500/40 bg-rose-500/10 text-rose-400",
+   423→   423→                notifPerm === "default" && "border-amber-500/40 bg-amber-500/10 text-amber-400"
+   424→   424→              )}
+   425→   425→            >
+   426→   426→              {notifPerm === "granted" && "Granted"}
+   427→   427→              {notifPerm === "denied" && "Blocked"}
+   428→   428→              {notifPerm === "default" && "Not asked yet"}
+   429→   429→            </span>
+   430→   430→            {!notifSupported && (
+   431→   431→              <span className="text-rose-400">Unsupported in this browser</span>
+   432→   432→            )}
+   433→   433→          </div>
+   434→   434→        </div>
+   435→   435→
+   436→   436→        <div>
+   437→   437→          <SettingRow label="Stream Ready Alerts" desc="Notify when debrid stream is cached and ready">
+   438→   438→            <ToggleSwitch
+   439→   439→              checked={sourcePrefs.notifyStreamReady}
+   440→   440→              onChange={(v) => setSourcePref({ notifyStreamReady: v })}
+   441→   441→            />
+   442→   442→          </SettingRow>
+   443→   443→          <SettingRow label="New Episode Alerts" desc="Notify when a watched series has new episodes" last>
+   444→   444→            <ToggleSwitch
+   445→   445→              checked={sourcePrefs.notifyNewEpisode}
+   446→   446→              onChange={(v) => setSourcePref({ notifyNewEpisode: v })}
+   447→   447→            />
+   448→   448→          </SettingRow>
+   449→   449→        </div>
+   450→   450→      </Section>
+   451→   451→
+   452→   452→      {/* Data */}
+   453→   453→      <Section icon={Database} title="Your Data">
+   454→   454→        <div className="rounded-lg border border-border/60 bg-background/40 p-4">
+   455→   455→          <div className="flex items-start justify-between gap-4">
+   456→   456→            <div className="min-w-0">
+   457→   457→              <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+   458→   458→                <CloudUpload className="h-4 w-4 text-primary" />
+   459→   459→                Sync to Server
+   460→   460→              </div>
+   461→   461→              <p className="mt-1 text-xs text-muted-foreground">
+   462→   462→                Persist watch progress server-side so it survives browser data clears and syncs across devices.
+   463→   463→                When enabled, your existing server-side history is pulled in automatically.
+   464→   464→              </p>
+   465→   465→            </div>
+   466→   466→            <div className="flex items-center gap-2">
+   467→   467→              {syncing && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+   468→   468→              <ToggleSwitch
+   469→   469→                checked={!!sourcePrefs.syncToServer}
+   470→   470→                onChange={toggleSyncToServer}
+   471→   471→              />
+   472→   472→            </div>
+   473→   473→          </div>
+   474→   474→          <div className="mt-3 rounded-md bg-primary/5 px-3 py-2 text-[11px] text-muted-foreground">
+   475→   475→            <Info className="mr-1 inline h-3 w-3 text-primary" />
+   476→   476→            Server-side history is stored in the local SQLite database (max 50 entries). Debrid credentials and other settings are not synced.
+   477→   477→          </div>
+   478→   478→        </div>
+   479→   479→
+   480→   480→        <div className="mt-4 grid gap-3 sm:grid-cols-4">
+   481→   481→          <Stat label="Watchlist" value={watchlist.length} />
+   482→   482→          <Stat label="Continue Watching" value={continueWatching.length} />
+   483→   483→          <Stat label="Storage" value={sourcePrefs.syncToServer ? "Server + Local" : "Local"} />
+   484→   484→          <Stat label="localStorage Usage" value={storageEstimate} icon={HardDrive} />
+   485→   485→        </div>
+   486→   486→        <div className="mt-4 flex flex-wrap gap-2">
+   487→   487→          <button onClick={exportData} className="inline-flex items-center gap-2 rounded-lg border border-border/60 bg-card px-4 py-2 text-sm font-semibold hover:bg-accent">
+   488→   488→            <Database className="h-4 w-4 text-primary" /> Export Data (JSON)
+   489→   489→          </button>
+   490→   490→          <button onClick={importData} className="inline-flex items-center gap-2 rounded-lg border border-border/60 bg-card px-4 py-2 text-sm font-semibold hover:bg-accent">
+   491→   491→            <Download className="h-4 w-4 text-primary" /> Import Data
+   492→   492→          </button>
+   493→   493→          <button onClick={resetToDefaults} className="inline-flex items-center gap-2 rounded-lg border border-border/60 bg-card px-4 py-2 text-sm font-semibold hover:bg-accent">
+   494→   494→            <RotateCcw className="h-4 w-4 text-muted-foreground" /> Reset to Defaults
+   495→   495→          </button>
+   496→   496→          <button onClick={clearAll} className="inline-flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-2 text-sm font-semibold text-destructive hover:bg-destructive/10">
+   497→   497→            <Trash2 className="h-4 w-4" /> Clear History
+   498→   498→          </button>
+   499→   499→        </div>
+   500→   500→        <p className="mt-3 text-[11px] text-muted-foreground">
+   501→   501→          Watchlist & history are stored locally in your browser (localStorage). Debrid credentials are stored server-side, encrypted.
+   502→   502→        </p>
+   503→   503→      </Section>
+   504→   504→
+   505→   505→      {/* TMDB Integration */}
+   506→   506→      <TMDBIntegrationSection />
+   507→   507→
+   508→   508→      {/* About */}
+   509→   509→      <Section icon={Info} title="About Corsair">
+   510→   510→        <div className="space-y-2 text-sm text-muted-foreground">
+   511→   511→          <p>Corsair is a self-hostable, console-style streaming application implementing a 3-branch architecture:</p>
+   512→   512→          <ul className="ml-4 space-y-1">
+   513→   513→            <li>• <strong className="text-foreground">Embed API</strong> → iframe Player (vidlink, apiplayer, wfs, vidsrc, …)</li>
+   514→   514→            <li>• <strong className="text-foreground">OS Scraper</strong> → Native HLS Player (self-hosted, ad-free)</li>
+   515→   515→            <li>• <strong className="text-foreground">Debrid API</strong> → Direct Stream / Download (Real-Debrid, Premiumize, AllDebrid)</li>
+   516→   516→          </ul>
+   517→   517→          <p className="mt-2">Use responsibly with content you have the rights to stream.</p>
+   518→   518→        </div>
+   519→   519→      </Section>
+   520→   520→    </div>
+   521→   521→  );
+   522→   522→}
+   523→   523→
+   524→   524→/* ─── Sub-components ─── */
+   525→   525→
+   526→   526→function Section({ icon: Icon, title, children }: { icon: any; title: string; children: React.ReactNode }) {
+   527→   527→  return (
+   528→   528→    <div className="mb-6 rounded-2xl border border-border/60 bg-card/40 p-5">
+   529→   529→      <h2 className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-muted-foreground">
+   530→   530→        <Icon className="h-4 w-4 text-primary" /> {title}
+   531→   531→      </h2>
+   532→   532→      {children}
+   533→   533→    </div>
+   534→   534→  );
+   535→   535→}
+   536→   536→
+   537→   537→function ThemeCard({ active, onClick, label, desc, icon: Icon }: { active: boolean; onClick: () => void; label: string; desc: string; icon: any }) {
+   538→   538→  return (
+   539→   539→    <button
+   540→   540→      onClick={onClick}
+   541→   541→      className={cn(
+   542→   542→        "flex items-center gap-3 rounded-xl border p-4 text-left transition-all",
+   543→   543→        active ? "border-primary bg-primary/10 ring-1 ring-primary/30" : "border-border/60 bg-background hover:bg-accent"
+   544→   544→      )}
+   545→   545→    >
+   546→   546→      <div className={cn("flex h-10 w-10 items-center justify-center rounded-lg", active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
+   547→   547→        <Icon className="h-5 w-5" />
+   548→   548→      </div>
+   549→   549→      <div>
+   550→   550→        <div className={cn("text-sm font-bold", active ? "text-primary" : "text-foreground")}>{label}</div>
+   551→   551→        <div className="text-xs text-muted-foreground">{desc}</div>
+   552→   552→      </div>
+   553→   553→    </button>
+   554→   554→  );
+   555→   555→}
+   556→   556→
+   557→   557→/** Standardized full-width toggle row with bottom border separator. */
+   558→   558→function SettingRow({
+   559→   559→  label, desc, children, last,
+   560→   560→}: { label: string; desc: string; children: React.ReactNode; last?: boolean }) {
+   561→   561→  return (
+   562→   562→    <div className={cn(
+   563→   563→      "flex items-center justify-between gap-4 py-3",
+   564→   564→      !last && "border-b border-border/40"
+   565→   565→    )}>
+   566→   566→      <div className="min-w-0">
+   567→   567→        <div className="text-sm font-medium text-foreground">{label}</div>
+   568→   568→        <div className="text-xs text-muted-foreground">{desc}</div>
+   569→   569→      </div>
+   570→   570→      <div className="shrink-0">{children}</div>
+   571→   571→    </div>
+   572→   572→  );
+   573→   573→}
+   574→   574→
+   575→   575→function ToggleSwitch({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+   576→   576→  return (
+   577→   577→    <button
+   578→   578→      role="switch"
+   579→   579→      aria-checked={checked}
+   580→   580→      onClick={() => onChange(!checked)}
+   581→   581→      className={cn(
+   582→   582→        "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors",
+   583→   583→        checked ? "bg-primary" : "bg-muted"
+   584→   584→      )}
+   585→   585→    >
+   586→   586→      <span
+   587→   587→        className={cn(
+   588→   588→          "pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-lg ring-0 transition-transform",
+   589→   589→          checked ? "translate-x-5" : "translate-x-0.5"
+   590→   590→        )}
+   591→   591→      />
+   592→   592→    </button>
+   593→   593→  );
+   594→   594→}
+   595→   595→
+   596→   596→function Stat({ label, value, icon: Icon }: { label: string; value: any; icon?: any }) {
+   597→   597→  return (
+   598→   598→    <div className="rounded-xl border border-border/60 bg-background p-4">
+   599→   599→      <div className="flex items-center gap-1.5">
+   600→   600→        <span className="text-2xl font-extrabold text-foreground">{value}</span>
+   601→   601→        {Icon && <Icon className="h-4 w-4 text-muted-foreground" />}
+   602→   602→      </div>
+   603→   603→      <div className="text-xs text-muted-foreground">{label}</div>
+   604→   604→    </div>
+   605→   605→  );
+   606→   606→}
+   607→   607→
+   608→   608→/* ─── TMDB Integration ─── */
+   609→   609→
+   610→   610→/**
+   611→   611→ * Self-contained section that lets the user paste a TMDB API key (stored
+   612→   612→ * AES-256-GCM encrypted in the AppSetting table), test the connection, and
+   613→   613→ * remove the key. When a key is present, search & details use live TMDB data;
+   614→   614→ * otherwise the built-in 38-title catalog is used.
+   615→   615→ */
+   616→   616→function TMDBIntegrationSection() {
+   617→   617→  const [live, setLive] = React.useState<boolean | null>(null);
+   618→   618→  const [masked, setMasked] = React.useState<string>("");
+   619→   619→  const [source, setSource] = React.useState<string>("");
+   620→   620→  const [apiKeyInput, setApiKeyInput] = React.useState("");
+   621→   621→  const [showKey, setShowKey] = React.useState(false);
+   622→   622→  const [saving, setSaving] = React.useState(false);
+   623→   623→  const [testing, setTesting] = React.useState(false);
+   624→   624→  const [removing, setRemoving] = React.useState(false);
+   625→   625→
+   626→   626→  // Pull the current config (configured flag + masked preview) from the server.
+   627→   627→  const refresh = React.useCallback(async () => {
+   628→   628→    try {
+   629→   629→      const res = await fetch("/api/tmdb/config", { method: "GET" });
+   630→   630→      if (!res.ok) return;
+   631→   631→      const data: unknown = await res.json();
+   632→   632→      if (data && typeof data === "object") {
+   633→   633→        const d = data as {
+   634→   634→          configured?: boolean;
+   635→   635→          masked?: string;
+   636→   636→          source?: string;
+   637→   637→        };
+   638→   638→        const configured = !!d.configured;
+   639→   639→        setLive(configured);
+   640→   640→        setMasked(d.masked || "");
+   641→   641→        setSource(d.source || "");
+   642→   642→        // Bust the client-side liveness cache so the Search view picks up the
+   643→   643→        // change on its next call.
+   644→   644→        invalidateLiveModeCache();
+   645→   645→      }
+   646→   646→    } catch {
+   647→   647→      /* network error — leave state as-is */
+   648→   648→    }
+   649→   649→  }, []);
+   650→   650→
+   651→   651→  React.useEffect(() => {
+   652→   652→    refresh();
+   653→   653→  }, [refresh]);
+   654→   654→
+   655→   655→  const handleSave = async () => {
+   656→   656→    const key = apiKeyInput.trim();
+   657→   657→    if (key.length < 10) {
+   658→   658→      toast.error("API key looks too short (min 10 characters).");
+   659→   659→      return;
+   660→   660→    }
+   661→   661→    setSaving(true);
+   662→   662→    try {
+   663→   663→      const res = await fetch("/api/tmdb/config", {
+   664→   664→        method: "POST",
+   665→   665→        headers: { "Content-Type": "application/json" },
+   666→   666→        body: JSON.stringify({ apiKey: key }),
+   667→   667→      });
+   668→   668→      if (!res.ok) {
+   669→   669→        const data = (await res.json().catch(() => ({}))) as { error?: string };
+   670→   670→        toast.error(data.error || "Failed to save API key.");
+   671→   671→        return;
+   672→   672→      }
+   673→   673→      setApiKeyInput("");
+   674→   674→      setShowKey(false);
+   675→   675→      // Refresh the configured-status pill from /api/tmdb/config (GET). This
+   676→   676→      // reports whether a key is stored, independent of whether TMDB accepts
+   677→   677→      // it — that's the right semantic for the "Status:" pill.
+   678→   678→      await refresh();
+   679→   679→      // Also force a fresh live-mode probe so the Search view picks up the
+   680→   680→      // new key immediately (rather than serving the 5-min cached value).
+   681→   681→      await isLiveMode(true);
+   682→   682→      toast.success("TMDB API key saved. Click “Test Connection” to verify it works.");
+   683→   683→    } finally {
+   684→   684→      setSaving(false);
+   685→   685→    }
+   686→   686→  };
+   687→   687→
+   688→   688→  const handleTest = async () => {
+   689→   689→    setTesting(true);
+   690→   690→    try {
+   691→   691→      // Force a fresh check (bypass the 5-min client cache).
+   692→   692→      const ok = await isLiveMode(true);
+   693→   693→      if (ok) {
+   694→   694→        toast.success("TMDB live mode is working. Search will use live data.");
+   695→   695→      } else {
+   696→   696→        toast.error("TMDB is not reachable. Check that your API key is valid.");
+   697→   697→      }
+   698→   698→    } finally {
+   699→   699→      setTesting(false);
+   700→   700→    }
+   701→   701→  };
+   702→   702→
+   703→   703→  const handleRemove = async () => {
+   704→   704→    if (!confirm("Remove the stored TMDB API key? Live mode will be disabled.")) return;
+   705→   705→    setRemoving(true);
+   706→   706→    try {
+   707→   707→      const res = await fetch("/api/tmdb/config", { method: "DELETE" });
+   708→   708→      if (!res.ok) {
+   709→   709→        toast.error("Failed to remove API key.");
+   710→   710→        return;
+   711→   711→      }
+   712→   712→      await refresh();
+   713→   713→      await isLiveMode(true);
+   714→   714→      toast.success("TMDB API key removed. Using built-in catalog.");
+   715→   715→    } finally {
+   716→   716→      setRemoving(false);
+   717→   717→    }
+   718→   718→  };
+   719→   719→
+   720→   720→  return (
+   721→   721→    <Section icon={KeyRound} title="TMDB Integration">
+   722→   722→      {/* Live mode status pill */}
+   723→   723→      <div className="mb-4 flex items-center gap-2">
+   724→   724→        <span className="text-xs font-semibold text-muted-foreground">Status:</span>
+   725→   725→        <span
+   726→   726→          className={cn(
+   727→   727→            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider",
+   728→   728→            live
+   729→   729→              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-500"
+   730→   730→              : live === false
+   731→   731→                ? "border-border/60 bg-muted/40 text-muted-foreground"
+   732→   732→                : "border-amber-500/40 bg-amber-500/10 text-amber-500"
+   733→   733→          )}
+   734→   734→        >
+   735→   735→          {live && (
+   736→   736→            <>
+   737→   737→              <span className="relative flex h-2 w-2">
+   738→   738→                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+   739→   739→                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+   740→   740→              </span>
+   741→   741→              Live mode active
+   742→   742→            </>
+   743→   743→          )}
+   744→   744→          {live === false && (
+   745→   745→            <>
+   746→   746→              <Database className="h-3 w-3" />
+   747→   747→              Catalog mode (no key)
+   748→   748→            </>
+   749→   749→          )}
+   750→   750→          {live === null && "Checking…"}
+   751→   751→        </span>
+   752→   752→        {live && source && (
+   753→   753→          <span className="text-[11px] text-muted-foreground">
+   754→   754→            via {source === "env" ? "environment variable" : "stored key"}
+   755→   755→            {masked && ` (${masked})`}
+   756→   756→          </span>
+   757→   757→        )}
+   758→   758→      </div>
+   759→   759→
+   760→   760→      <p className="text-xs text-muted-foreground">
+   761→   761→        When enabled, search and details use live TMDB data. Without a key, the
+   762→   762→        built-in 38-title catalog is used. Get a free API key at{" "}
+   763→   763→        <a
+   764→   764→          href="https://www.themoviedb.org/settings/api"
+   765→   765→          target="_blank"
+   766→   766→          rel="noopener noreferrer"
+   767→   767→          className="inline-flex items-center gap-0.5 font-semibold text-primary hover:underline"
+   768→   768→        >
+   769→   769→          themoviedb.org
+   770→   770→          <ExternalLink className="h-3 w-3" />
+   771→   771→        </a>.
+   772→   772→      </p>
+   773→   773→
+   774→   774→      {/* API key input row */}
+   775→   775→      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+   776→   776→        <div className="relative flex-1">
+   777→   777→          <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+   778→   778→          <input
+   779→   779→            type={showKey ? "text" : "password"}
+   780→   780→            value={apiKeyInput}
+   781→   781→            onChange={(e) => setApiKeyInput(e.target.value)}
+   782→   782→            placeholder="Paste your TMDB API key (v3 auth)…"
+   783→   783→            autoComplete="off"
+   784→   784→            spellCheck={false}
+   785→   785→            className="h-10 w-full rounded-lg border border-border/60 bg-background pl-9 pr-10 text-sm font-medium text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none"
+   786→   786→          />
+   787→   787→          <button
+   788→   788→            type="button"
+   789→   789→            onClick={() => setShowKey((v) => !v)}
+   790→   790→            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:text-foreground"
+   791→   791→            aria-label={showKey ? "Hide API key" : "Show API key"}
+   792→   792→          >
+   793→   793→            {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+   794→   794→          </button>
+   795→   795→        </div>
+   796→   796→        <button
+   797→   797→          onClick={handleSave}
+   798→   798→          disabled={saving || apiKeyInput.trim().length < 10}
+   799→   799→          className={cn(
+   800→   800→            "inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90",
+   801→   801→            (saving || apiKeyInput.trim().length < 10) && "cursor-not-allowed opacity-50"
+   802→   802→          )}
+   803→   803→        >
+   804→   804→          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+   805→   805→          Save Key
+   806→   806→        </button>
+   807→   807→      </div>
+   808→   808→
+   809→   809→      {/* Action buttons */}
+   810→   810→      <div className="mt-3 flex flex-wrap gap-2">
+   811→   811→        <button
+   812→   812→          onClick={handleTest}
+   813→   813→          disabled={testing || live === null}
+   814→   814→          className={cn(
+   815→   815→            "inline-flex items-center gap-2 rounded-lg border border-border/60 bg-card px-4 py-2 text-sm font-semibold hover:bg-accent",
+   816→   816→            (testing || live === null) && "cursor-not-allowed opacity-50"
+   817→   817→          )}
+   818→   818→        >
+   819→   819→          {testing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4 text-primary" />}
+   820→   820→          Test Connection
+   821→   821→        </button>
+   822→   822→        <button
+   823→   823→          onClick={handleRemove}
+   824→   824→          disabled={removing || !live}
+   825→   825→          className={cn(
+   826→   826→            "inline-flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-2 text-sm font-semibold text-destructive hover:bg-destructive/10",
+   827→   827→            (removing || !live) && "cursor-not-allowed opacity-50"
+   828→   828→          )}
+   829→   829→        >
+   830→   830→          {removing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+   831→   831→          Remove Key
+   832→   832→        </button>
+   833→   833→      </div>
+   834→   834→
+   835→   835→      <div className="mt-3 rounded-md bg-primary/5 px-3 py-2 text-[11px] text-muted-foreground">
+   836→   836→        <Info className="mr-1 inline h-3 w-3 text-primary" />
+   837→   837→        The key is stored AES-256-GCM encrypted in the local SQLite database and
+   838→   838→        is never returned in clear text. You can also set{" "}
+   839→   839→        <code className="rounded bg-muted/60 px-1 py-0.5 text-[10px] font-mono">CORSAIR_TMDB_KEY</code>{" "}
+   840→   840→        in the server environment to enable live mode without pasting a key here.
+   841→   841→      </div>
+   842→   842→    </Section>
+   843→   843→  );
+   844→   844→}
+   845→   845→

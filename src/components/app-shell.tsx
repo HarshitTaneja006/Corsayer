@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 import { Footer } from "./footer";
+import { SoundToggle } from "./sound-toggle";
 import { rehydrateApp } from "@/lib/store";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { ShortcutsHelp } from "./shortcuts-help";
@@ -57,6 +58,7 @@ export function AppShell({ children, viewKey }: { children: React.ReactNode; vie
         <Footer onShortcuts={() => setShowHelp(true)} />
       </div>
       <ShortcutsHelp open={showHelp} onClose={() => setShowHelp(false)} />
+      <SoundToggle />
     </div>
   );
 }
