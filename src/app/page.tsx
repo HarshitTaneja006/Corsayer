@@ -12,6 +12,7 @@ import { SourcesView } from "@/views/sources-view";
 import { DebridView } from "@/views/debrid-view";
 import { SecurityView } from "@/views/security-view";
 import { WatchPartyView } from "@/views/watchparty-view";
+import { StatsView } from "@/views/stats-view";
 import { useEffect } from "react";
 
 export default function Home() {
@@ -44,6 +45,8 @@ export default function Home() {
         return <SecurityView />;
       case "watchparty":
         return <WatchPartyView />;
+      case "stats":
+        return <StatsView />;
       default:
         return <HomeView />;
     }

@@ -6,6 +6,7 @@ import {
   Users, Plus, LogIn, Copy, Check, Play, Pause, RefreshCw,
   LogOut, Send, Radio, Crown, AlertTriangle, MessageSquare,
   Video, Volume2, Maximize, SkipForward, Loader2, Circle, Wifi,
+  RefreshCcw, AlertCircle,
 } from "lucide-react";
 import { io, Socket } from "socket.io-client";
 import { useApp } from "@/lib/store";
@@ -91,6 +92,41 @@ function statusPill(status: ParticipantStatus) {
   }
 }
 
+/**
+ * Build the socket.io URL.
+ *
+ * In the sandbox/dev environment the browser is served from the Next.js dev
+ * server on port 3000. The Caddy gateway (port 81) is what actually routes
+ * `XTransformPort` queries to the watchparty mini-service on port 3003.
+ * socket.io-client emits requests to `/socket.io/?…` against its origin, so
+ * if the origin is port 3000 the request 404s — Next.js doesn't handle that
+ * path. We therefore explicitly point socket.io at the gateway origin when
+ * the user is not already on the gateway.
+ */
+function getSocketUrl(): string {
+  if (typeof window === "undefined") return "";
+  const { protocol, hostname, port } = window.location;
+  // Already on the gateway port (sandbox preview) or production (no port).
+  if (port === "81" || port === "") return "";
+  // Dev/sandbox: hit the gateway port explicitly.
+  return `${protocol}//${hostname}:81`;
+}
+
+/** Common socket.io options shared by every connect attempt. */
+function socketOptions() {
+  return {
+    path: "/socket.io",
+    transports: ["polling" as const, "websocket" as const],
+    forceNew: true,
+    reconnection: true,
+    reconnectionAttempts: 5,
+    reconnectionDelay: 1000,
+    timeout: 10000,
+    // Custom query — picked up by the Caddy gateway to route to port 3003.
+    query: { XTransformPort: "3003" },
+  };
+}
+
 /* ─────────────────────────────── view ─────────────────────────────── */
 
 export function WatchPartyView() {
@@ -109,7 +145,12 @@ export function WatchPartyView() {
   // Socket state
   const socketRef = React.useRef<Socket | null>(null);
   const [isConnected, setIsConnected] = React.useState<boolean>(false);
+  const [isConnecting, setIsConnecting] = React.useState<boolean>(false);
+  const [connectError, setConnectError] = React.useState<string>("");
   const [mySocketId, setMySocketId] = React.useState<string>("");
+
+  // Track the last session info so the retry button can re-join the same room.
+  const sessionInfoRef = React.useRef<{ code: string; name: string; host: string } | null>(null);
 
   // Lobby form state
   const [createName, setCreateName] = React.useState<string>(displayName);
@@ -177,29 +218,62 @@ export function WatchPartyView() {
       // Disconnect any existing socket
       if (socketRef.current) {
         socketRef.current.disconnect();
+        socketRef.current = null;
       }
 
-      const socket = io("/?XTransformPort=3003", {
-        transports: ["polling", "websocket"],
-        forceNew: true,
-        reconnection: true,
-        reconnectionAttempts: 5,
-        reconnectionDelay: 1000,
-        timeout: 10000,
-      });
+      // Remember the session so the manual "retry" button can re-join.
+      sessionInfoRef.current = { code, name, host };
+      setIsConnecting(true);
+      setConnectError("");
+
+      const socketUrl = getSocketUrl();
+      const socket = socketUrl
+        ? io(socketUrl, socketOptions())
+        : io(socketOptions());
 
       socketRef.current = socket;
+
+      const joinRoom = () => {
+        socket.emit("join-session", { sessionCode: code, name });
+      };
 
       socket.on("connect", () => {
         const sid = socket.id ?? "";
         setMySocketId(sid);
         setIsConnected(true);
+        setIsConnecting(false);
+        setConnectError("");
         // Join the session once connected
-        socket.emit("join-session", { sessionCode: code, name });
+        joinRoom();
       });
 
-      socket.on("disconnect", () => {
+      socket.on("disconnect", (reason: string) => {
         setIsConnected(false);
+        setIsConnecting(false);
+        // Stale reasons (e.g. server restart) — keep error message actionable.
+        if (reason === "io server disconnect" || reason === "transport close" || reason === "transport error") {
+          setConnectError("Connection lost to sync server.");
+        }
+      });
+
+      socket.on("connect_error", (err: { message?: string } & Error) => {
+        setIsConnected(false);
+        setIsConnecting(false);
+        const msg = err?.message || "Unable to reach the sync gateway.";
+        setConnectError(
+          `Sync server unreachable — ${msg}. Use Retry to reconnect.`
+        );
+      });
+
+      socket.on("reconnect_attempt", () => {
+        setIsConnecting(true);
+      });
+
+      socket.on("reconnect_failed", () => {
+        setIsConnecting(false);
+        setConnectError(
+          "Reconnect attempts exhausted. Click Retry to try again."
+        );
       });
 
       socket.on("participant-joined", (data: { participants: ServerParticipant[]; joined: ServerParticipant }) => {
@@ -268,6 +342,17 @@ export function WatchPartyView() {
     [mapServerParticipants, participants]
   );
 
+  /* ─── retry: re-create the socket using the last session info ─── */
+  const handleRetryConnect = React.useCallback(() => {
+    const info = sessionInfoRef.current;
+    if (!info) {
+      toast.error("No active session to reconnect.");
+      return;
+    }
+    toast.info("Reconnecting to sync server…");
+    connectSocket(info.code, info.name, info.host);
+  }, [connectSocket]);
+
   /* ─── create ─── */
   const handleCreate = () => {
     const name = (createName || displayName).trim();
@@ -331,7 +416,10 @@ export function WatchPartyView() {
       socketRef.current = null;
     }
     setIsConnected(false);
+    setIsConnecting(false);
+    setConnectError("");
     setMySocketId("");
+    sessionInfoRef.current = null;
     setMode("lobby");
     setSessionCode("");
     setHostName("");
@@ -588,7 +676,7 @@ export function WatchPartyView() {
                   <Radio className="h-4 w-4" />
                 </span>
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                       Session code
                     </div>
@@ -597,13 +685,45 @@ export function WatchPartyView() {
                       <span
                         className={cn(
                           "h-2 w-2 rounded-full",
-                          isConnected ? "bg-emerald-500" : "bg-rose-500"
+                          isConnecting
+                            ? "bg-amber-500 animate-pulse"
+                            : isConnected
+                              ? "bg-emerald-500"
+                              : "bg-rose-500"
                         )}
                       />
-                      <span className={isConnected ? "text-emerald-500" : "text-rose-500"}>
-                        {isConnected ? "Connected" : "Disconnected"}
+                      <span
+                        className={
+                          isConnecting
+                            ? "text-amber-500"
+                            : isConnected
+                              ? "text-emerald-500"
+                              : "text-rose-500"
+                        }
+                      >
+                        {isConnecting
+                          ? "Connecting…"
+                          : isConnected
+                            ? "Connected"
+                            : "Disconnected"}
                       </span>
                     </span>
+                    {/* Manual retry button — always visible while in a session */}
+                    <Button
+                      onClick={handleRetryConnect}
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 gap-1 px-2 text-[10px] font-semibold"
+                      aria-label="Retry sync connection"
+                      disabled={isConnecting}
+                    >
+                      {isConnecting ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <RefreshCcw className="h-3 w-3" />
+                      )}
+                      Retry
+                    </Button>
                   </div>
                   <div className="font-mono text-lg font-extrabold tracking-widest text-foreground">
                     {sessionCode}
@@ -625,6 +745,33 @@ export function WatchPartyView() {
                 </Button>
               </div>
             </div>
+
+            {/* Connection error banner — only shown when something went wrong */}
+            {connectError && !isConnected && (
+              <div className="flex items-start gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">Sync connection issue</p>
+                  <p className="mt-0.5 text-xs text-rose-200/80">
+                    {connectError}
+                  </p>
+                </div>
+                <Button
+                  onClick={handleRetryConnect}
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0 border-rose-500/40 text-rose-100 hover:bg-rose-500/20"
+                  disabled={isConnecting}
+                >
+                  {isConnecting ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <RefreshCcw className="h-3.5 w-3.5" />
+                  )}
+                  Retry
+                </Button>
+              </div>
+            )}
 
             <div className="grid gap-6 lg:grid-cols-3">
               {/* Left: Now playing + Sync controls (2/3 width on lg) */}
@@ -676,7 +823,24 @@ export function WatchPartyView() {
                     <div className="mt-4 flex items-center gap-2 rounded-md bg-primary/5 px-3 py-2 text-[11px] text-muted-foreground">
                       <Wifi className="h-3.5 w-3.5 text-primary" />
                       <span>
-                        Sync: <span className={cn("font-semibold", isConnected ? "text-emerald-500" : "text-rose-500")}>{isConnected ? "Live" : "Disconnected"}</span> ·
+                        Sync:{" "}
+                        <span
+                          className={cn(
+                            "font-semibold",
+                            isConnecting
+                              ? "text-amber-500"
+                              : isConnected
+                                ? "text-emerald-500"
+                                : "text-rose-500"
+                          )}
+                        >
+                          {isConnecting
+                            ? "Connecting…"
+                            : isConnected
+                              ? "Live"
+                              : "Disconnected"}
+                        </span>{" "}
+                        ·
                         Participants: <span className="font-mono text-foreground">{participants.length}</span> / {maxViewers}
                         {amHost && <span className="ml-1 text-primary font-semibold">(Host)</span>}
                       </span>

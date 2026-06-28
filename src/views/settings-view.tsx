@@ -4,12 +4,20 @@ import * as React from "react";
 import {
   Settings, Palette, Database, Trash2, Sun, Moon, Info,
   PlayCircle, Bell, Download, RotateCcw, HardDrive, User, Pencil, Check,
-  CloudUpload, Loader2,
+  CloudUpload, Loader2, BellRing, BellOff, Send,
+  KeyRound, Zap, ExternalLink, Eye, EyeOff,
 } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { useApp } from "@/lib/store";
+import { isLiveMode, invalidateLiveModeCache } from "@/lib/tmdb";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import {
+  getNotificationPermission,
+  requestNotificationPermission,
+  notifyTest,
+  notificationsSupported,
+} from "@/lib/notifications";
 
 const QUALITY_OPTIONS = [
   { value: "auto", label: "Auto" },
@@ -46,6 +54,43 @@ export function SettingsView() {
   const [nameDraft, setNameDraft] = React.useState(displayName);
   const [syncing, setSyncing] = React.useState(false);
   React.useEffect(() => setNameDraft(displayName), [displayName]);
+
+  // Browser Notifications permission state — tracked in component state so the
+  // UI re-renders immediately after the user grants/blocks permission.
+  const [notifPerm, setNotifPerm] = React.useState<NotificationPermission>("default");
+  const [notifSupported] = React.useState<boolean>(() => notificationsSupported());
+  const [requestingPerm, setRequestingPerm] = React.useState(false);
+
+  React.useEffect(() => {
+    // Initial read happens after mount (client-only API).
+    setNotifPerm(getNotificationPermission());
+  }, []);
+
+  const handleEnableNotifications = async () => {
+    setRequestingPerm(true);
+    try {
+      const result = await requestNotificationPermission();
+      setNotifPerm(result);
+      if (result === "granted") {
+        toast.success("Notifications enabled — you'll see alerts here");
+      } else if (result === "denied") {
+        toast.error("Notifications were blocked. Update site permissions to enable.");
+      } else {
+        toast.info("No choice yet — you can enable notifications later.");
+      }
+    } finally {
+      setRequestingPerm(false);
+    }
+  };
+
+  const handleTestNotification = () => {
+    const ok = notifyTest();
+    if (!ok) {
+      toast.error("Notifications aren't enabled. Click “Enable” first.");
+    } else {
+      toast.success("Test notification sent");
+    }
+  };
 
   // Debounced "Saved" toast for sourcePref changes — fires when the
   // serialized prefs change but not on the very first render.
@@ -312,6 +357,82 @@ export function SettingsView() {
 
       {/* Notifications */}
       <Section icon={Bell} title="Notifications">
+        {/* Browser permission status + enable/test controls */}
+        <div className="mb-4 rounded-lg border border-border/60 bg-background/40 p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                {notifPerm === "granted" ? (
+                  <BellRing className="h-4 w-4 text-emerald-500" />
+                ) : (
+                  <BellOff className="h-4 w-4 text-muted-foreground" />
+                )}
+                Browser Notifications
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {notifSupported
+                  ? "Corsair can show desktop alerts when streams are ready or new episodes are available."
+                  : "This browser doesn't support desktop notifications."}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                onClick={handleEnableNotifications}
+                disabled={!notifSupported || requestingPerm || notifPerm === "denied"}
+                className={cn(
+                  "inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors",
+                  notifPerm === "granted"
+                    ? "border border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                    : "bg-primary text-primary-foreground hover:bg-primary/90",
+                  (!notifSupported || notifPerm === "denied") && "cursor-not-allowed opacity-50"
+                )}
+              >
+                {requestingPerm ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : notifPerm === "granted" ? (
+                  <Check className="h-4 w-4" />
+                ) : (
+                  <BellRing className="h-4 w-4" />
+                )}
+                {notifPerm === "granted"
+                  ? "Enabled"
+                  : notifPerm === "denied"
+                    ? "Blocked"
+                    : "Enable"}
+              </button>
+              <button
+                onClick={handleTestNotification}
+                disabled={!notifSupported || notifPerm !== "granted"}
+                className={cn(
+                  "inline-flex items-center gap-2 rounded-lg border border-border/60 bg-card px-3 py-2 text-sm font-semibold hover:bg-accent",
+                  (!notifSupported || notifPerm !== "granted") && "cursor-not-allowed opacity-50"
+                )}
+              >
+                <Send className="h-4 w-4 text-primary" /> Test
+              </button>
+            </div>
+          </div>
+          {/* Permission status pill */}
+          <div className="mt-3 flex items-center gap-2 text-[11px]">
+            <span className="text-muted-foreground">Permission status:</span>
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-bold uppercase tracking-wider",
+                notifPerm === "granted" && "border-emerald-500/40 bg-emerald-500/10 text-emerald-400",
+                notifPerm === "denied" && "border-rose-500/40 bg-rose-500/10 text-rose-400",
+                notifPerm === "default" && "border-amber-500/40 bg-amber-500/10 text-amber-400"
+              )}
+            >
+              {notifPerm === "granted" && "Granted"}
+              {notifPerm === "denied" && "Blocked"}
+              {notifPerm === "default" && "Not asked yet"}
+            </span>
+            {!notifSupported && (
+              <span className="text-rose-400">Unsupported in this browser</span>
+            )}
+          </div>
+        </div>
+
         <div>
           <SettingRow label="Stream Ready Alerts" desc="Notify when debrid stream is cached and ready">
             <ToggleSwitch
@@ -380,6 +501,9 @@ export function SettingsView() {
           Watchlist & history are stored locally in your browser (localStorage). Debrid credentials are stored server-side, encrypted.
         </p>
       </Section>
+
+      {/* TMDB Integration */}
+      <TMDBIntegrationSection />
 
       {/* About */}
       <Section icon={Info} title="About Corsair">
@@ -478,5 +602,243 @@ function Stat({ label, value, icon: Icon }: { label: string; value: any; icon?: 
       </div>
       <div className="text-xs text-muted-foreground">{label}</div>
     </div>
+  );
+}
+
+/* ─── TMDB Integration ─── */
+
+/**
+ * Self-contained section that lets the user paste a TMDB API key (stored
+ * AES-256-GCM encrypted in the AppSetting table), test the connection, and
+ * remove the key. When a key is present, search & details use live TMDB data;
+ * otherwise the built-in 38-title catalog is used.
+ */
+function TMDBIntegrationSection() {
+  const [live, setLive] = React.useState<boolean | null>(null);
+  const [masked, setMasked] = React.useState<string>("");
+  const [source, setSource] = React.useState<string>("");
+  const [apiKeyInput, setApiKeyInput] = React.useState("");
+  const [showKey, setShowKey] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
+  const [testing, setTesting] = React.useState(false);
+  const [removing, setRemoving] = React.useState(false);
+
+  // Pull the current config (configured flag + masked preview) from the server.
+  const refresh = React.useCallback(async () => {
+    try {
+      const res = await fetch("/api/tmdb/config", { method: "GET" });
+      if (!res.ok) return;
+      const data: unknown = await res.json();
+      if (data && typeof data === "object") {
+        const d = data as {
+          configured?: boolean;
+          masked?: string;
+          source?: string;
+        };
+        const configured = !!d.configured;
+        setLive(configured);
+        setMasked(d.masked || "");
+        setSource(d.source || "");
+        // Bust the client-side liveness cache so the Search view picks up the
+        // change on its next call.
+        invalidateLiveModeCache();
+      }
+    } catch {
+      /* network error — leave state as-is */
+    }
+  }, []);
+
+  React.useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  const handleSave = async () => {
+    const key = apiKeyInput.trim();
+    if (key.length < 10) {
+      toast.error("API key looks too short (min 10 characters).");
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch("/api/tmdb/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ apiKey: key }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        toast.error(data.error || "Failed to save API key.");
+        return;
+      }
+      setApiKeyInput("");
+      setShowKey(false);
+      // Refresh the configured-status pill from /api/tmdb/config (GET). This
+      // reports whether a key is stored, independent of whether TMDB accepts
+      // it — that's the right semantic for the "Status:" pill.
+      await refresh();
+      // Also force a fresh live-mode probe so the Search view picks up the
+      // new key immediately (rather than serving the 5-min cached value).
+      await isLiveMode(true);
+      toast.success("TMDB API key saved. Click “Test Connection” to verify it works.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleTest = async () => {
+    setTesting(true);
+    try {
+      // Force a fresh check (bypass the 5-min client cache).
+      const ok = await isLiveMode(true);
+      if (ok) {
+        toast.success("TMDB live mode is working. Search will use live data.");
+      } else {
+        toast.error("TMDB is not reachable. Check that your API key is valid.");
+      }
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  const handleRemove = async () => {
+    if (!confirm("Remove the stored TMDB API key? Live mode will be disabled.")) return;
+    setRemoving(true);
+    try {
+      const res = await fetch("/api/tmdb/config", { method: "DELETE" });
+      if (!res.ok) {
+        toast.error("Failed to remove API key.");
+        return;
+      }
+      await refresh();
+      await isLiveMode(true);
+      toast.success("TMDB API key removed. Using built-in catalog.");
+    } finally {
+      setRemoving(false);
+    }
+  };
+
+  return (
+    <Section icon={KeyRound} title="TMDB Integration">
+      {/* Live mode status pill */}
+      <div className="mb-4 flex items-center gap-2">
+        <span className="text-xs font-semibold text-muted-foreground">Status:</span>
+        <span
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider",
+            live
+              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-500"
+              : live === false
+                ? "border-border/60 bg-muted/40 text-muted-foreground"
+                : "border-amber-500/40 bg-amber-500/10 text-amber-500"
+          )}
+        >
+          {live && (
+            <>
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+              </span>
+              Live mode active
+            </>
+          )}
+          {live === false && (
+            <>
+              <Database className="h-3 w-3" />
+              Catalog mode (no key)
+            </>
+          )}
+          {live === null && "Checking…"}
+        </span>
+        {live && source && (
+          <span className="text-[11px] text-muted-foreground">
+            via {source === "env" ? "environment variable" : "stored key"}
+            {masked && ` (${masked})`}
+          </span>
+        )}
+      </div>
+
+      <p className="text-xs text-muted-foreground">
+        When enabled, search and details use live TMDB data. Without a key, the
+        built-in 38-title catalog is used. Get a free API key at{" "}
+        <a
+          href="https://www.themoviedb.org/settings/api"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-0.5 font-semibold text-primary hover:underline"
+        >
+          themoviedb.org
+          <ExternalLink className="h-3 w-3" />
+        </a>.
+      </p>
+
+      {/* API key input row */}
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="relative flex-1">
+          <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type={showKey ? "text" : "password"}
+            value={apiKeyInput}
+            onChange={(e) => setApiKeyInput(e.target.value)}
+            placeholder="Paste your TMDB API key (v3 auth)…"
+            autoComplete="off"
+            spellCheck={false}
+            className="h-10 w-full rounded-lg border border-border/60 bg-background pl-9 pr-10 text-sm font-medium text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => setShowKey((v) => !v)}
+            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:text-foreground"
+            aria-label={showKey ? "Hide API key" : "Show API key"}
+          >
+            {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
+        </div>
+        <button
+          onClick={handleSave}
+          disabled={saving || apiKeyInput.trim().length < 10}
+          className={cn(
+            "inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90",
+            (saving || apiKeyInput.trim().length < 10) && "cursor-not-allowed opacity-50"
+          )}
+        >
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+          Save Key
+        </button>
+      </div>
+
+      {/* Action buttons */}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          onClick={handleTest}
+          disabled={testing || live === null}
+          className={cn(
+            "inline-flex items-center gap-2 rounded-lg border border-border/60 bg-card px-4 py-2 text-sm font-semibold hover:bg-accent",
+            (testing || live === null) && "cursor-not-allowed opacity-50"
+          )}
+        >
+          {testing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4 text-primary" />}
+          Test Connection
+        </button>
+        <button
+          onClick={handleRemove}
+          disabled={removing || !live}
+          className={cn(
+            "inline-flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-2 text-sm font-semibold text-destructive hover:bg-destructive/10",
+            (removing || !live) && "cursor-not-allowed opacity-50"
+          )}
+        >
+          {removing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+          Remove Key
+        </button>
+      </div>
+
+      <div className="mt-3 rounded-md bg-primary/5 px-3 py-2 text-[11px] text-muted-foreground">
+        <Info className="mr-1 inline h-3 w-3 text-primary" />
+        The key is stored AES-256-GCM encrypted in the local SQLite database and
+        is never returned in clear text. You can also set{" "}
+        <code className="rounded bg-muted/60 px-1 py-0.5 text-[10px] font-mono">CORSAIR_TMDB_KEY</code>{" "}
+        in the server environment to enable live mode without pasting a key here.
+      </div>
+    </Section>
   );
 }

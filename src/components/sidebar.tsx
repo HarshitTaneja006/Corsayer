@@ -16,6 +16,7 @@ import {
   Check,
   Pencil,
   Users,
+  BarChart3,
 } from "lucide-react";
 import { useNav, useApp } from "@/lib/store";
 import type { ViewKey } from "@/lib/types";
@@ -55,6 +56,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
       items: [
         { key: "watchlist", label: "Watchlist", icon: Bookmark, badge: watchlistCount },
         { key: "detail", label: "Continue Watching", icon: History, badge: continueCount },
+        { key: "stats", label: "Statistics", icon: BarChart3 },
         { key: "watchparty", label: "Watch Party", icon: Users },
       ],
     },

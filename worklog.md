@@ -702,3 +702,182 @@ Unresolved issues / risks / next-phase recommendations:
 3. Subtitles are still an empty array placeholder — need real subtitle sources (HLS-embedded VTT or OpenSubtitles).
 4. Source health badges still use mock data — need to wire to /api/stream/probe results.
 5. Next feature candidates: TMDB live mode, Jackett/Prowlarr integration, PWA/offline, noise texture refinement, more pronounced glassmorphism.
+
+---
+Task ID: 17-c
+Agent: analytics-dashboard
+Task: Add a Statistics/Analytics dashboard view (new "stats" view) that visualizes the user's watchlist, watch history, and search patterns using pure-CSS charts and framer-motion entrance animations.
+
+Work Log:
+- Read worklog to understand project state (10 views, stable, dark cinematic Corsair console with olive-gold accent).
+- Reviewed key files: `src/lib/types.ts` (ViewKey union), `src/lib/store.ts` (continueWatching/watchlist/recentSearches + WatchItem shape), `src/lib/catalog.ts` (CATALOG + getTitle helper + ALL_GENRES), `src/components/sidebar.tsx` (nav sections), `src/app/page.tsx` (view router), `src/views/watchlist-view.tsx` + `settings-view.tsx` + `security-view.tsx` (styling conventions), `src/app/globals.css` (--chart-1..5 vars + primary olive-gold).
+- Part 1 — Added `"stats"` to the `ViewKey` union in `src/lib/types.ts`.
+- Part 2 — Created `src/views/stats-view.tsx` (~1100 lines) with 7 sections:
+  1. Overview KPIs — 4 cards (Total Watched / Watchlist Size / Total Searches / Avg Rating), grid 1→2→4 cols, gold corner accent, count-up animation, numbered badges.
+  2. Genre Breakdown — CSS conic-gradient donut (200×200), 124px hole with total count, legend grid with color swatches + count + percentage. Top 5 genres use --chart-1..5, "Other" uses --muted-foreground.
+  3. Watching Activity — last-7-days bar chart (7 vertical bars, min height 4px, today highlighted with primary color), count badge above each bar, weekday labels below.
+  4. Top Genres — top-5 horizontal bars with rank number, genre name, animated width, count.
+  5. Recently Watched Timeline — last 8 continueWatching items sorted by updatedAt desc, gold vertical line with dots, poster thumbnail + title + "watched X% · timeAgo" + progress bar.
+  6. Watchlist vs Watched — two-column stat cards + percentage progress bar with motivational message ("Just getting started!" <25%, "Making progress!" 25-50%, "Halfway there!" 50-75%, "Almost caught up!" >75%).
+  7. Discovery Stats — Recent Searches as tags (most-recent-first with primary dot on #1), Favorite Type card with movie-vs-TV count + bar, Total Time Invested (movie runtime × progress + 45min × TV episode count × 0.25) with formatDuration helper (Xm / Xh Ym / Xd Yh).
+- Inline helpers: `timeAgo`, `last7Days`, `sameDay`, `formatDuration`, `useCountUp` (requestAnimationFrame easeOutCubic), `CountUp` component, `computeGenreCounts`, `buildSlices`, `buildConicGradient`.
+- Motion: stagger container with `staggerChildren: 0.08` + per-section spring fade-in (`y: 18 → 0`); bar/timeline widths/heights animate via spring.
+- Empty states: `EmptyInline` (small in-section) and `EmptyStats` (full-page for brand-new users) — friendly encouraging copy with Browse / Search CTAs.
+- All data sourced from Zustand store — no new API endpoints.
+- Part 3 — `src/components/sidebar.tsx`: imported `BarChart3` from lucide-react, added `{ key: "stats", label: "Statistics", icon: BarChart3 }` to the "Library" section (after Continue Watching, before Watch Party).
+- Part 4 — `src/app/page.tsx`: imported `StatsView`, added `case "stats": return <StatsView />;` to the view switch.
+- Ran `bun run lint` — passes cleanly (0 errors, 0 warnings).
+- Verified dev server log (`tail -200 dev.log | grep -iE "error|warn|fail"`) — no errors or warnings; multiple `✓ Compiled` lines and `GET / 200` responses.
+
+Stage Summary:
+- New 11th view added: Statistics (`stats`) — sidebar entry under Library between Continue Watching and Watch Party.
+- 7 sections covering KPIs, genre donut (CSS conic-gradient), 7-day activity bar chart, top-5 genre horizontal bars, recently-watched timeline, watchlist-vs-watched ratio, and discovery stats (searches, favorite type, time invested).
+- All charts pure CSS (no chart library); numbers animate in via requestAnimationFrame count-up; sections stagger in via framer-motion springs.
+- Mobile-first responsive: KPI grid 1→2→4 cols, donut centered on mobile / side-by-side with legend on lg, all cards use existing border/bg conventions.
+- Empty states handled gracefully: per-section `EmptyInline` and full-page `EmptyStats` for new users.
+- Lint clean. Dev server compiles cleanly. No changes to `video-player.tsx`, `globals.css`, or `store.ts`.
+
+---
+Task ID: 17-a
+Agent: socketio-fix-notifications-pwa
+Task: Three-round feature pass — (1) fix socket.io Watch Party connection so it routes through the Caddy gateway instead of 404ing on the Next.js server, (2) wire up a browser Notifications system with UI in Settings, (3) add a PWA manifest, icon, and service worker for offline app-shell support.
+
+Work Log:
+- Read worklog + watchparty-view.tsx + watchparty-service/index.ts + Caddyfile + dev.log to confirm the 404 cause: socket.io-client was using `io("/?XTransformPort=3003", ...)` which makes polling requests against the current origin (port 3000 = Next.js dev server), and the gateway routing rule for `XTransformPort` only lives in Caddy on port 81.
+- Verified the Caddy gateway on port 81 routes `/socket.io/?XTransformPort=3003` to the watchparty service on port 3003 successfully (curl test returned a valid sid handshake).
+- Feature 1 (socket.io fix): Added `getSocketUrl()` helper to `watchparty-view.tsx` that detects whether the browser is already on the gateway port (81 / production) and, if not, returns `${protocol}//${hostname}:81` so socket.io-client connects through the Caddy gateway. Added a `socketOptions()` factory with `path: "/socket.io"`, polling+websocket transports, and `query: { XTransformPort: "3003" }` so the gateway routing rule matches.
+- Feature 1 (retry + error UI): Added `isConnecting` / `connectError` state, `sessionInfoRef` to remember the active session, and a `handleRetryConnect()` callback that re-creates the socket using the last session info. Subscribed to `connect_error` and `reconnect_failed` events to surface a clear rose-colored banner with the error message + a Retry button. Added a compact Retry button next to the connection status pill in the session code bar. Updated the connection status pill to show three states (Connecting… / Connected / Disconnected) with amber / emerald / rose colors. Synced the same tri-state label in the Sync Controls footer.
+- Feature 2 (notifications lib): Created `/home/z/my-project/src/lib/notifications.ts` with `notificationsSupported()`, `getNotificationPermission()`, `requestNotificationPermission()`, `showNotification()`, `notifyAlmostFinished(title)`, and `notifyTest()`. All functions are SSR-safe (no-op on the server) and treat missing `Notification` as `"denied"`.
+- Feature 2 (store wiring): Imported `notifyAlmostFinished` into `src/lib/store.ts`. In `recordWatch`, when `sourcePrefs.notifyStreamReady` is on and the new progress is ≥90% but the previous progress was <90%, fire the "Almost finished!" desktop notification (one-shot per title, so subsequent ticks above 90% don't spam). Added an inline comment explaining that `notifyNewEpisode` would fire here when TMDB live-mode episode polling is wired up — left as a documented placeholder since we don't have real episode data yet.
+- Feature 2 (settings UI): Added a Browser Notifications card at the top of the Notifications section in `settings-view.tsx`. Shows current permission status (Granted / Blocked / Not asked yet) as a colored pill, an "Enable" button that calls `requestNotificationPermission()` and updates state, and a "Test" button that fires a `notifyTest()` notification. Buttons disable gracefully when the API is unsupported or permission is already denied. Added `BellRing`, `BellOff`, `Send` to the icon imports.
+- Feature 3 (PWA manifest): Created `/home/z/my-project/public/manifest.json` with name "Corsair — Streaming Console", short_name "Corsair", standalone display, dark background (#0a0a0a), olive-gold theme (#c8c800), and a single SVG icon entry marked `purpose: "any maskable"`.
+- Feature 3 (icon): Created `/home/z/my-project/public/icon.svg` — a 512×512 dark rounded-rect badge with a gold ring, gold center dot, vertical bar, and arched top stroke (anchor-like mark). Used SVG instead of PNG so the manifest can reference it directly without binary conversion.
+- Feature 3 (service worker): Created `/home/z/my-project/public/sw.js` — caches `/`, `/manifest.json`, `/icon.svg` on install; cleans old caches on activate; uses a cache-first-with-network-fallback strategy for same-origin GETs. Skips cross-origin requests, `/socket.io` polling/websocket traffic, and `/api` calls so SW caching never breaks real-time sync or server-side state.
+- Feature 3 (layout.tsx): Updated `src/app/layout.tsx` — added `manifest: "/manifest.json"` and an `icons` array (icon.svg + logo.svg) plus `apple` icon to metadata, added an `appleWebApp` block, and added a Next.js `viewport` export with `themeColor: "#c8c800"` and `viewportFit: "cover"`. Inserted a `<head>` block with the manifest link, icon link, apple-touch-icon, theme-color meta, apple-mobile-web-app-capable, mobile-web-app-capable, and apple status-bar-style metas.
+- Feature 3 (SW registration): Added a `useEffect` to `src/components/app-shell.tsx` that registers `/sw.js` after the document is complete (or on `window.load`), swallowing any registration errors. No-op when `serviceWorker` isn't supported.
+- Lint: `bun run lint` passes with 0 errors. Verified manually that no `@ts-ignore` is needed for the `query` field on socket.io-client options (its type already accepts `Record<string, string>`).
+- Dev server: Triggered `/` and `/?view=watchparty` GETs — both return 200 with clean compiles. No socket.io 404s in the recent dev.log (the previous 404s were from the old `io("/?XTransformPort=3003")` form).
+- Watchparty service health: Confirmed port 3003 is still listening (bun process) and `http://localhost:81/socket.io/?XTransformPort=3003&EIO=4&transport=polling` returns a valid handshake sid through the gateway. All three services (gateway :81, Next.js :3000, watchparty :3003) are up.
+- Static asset check: `curl http://localhost:3000/{manifest.json,icon.svg,sw.js}` all return 200 with correct content.
+
+Stage Summary:
+- Feature 1: socket.io Watch Party connection fixed — socket now connects through the Caddy gateway (port 81) in dev/sandbox and through the current origin in production. Added tri-state connection status (Connecting/Connected/Disconnected), inline Retry button, and a rose-colored error banner with its own Retry CTA.
+- Feature 2: Notifications API wired end-to-end — `notifications.ts` lib with permission + show helpers, `recordWatch` fires a one-shot "Almost finished!" notification at 90% progress when `notifyStreamReady` is enabled, Settings page shows live permission status + Enable + Test buttons.
+- Feature 3: PWA shell in place — `manifest.json` (standalone, olive-gold theme), `icon.svg` (anchor-style gold-on-dark badge), `sw.js` (cache-first app-shell caching that skips socket.io + /api), layout.tsx exposes manifest + apple metas + themeColor viewport, app-shell.tsx registers the SW on load.
+- Lint: 0 errors. Dev server: clean compiles. Watchparty service on :3003 still healthy, gateway on :81 routes socket.io correctly.
+
+---
+Task ID: 17-b
+Agent: tmdb-live-mode
+Task: Add optional TMDB live mode — when a TMDB API key is configured (env or
+AppSetting db row), search/details use live TMDB data; otherwise the built-in
+38-title catalog keeps working exactly as before.
+
+Work Log:
+- Created `/home/z/my-project/src/app/api/tmdb/route.ts` — TMDB proxy with zod
+  endpoint validation (`^(search|movie|tv|trending|discover|genre|person)/`),
+  per-IP token-bucket rate limit (30 req/min), 5-min in-memory response cache,
+  SSRF allowlist check, key resolution from `CORSAIR_TMDB_KEY`/`TMDB_API_KEY`
+  env OR the AppSetting db row. Returns `{error, live:false}` with 200 when no
+  key is configured so the client lib can fall back to the catalog.
+- Created `/home/z/my-project/src/app/api/tmdb/config/route.ts` — GET/POST/DELETE
+  for the runtime TMDB key. POST zod-validates (min 10 chars), encrypts with
+  AES-256-GCM (lib/security.ts), upserts into AppSetting `tmdb_api_key`. GET
+  never returns the raw key — only `{configured, source, masked}`. DELETE is
+  idempotent. All routes rate-limited.
+- Created `/home/z/my-project/src/lib/tmdb.ts` — client lib with `isLiveMode`
+  (5-min cache + `force` override + `invalidateLiveModeCache`), `searchTMDB`
+  (multi/movie/tv search with pagination), `getTMDBDetails` (with
+  `append_to_response=credits`), `getTMDBTrending`. Maps TMDB responses onto
+  the `Title` shape (cast, director, seasons, runtime, tagline, status). Every
+  function falls back to the built-in catalog when live mode is off or the
+  request fails.
+- Modified `/home/z/my-project/src/views/search-view.tsx` — added a Live/Catalog
+  badge next to the page title (green pulsing "Live" when active, gray
+  "Catalog" otherwise), debounced 500 ms live search via `searchTMDB`, loading
+  spinner in the input + empty state, live info bar ("page X of Y from TMDB"),
+  and Prev/Next pagination when `totalPages > 1`. Genre chips, genre dropdown,
+  and sort dropdown hidden in live mode (TMDB search results don't carry genre
+  names; TMDB already sorts by relevance). Catalog-mode behavior unchanged.
+- Modified `/home/z/my-project/src/views/settings-view.tsx` — added a "TMDB
+  Integration" section with status pill, masked password input (with show/hide
+  toggle), "Save Key" (POST), "Test Connection" (calls `isLiveMode(true)`),
+  and "Remove Key" (DELETE) buttons. Info text directs user to themoviedb.org
+  and notes the `CORSAIR_TMDB_KEY` env alternative.
+- Smoke-tested all endpoints with curl: invalid endpoint → 400, invalid query
+  param → 400 (when key configured), no key → 200 `{live:false}`, valid key
+  with fake value → 401 (TMDB rejecting, forwarded). POST/GET/DELETE on
+  `/api/tmdb/config` all behave correctly (encrypted at rest, masked on read,
+  idempotent delete).
+- Ran `bun run lint` → 0 errors. Dev server compiles cleanly.
+
+Stage Summary:
+- TMDB live mode fully wired end-to-end: 2 new API routes + 1 new client lib +
+  search + settings UI.
+- When no key is configured, the app behaves exactly as before (built-in
+  38-title catalog).
+- When a key is configured (via Settings UI or env var), Search uses live TMDB
+  data with debounced input (500 ms), loading spinners, and Prev/Next
+  pagination across TMDB's result pages.
+- All new API routes are zod-validated, rate-limited, and SSRF-safe (TMDB host
+  is in the lib/security allowlist and double-checked against the hardcoded
+  `api.themoviedb.org`).
+- The TMDB API key is stored AES-256-GCM encrypted in the AppSetting table and
+  never returned in clear text.
+- Lint passes, dev server compiles cleanly.
+
+---
+Task ID: 17 (main orchestrator — cron review round 5)
+Agent: main (orchestrator)
+Task: QA via agent-browser, fix bugs, add features + styling improvements (round 5).
+
+Work Log:
+- Reviewed worklog; project was STABLE from round 4 (visual depth overhaul, browse/search/recommendations, real socket.io watchparty).
+- QA found critical bug: socket.io Watch Party showed "Disconnected" — the connection URL hit Next.js (port 3000) instead of the Caddy gateway (port 81) which routes XTransformPort. Dev log showed `GET /socket.io?XTransformPort=3003 404`.
+- Dispatched 3 PARALLEL subagents (17-a, 17-b, 17-c) for socket.io fix + notifications + PWA, TMDB live mode, and analytics dashboard.
+- Post-merge verification: lint clean, all endpoints 200, Watch Party now connects successfully through gateway.
+
+Stage Summary:
+- **Socket.io Fix + Notifications + PWA (17-a)**:
+  - FIXED socket.io connection: `getSocketUrl()` detects current origin, connects through gateway port 81 when not already there. Tri-state connection status (Connecting/Connected/Disconnected) with amber/emerald/rose dots + Retry button + error banner.
+  - Browser Notifications: `src/lib/notifications.ts` with `requestNotificationPermission`, `showNotification`, `notifyAlmostFinished`. Wired into `recordWatch` — fires "Almost finished!" at 90% progress when `notifyStreamReady` is on. Settings has Enable/Test buttons.
+  - PWA: `public/manifest.json` (standalone, dark bg, gold theme), `public/icon.svg` (gold anchor badge), `public/sw.js` (cache-first with network fallback, skips /socket.io and /api). Registered in app-shell. Layout has manifest/icon/theme-color metas.
+- **TMDB Live Mode (17-b)**:
+  - New `/api/tmdb` proxy route (zod-validated, rate-limited, SSRF-safe, 5-min cache). Checks both env (`CORSAIR_TMDB_KEY`) and AppSetting DB for the key.
+  - New `/api/tmdb/config` route (GET/POST/DELETE) for encrypted key storage (AES-256-GCM).
+  - `src/lib/tmdb.ts` client lib: `isLiveMode()`, `searchTMDB()`, `getTMDBDetails()`, `getTMDBTrending()` with full Title shape mapping.
+  - Search view: Live/Catalog badge (green pulse vs gray), debounced 500ms live search, loading spinner, pagination controls. Falls back to catalog when no key.
+  - Settings: TMDB Integration section with status pill, masked API key input, Save/Test/Remove buttons.
+- **Statistics/Analytics Dashboard (17-c)**:
+  - New "stats" ViewKey + `src/views/stats-view.tsx` (~1100 lines).
+  - 7 sections: Overview KPIs (4 cards with count-up animation), Genre Breakdown (CSS conic-gradient donut + legend), Watching Activity (7-day bar chart), Top Genres (horizontal bars), Recently Watched Timeline (vertical gold line + dots), Watchlist vs Watched (percentage + motivational message), Discovery Stats (search tags + favorite type + total time invested).
+  - All data from Zustand store — no new API. Pure CSS charts (no library). Empty states for new users.
+  - Sidebar: Statistics nav item added under Library with BarChart3 icon.
+
+VERIFICATION RESULTS:
+- Lint: 0 errors. Dev server: GET / 200, all endpoints 200.
+- Home: 155 posters, 0 broken images, 0 console errors.
+- Watch Party: NOW CONNECTS SUCCESSFULLY through Caddy gateway (port 81). Tri-state status shows "Connected". Verified via direct (3003) and gateway (81) socket.io handshakes.
+- Stats view: 7/10 VLM (KPI cards + donut chart visible), 8/10 VLM (all 4 lower sections visible: activity bars, top genres, timeline, watchlist vs watched).
+- Settings: Browser Notifications card visible, TMDB Integration section present (with API key input, Save/Test/Remove).
+- Search: 8/10 VLM, Catalog mode badge present, search input prominent, Trending Searches visible.
+- PWA: manifest.json, icon.svg, sw.js all return 200. Service worker registered in app-shell.
+- TMDB API: all endpoints tested (search, config GET/POST/DELETE, zod 400s for invalid input, 401 forwarded from TMDB for bad keys).
+
+Current project status: STABLE + significantly enhanced (round 5).
+- Dev server healthy. 0 console errors. 0 broken images. Lint clean.
+- Watch Party now FULLY FUNCTIONAL with real-time socket.io sync (was previously showing Disconnected).
+- PWA installable with offline support.
+- TMDB live mode optional (works without key, enhanced with key).
+- Statistics dashboard provides rich analytics.
+- 11 views: home, detail, search, browse, watchlist, sources, debrid, security, settings, watchparty, stats.
+- 1 mini-service: watchparty-service on port 3003.
+- 6 API route groups: catalog, debrid, progress, security, stream, tmdb.
+
+Unresolved issues / risks / next-phase recommendations:
+1. Subtitles still an empty array placeholder — need real subtitle sources (HLS-embedded VTT or OpenSubtitles API).
+2. Source health badges use mock data — wire to real /api/stream/probe results.
+3. TMDB live mode: detail view still uses built-in catalog; could wire `getTMDBDetails()` for live metadata.
+4. Stats donut chart uses CSS conic-gradient — could be enhanced with hover tooltips.
+5. PWA service worker is minimal — could add background sync for watch progress.
+6. Next feature candidates: Jackett/Prowlarr torrent indexer integration, subtitle support, watch-party host migration, stats export, keyboard shortcut customization.

@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { Title, StreamSourceKey, ViewKey } from "./types";
+import { notifyAlmostFinished } from "./notifications";
 
 interface WatchItem {
   id: string;
@@ -175,6 +176,26 @@ export const useApp = create<PersistState>()(
               /* swallow — sync failures must not break playback */
             });
           }
+
+          // Fire a desktop notification the first time progress crosses 90%
+          // for this item, when the user has stream-ready alerts enabled.
+          // We compare against the previous entry (if any) so we don't spam
+          // the notification on every progress tick above 90%.
+          if (s.sourcePrefs.notifyStreamReady && item.progress >= 90) {
+            const prev = s.continueWatching.find((x) => x.id === item.id);
+            const prevProgress = prev?.progress ?? 0;
+            if (prevProgress < 90) {
+              notifyAlmostFinished(item.title);
+            }
+          }
+
+          // NOTE: notifyNewEpisode would fire here when we detect a new
+          // episode for a series in the user's watchlist (e.g. by polling a
+          // TMDB "changes" feed or a local scrape). The notification logic is
+          // intentionally kept out of `recordWatch` because episode discovery
+          // is an asynchronous, background concern — wire it up alongside the
+          // TMDB live-mode integration planned for a later milestone.
+
           return {
             continueWatching: [
               item,

@@ -115,4 +115,5 @@ export type ViewKey =
   | "sources"
   | "debrid"
   | "security"
-  | "watchparty";
+  | "watchparty"
+  | "stats";

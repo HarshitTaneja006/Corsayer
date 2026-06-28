@@ -19,6 +19,23 @@ export function AppShell({ children, viewKey }: { children: React.ReactNode; vie
     rehydrateApp();
   }, []);
 
+  // Register the PWA service worker for offline app-shell caching. Failures
+  // are swallowed — a missing SW must never break the running app.
+  React.useEffect(() => {
+    if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+    const register = () => {
+      navigator.serviceWorker.register("/sw.js").catch(() => {
+        /* no-op: SW registration is best-effort */
+      });
+    };
+    if (document.readyState === "complete") {
+      register();
+    } else {
+      window.addEventListener("load", register, { once: true });
+      return () => window.removeEventListener("load", register);
+    }
+  }, []);
+
   return (
     <div className="min-h-screen bg-background">
       <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
