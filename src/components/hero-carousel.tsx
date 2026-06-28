@@ -1,0 +1,178 @@
+"use client";
+
+import * as React from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Play, Info, Star, Plus, Check, ChevronLeft, ChevronRight } from "lucide-react";
+import type { Title } from "@/lib/types";
+import { backdropUrl } from "@/lib/catalog";
+import { useNav, useApp } from "@/lib/store";
+import { SmartImage } from "./smart-image";
+import { cn } from "@/lib/utils";
+
+interface HeroCarouselProps {
+  titles: Title[];
+}
+
+export function HeroCarousel({ titles }: HeroCarouselProps) {
+  const [index, setIndex] = React.useState(0);
+  const [paused, setPaused] = React.useState(false);
+  const openDetail = useNav((s) => s.openDetail);
+  const toggleWatchlist = useApp((s) => s.toggleWatchlist);
+
+  React.useEffect(() => {
+    if (paused || titles.length <= 1) return;
+    const id = setInterval(() => setIndex((i) => (i + 1) % titles.length), 7000);
+    return () => clearInterval(id);
+  }, [paused, titles.length]);
+
+  if (titles.length === 0) return null;
+  const current = titles[index];
+
+  const go = (dir: 1 | -1) =>
+    setIndex((i) => (i + dir + titles.length) % titles.length);
+
+  const inList = useApp.getState().watchlist.some((x) => x.id === current.id);
+
+  return (
+    <section
+      className="relative h-[68vh] min-h-[460px] w-full overflow-hidden"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      aria-roledescription="carousel"
+    >
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={current.id}
+          initial={{ opacity: 0, scale: 1.04 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 1.02 }}
+          transition={{ duration: 0.8, ease: "easeOut" }}
+          className="absolute inset-0"
+        >
+          <SmartImage
+            src={backdropUrl(current.backdropPath, "original")}
+            alt={current.title}
+            className="h-full w-full object-cover"
+          />
+        </motion.div>
+      </AnimatePresence>
+
+      {/* Cinematic gradients */}
+      <div className="absolute inset-0 hero-fade-left" />
+      <div className="absolute inset-0 hero-fade-bottom" />
+
+      {/* Content */}
+      <div className="absolute inset-0 flex items-end pb-16 sm:items-center sm:pb-0">
+        <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={current.id}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.5, delay: 0.15 }}
+              >
+                <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2.5 py-1 font-semibold text-primary ring-1 ring-primary/30">
+                    <Star className="h-3 w-3 fill-primary" />
+                    {current.voteAverage.toFixed(1)}
+                  </span>
+                  <span className="rounded-full bg-black/50 px-2.5 py-1 font-medium text-white backdrop-blur">
+                    {current.year}
+                  </span>
+                  <span className="rounded-full bg-black/50 px-2.5 py-1 font-medium uppercase tracking-wide text-white backdrop-blur">
+                    {current.type === "tv" ? "Series" : "Film"}
+                  </span>
+                  {current.genres.slice(0, 2).map((g) => (
+                    <span
+                      key={g}
+                      className="rounded-full bg-black/50 px-2.5 py-1 font-medium text-white/80 backdrop-blur"
+                    >
+                      {g}
+                    </span>
+                  ))}
+                </div>
+
+                <h1 className="text-balance text-3xl font-extrabold leading-tight tracking-tight text-white drop-shadow-lg sm:text-5xl lg:text-6xl">
+                  {current.title}
+                </h1>
+
+                {current.tagline && (
+                  <p className="mt-2 text-sm font-medium italic text-primary/90 sm:text-base">
+                    {current.tagline}
+                  </p>
+                )}
+
+                <p className="mt-3 line-clamp-3 max-w-xl text-sm text-white/80 sm:line-clamp-4 sm:text-base">
+                  {current.overview}
+                </p>
+
+                <div className="mt-6 flex flex-wrap items-center gap-3">
+                  <button
+                    onClick={() => openDetail(current.id)}
+                    className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/30 transition-all hover:scale-[1.03] hover:bg-primary/90 active:scale-95"
+                  >
+                    <Play className="h-4 w-4 fill-primary-foreground" />
+                    Play Now
+                  </button>
+                  <button
+                    onClick={() => openDetail(current.id)}
+                    className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-5 py-3 text-sm font-semibold text-white backdrop-blur transition-all hover:bg-white/20"
+                  >
+                    <Info className="h-4 w-4" />
+                    Details
+                  </button>
+                  <button
+                    onClick={() => toggleWatchlist(current)}
+                    className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white backdrop-blur transition-all hover:bg-white/20"
+                    aria-label={inList ? "Remove from watchlist" : "Add to watchlist"}
+                  >
+                    {inList ? (
+                      <Check className="h-5 w-5 text-primary" />
+                    ) : (
+                      <Plus className="h-5 w-5" />
+                    )}
+                  </button>
+                </div>
+              </motion.div>
+            </AnimatePresence>
+          </div>
+        </div>
+      </div>
+
+      {/* Controls + dots */}
+      <div className="absolute bottom-6 right-4 flex items-center gap-3 sm:right-8">
+        <div className="flex items-center gap-1.5">
+          {titles.map((_, i) => (
+            <button
+              key={i}
+              onClick={() => setIndex(i)}
+              aria-label={`Go to slide ${i + 1}`}
+              className={cn(
+                "h-1.5 rounded-full transition-all duration-300",
+                i === index ? "w-8 bg-primary" : "w-1.5 bg-white/40 hover:bg-white/70"
+              )}
+            />
+          ))}
+        </div>
+        <div className="flex gap-1">
+          <button
+            onClick={() => go(-1)}
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/40 text-white backdrop-blur transition-colors hover:bg-black/60"
+            aria-label="Previous"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <button
+            onClick={() => go(1)}
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/40 text-white backdrop-blur transition-colors hover:bg-black/60"
+            aria-label="Next"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}

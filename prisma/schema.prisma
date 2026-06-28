@@ -1,0 +1,56 @@
+// Corsair — Prisma schema
+// Self-hostable streaming console: debrid credentials, source config, history.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// A user-configured debrid account. apiKey is stored AES-256-GCM encrypted.
+model DebridProvider {
+  id              String   @id @default(cuid())
+  provider        String   // "real-debrid" | "premiumize" | "alldebrid"
+  label           String
+  apiKeyEncrypted String
+  isActive        Boolean  @default(false)
+  accountInfo     String?  // JSON cached from last test
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([provider])
+}
+
+/// Persisted streaming-source ordering/enable state (overrides built-in defaults).
+model StreamSourceConfig {
+  key      String @id // StreamSourceKey
+  enabled  Boolean @default(true)
+  priority Int     @default(0)
+}
+
+/// Key-value app settings (theme accent, compact mode, etc.)
+model AppSetting {
+  key   String @id
+  value String
+}
+
+/// Server-side watch history (syncs with client). Optional.
+model WatchHistory {
+  id        String   @id @default(cuid())
+  titleId   String
+  title     String
+  type      String
+  posterPath String?
+  progress  Float    @default(0)
+  season    Int?
+  episode   Int?
+  source    String?
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@unique([titleId])
+  @@index([updatedAt])
+}

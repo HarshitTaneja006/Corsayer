@@ -1,0 +1,96 @@
+"use client";
+
+import * as React from "react";
+import { motion } from "framer-motion";
+import { Star, Play, Plus, Check, Film, Tv } from "lucide-react";
+import type { Title } from "@/lib/types";
+import { posterUrl } from "@/lib/catalog";
+import { useNav, useApp } from "@/lib/store";
+import { SmartImage } from "./smart-image";
+import { cn } from "@/lib/utils";
+
+interface PosterCardProps {
+  title: Title;
+  index?: number;
+  className?: string;
+  size?: "sm" | "md" | "lg";
+}
+
+export function PosterCard({ title, index = 0, className, size = "md" }: PosterCardProps) {
+  const openDetail = useNav((s) => s.openDetail);
+  const toggleWatchlist = useApp((s) => s.toggleWatchlist);
+  const isInWatchlist = useApp((s) => s.watchlist.some((x) => x.id === title.id));
+
+  const dims =
+    size === "sm" ? "w-32 sm:w-36" : size === "lg" ? "w-44 sm:w-48" : "w-36 sm:w-40";
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-40px" }}
+      transition={{ duration: 0.4, delay: Math.min(index * 0.03, 0.3) }}
+      className={cn("group relative shrink-0", dims, className)}
+    >
+      <button
+        onClick={() => openDetail(title.id)}
+        className="block w-full text-left focus-visible:outline-none"
+        aria-label={`View ${title.title}`}
+      >
+        <div className="relative aspect-[2/3] overflow-hidden rounded-xl border border-border/60 bg-card shadow-lg shadow-black/40 transition-all duration-300 group-hover:border-primary/50 group-hover:shadow-xl group-hover:shadow-primary/10 group-hover:-translate-y-1">
+          <SmartImage
+            src={posterUrl(title.posterPath)}
+            alt={title.title}
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+          {/* Top badges */}
+          <div className="absolute left-2 top-2 flex gap-1.5">
+            <span className="inline-flex items-center rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white backdrop-blur">
+              {title.type === "tv" ? (
+                <Tv className="mr-1 h-3 w-3" />
+              ) : (
+                <Film className="mr-1 h-3 w-3" />
+              )}
+              {title.type === "tv" ? "Series" : "Film"}
+            </span>
+          </div>
+          <div className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] font-bold text-primary backdrop-blur">
+            <Star className="h-3 w-3 fill-primary" />
+            {title.voteAverage.toFixed(1)}
+          </div>
+
+          {/* Hover overlay */}
+          <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/90 via-black/30 to-transparent p-3 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+            <div className="mb-2 flex translate-y-2 items-center gap-2 transition-transform duration-300 group-hover:translate-y-0">
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg">
+                <Play className="h-4 w-4 translate-x-0.5 fill-primary-foreground" />
+              </span>
+              <span className="text-xs font-semibold text-white">Play</span>
+            </div>
+          </div>
+        </div>
+      </button>
+
+      <div className="mt-2 px-0.5">
+        <div className="flex items-start justify-between gap-1">
+          <h3 className="line-clamp-1 text-sm font-semibold text-foreground">{title.title}</h3>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleWatchlist(title);
+            }}
+            className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            aria-label={isInWatchlist ? "Remove from watchlist" : "Add to watchlist"}
+          >
+            {isInWatchlist ? (
+              <Check className="h-3.5 w-3.5 text-primary" />
+            ) : (
+              <Plus className="h-3.5 w-3.5" />
+            )}
+          </button>
+        </div>
+        <p className="text-xs text-muted-foreground">{title.year}</p>
+      </div>
+    </motion.div>
+  );
+}
