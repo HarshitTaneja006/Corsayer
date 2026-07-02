@@ -64,7 +64,7 @@ export function PersonDetailDialog() {
         >
           <X className="size-5" />
         </Button>
-        <div className="h-full overflow-y-auto">
+        <div className="h-full overflow-y-auto overflow-x-hidden">
           {isLoading && <PersonSkeleton />}
           {error && (
             <div className="p-12 text-center">
@@ -160,7 +160,7 @@ export function PersonDetailDialog() {
                       <Film className="size-5 text-primary" />
                       Known For
                     </h3>
-                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3 sm:gap-4">
+                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-4">
                       {data.filmography.slice(0, 12).map((item: any) => (
                         <PosterCard
                           key={`${item.type}-${item.id}`}

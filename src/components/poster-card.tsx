@@ -105,11 +105,10 @@ export function PosterCard({
       onKeyDown={handleKeyDown}
       aria-label={`${title}${year ? ` ${year}` : ''}${rating ? `, rating ${rating.toFixed(1)}` : ''}`}
       className={cn(
-        'group relative shrink-0 block text-left cursor-pointer',
+        'group relative block text-left cursor-pointer min-w-0 w-full',
         'rounded-xl overflow-hidden bg-card border border-border/40',
         'transition-all duration-150 hover:border-primary/40 hover:shadow-gold hover:scale-[1.03]',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-        sizes[size]
       )}
     >
       <div className="aspect-poster relative bg-muted overflow-hidden">
@@ -221,13 +220,8 @@ export function PosterCard({
 }
 
 export function PosterCardSkeleton({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
-  const sizes = {
-    sm: 'w-32 sm:w-36',
-    md: 'w-40 sm:w-44 md:w-48',
-    lg: 'w-48 sm:w-52 md:w-56',
-  }
   return (
-    <div className={cn('shrink-0 rounded-xl overflow-hidden bg-card border border-border/40', sizes[size])}>
+    <div className="shrink-0 w-36 sm:w-40 md:w-44 rounded-xl overflow-hidden bg-card border border-border/40">
       <div className="aspect-poster shimmer" />
       <div className="p-2.5 space-y-1.5">
         <div className="h-3 w-3/4 rounded shimmer" />

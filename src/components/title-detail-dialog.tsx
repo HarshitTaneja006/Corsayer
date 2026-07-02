@@ -132,7 +132,7 @@ export function TitleDetailDialog() {
         >
           <X className="size-5" />
         </Button>
-        <div className="h-full overflow-y-auto">
+        <div className="h-full overflow-y-auto overflow-x-hidden">
           {isLoading && <DetailSkeleton />}
           {error && (
             <div className="p-12 text-center">
@@ -140,7 +140,7 @@ export function TitleDetailDialog() {
             </div>
           )}
           {data && (
-            <div className="relative">
+            <div className="relative min-w-0 max-w-full">
               {/* Backdrop hero */}
               <div className="relative h-[40vh] min-h-[280px] w-full overflow-hidden">
                 {data.backdropPath ? (
@@ -215,7 +215,7 @@ export function TitleDetailDialog() {
               </div>
 
               {/* Body */}
-              <div className="p-6 sm:p-8 space-y-10">
+              <div className="p-6 sm:p-8 space-y-10 min-w-0">
                 {/* Action bar */}
                 <div className="flex flex-wrap items-center gap-3">
                   <Button
@@ -424,7 +424,7 @@ export function TitleDetailDialog() {
                 {data.cast.length > 0 && (
                   <div>
                     <h3 className="text-h4 font-semibold mb-4">Cast</h3>
-                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-4">
+                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-4">
                       {data.cast.slice(0, 12).map(c => (
                         <button
                           key={c.id}
@@ -459,31 +459,10 @@ export function TitleDetailDialog() {
                 {data.recommendations.length > 0 && (
                   <div>
                     <h3 className="text-h4 font-semibold mb-4">More Like This</h3>
-                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3">
-                      {data.recommendations.slice(0, 12).map(r => (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                      {data.recommendations.slice(0, 10).map(r => (
                         <PosterCard
                           key={`${r.type}-${r.id}`}
-                          id={r.id}
-                          type={r.type}
-                          title={r.title}
-                          posterPath={r.posterPath}
-                          year={r.year}
-                          rating={r.rating}
-                          size="sm"
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Similar Titles */}
-                {data.similar && data.similar.length > 0 && (
-                  <div>
-                    <h3 className="text-h4 font-semibold mb-4">Similar Titles</h3>
-                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3">
-                      {data.similar.slice(0, 12).map(r => (
-                        <PosterCard
-                          key={`similar-${r.type}-${r.id}`}
                           id={r.id}
                           type={r.type}
                           title={r.title}

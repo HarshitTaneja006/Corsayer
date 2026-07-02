@@ -77,19 +77,20 @@ export function CarouselRow({ title, items, loading, icon, variant = 'default', 
         {loading
           ? Array.from({ length: 8 }).map((_, i) => <PosterCardSkeleton key={i} />)
           : items.map((it) => (
-              <PosterCard
-                key={`${it.type}-${it.id}${it.season ? `-s${it.season}e${it.episode}` : ''}`}
-                id={it.id}
-                type={it.type}
-                title={it.title}
-                posterPath={it.posterPath}
-                year={it.year}
-                rating={it.rating}
-                progress={variant === 'progress' ? it.progress : undefined}
-                episodeLabel={variant === 'progress' ? it.episodeLabel : undefined}
-                quality={it.quality}
-                isNew={isNewRelease(it.year)}
-              />
+              <div key={`${it.type}-${it.id}${it.season ? `-s${it.season}e${it.episode}` : ''}`} className="shrink-0 w-36 sm:w-40 md:w-44">
+                <PosterCard
+                  id={it.id}
+                  type={it.type}
+                  title={it.title}
+                  posterPath={it.posterPath}
+                  year={it.year}
+                  rating={it.rating}
+                  progress={variant === 'progress' ? it.progress : undefined}
+                  episodeLabel={variant === 'progress' ? it.episodeLabel : undefined}
+                  quality={it.quality}
+                  isNew={isNewRelease(it.year)}
+                />
+              </div>
             ))}
       </div>
     </section>
