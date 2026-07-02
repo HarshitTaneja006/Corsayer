@@ -2,7 +2,7 @@
 
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { useEffect, useState, useRef } from 'react'
-import { Search, Film, Tv, TrendingUp, Sparkles, Settings, Home, Bookmark, History, Star, X } from 'lucide-react'
+import { Search, Film, Tv, Star, X, SlidersHorizontal } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useUIStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
@@ -32,16 +32,17 @@ const GENRES = [
   { id: 53, name: 'Thriller' },
 ]
 
+const YEARS = Array.from({ length: 30 }, (_, i) => new Date().getFullYear() - i)
+
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const [q, setQ] = useState('')
   const [filterType, setFilterType] = useState<'all' | 'movie' | 'tv'>('all')
   const [filterGenre, setFilterGenre] = useState<number | null>(null)
+  const [filterYear, setFilterYear] = useState<number | null>(null)
+  const [showAdvanced, setShowAdvanced] = useState(false)
   const [highlightedIndex, setHighlightedIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const openTitleDetail = useUIStore(s => s.openTitleDetail)
-  const setSettingsOpen = useUIStore(s => s.setSettingsOpen)
-  const setWatchlistOpen = useUIStore(s => s.setWatchlistOpen)
-  const setHistoryOpen = useUIStore(s => s.setHistoryOpen)
 
   // Cmd+K / Ctrl+K
   useEffect(() => {
@@ -55,48 +56,67 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onOpenChange])
 
-  // Reset on open
+  // Reset on open + focus input
   useEffect(() => {
     if (open) {
       setTimeout(() => {
         setQ('')
         setFilterType('all')
         setFilterGenre(null)
+        setFilterYear(null)
+        setShowAdvanced(false)
         setHighlightedIndex(0)
         inputRef.current?.focus()
       }, 0)
     }
   }, [open])
 
-  const { data } = useQuery<{ results: SearchHit[] }>({
+  // Search query
+  const { data: searchData } = useQuery<{ results: SearchHit[] }>({
     queryKey: ['search', q, filterType],
     queryFn: async () => {
       if (!q.trim()) return { results: [] }
       const typeParam = filterType === 'all' ? 'multi' : filterType
       const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&type=${typeParam}`)
       if (!res.ok) return { results: [] }
-      const json = await res.json()
-      // Filter by genre client-side if selected (TMDB search doesn't support genre filter)
-      let results = json.results as SearchHit[]
-      if (filterGenre && results.length > 0) {
-        // We can't filter by genre without additional API calls, so just show all
-        // In production, we'd use /api/discover with genre + query
-      }
-      return { results }
+      return res.json()
     },
     enabled: q.length >= 2,
     staleTime: 60_000,
   })
 
-  const results = data?.results ?? []
+  // Discover query for advanced filters (genre/year without text search)
+  const { data: discoverData } = useQuery<{ results: SearchHit[] }>({
+    queryKey: ['discover-search', filterType === 'all' ? 'movie' : filterType, filterGenre, filterYear],
+    queryFn: async () => {
+      const params = new URLSearchParams({
+        type: filterType === 'all' ? 'movie' : filterType,
+        sort: 'popularity.desc',
+      })
+      if (filterGenre) params.set('genres', String(filterGenre))
+      if (filterYear) params.set('year', String(filterYear))
+      const res = await fetch(`/api/discover?${params}`)
+      if (!res.ok) return { results: [] }
+      return res.json()
+    },
+    enabled: !q.trim() && (filterGenre !== null || filterYear !== null),
+    staleTime: 60_000,
+  })
+
+  // Combine results: if text search, use search results; if advanced only, use discover
+  let results: SearchHit[] = []
+  if (q.trim()) {
+    results = searchData?.results ?? []
+    // Filter by year client-side if set
+    if (filterYear) results = results.filter(r => r.year === String(filterYear))
+  } else if (filterGenre || filterYear) {
+    results = discoverData?.results ?? []
+  }
+
   const go = (action: () => void) => {
     onOpenChange(false)
     setQ('')
     action()
-  }
-
-  const scrollTo = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
   }
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -113,7 +133,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     }
   }
 
-  const activeFilterCount = (filterType !== 'all' ? 1 : 0) + (filterGenre ? 1 : 0)
+  const activeFilterCount = (filterGenre ? 1 : 0) + (filterYear ? 1 : 0) + (filterType !== 'all' ? 1 : 0)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -132,15 +152,28 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             type="text"
             value={q}
             onChange={(e) => { setQ(e.target.value); setHighlightedIndex(0) }}
-            placeholder="Search movies, TV shows, people…"
-            className="flex-1 bg-transparent outline-none text-body-lg text-foreground placeholder:text-muted-foreground"
+            placeholder="Search movies, TV shows… (type:movie year:2024 for advanced)"
+            className="flex-1 bg-transparent outline-none text-body-lg text-foreground placeholder:text-muted-foreground placeholder:text-sm"
           />
+          {/* Advanced toggle */}
+          <button
+            onClick={() => setShowAdvanced(!showAdvanced)}
+            className={cn(
+              'size-8 rounded-full flex items-center justify-center transition-colors shrink-0',
+              showAdvanced || activeFilterCount > 0
+                ? 'bg-primary/10 text-primary'
+                : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+            )}
+            aria-label="Advanced filters"
+          >
+            <SlidersHorizontal className="size-4" />
+          </button>
           {activeFilterCount > 0 && (
             <button
-              onClick={() => { setFilterType('all'); setFilterGenre(null) }}
-              className="flex items-center gap-1 px-2 py-1 rounded-full bg-primary/10 text-primary text-xs font-medium hover:bg-primary/20 transition-colors"
+              onClick={() => { setFilterType('all'); setFilterGenre(null); setFilterYear(null) }}
+              className="flex items-center gap-1 px-2 py-1 rounded-full bg-primary/10 text-primary text-xs font-medium hover:bg-primary/20 transition-colors shrink-0"
             >
-              {activeFilterCount} filter{activeFilterCount > 1 ? 's' : ''}
+              {activeFilterCount}
               <X className="size-3" />
             </button>
           )}
@@ -149,63 +182,101 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
           </kbd>
         </div>
 
-        {/* Filter bar */}
-        <div className="flex items-center gap-2 px-5 py-2.5 border-b border-border/40 shrink-0 overflow-x-auto scrollbar-hide">
-          {/* Type filters */}
-          <div className="flex items-center gap-1 p-0.5 rounded-full bg-muted/50 shrink-0">
-            {(['all', 'movie', 'tv'] as const).map(t => (
-              <button
-                key={t}
-                onClick={() => setFilterType(t)}
-                className={cn(
-                  'px-3 py-1 rounded-full text-xs font-medium transition-colors capitalize',
-                  filterType === t ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                {t === 'all' ? 'All' : t === 'movie' ? 'Movies' : 'TV'}
-              </button>
-            ))}
-          </div>
-
-          {/* Genre chips */}
-          <div className="flex items-center gap-1 shrink-0">
-            {GENRES.map(g => (
-              <button
-                key={g.id}
-                onClick={() => setFilterGenre(filterGenre === g.id ? null : g.id)}
-                className={cn(
-                  'px-2.5 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap',
-                  filterGenre === g.id
-                    ? 'bg-accent text-accent-foreground'
-                    : 'bg-background border border-border text-muted-foreground hover:text-foreground hover:border-primary/30'
-                )}
-              >
-                {g.name}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Results / Quick actions */}
-        <div className="overflow-y-auto flex-1">
-          {q.length < 2 ? (
-            <div className="p-3">
-              <p className="text-overline text-muted-foreground px-2 py-1.5 font-semibold">Quick Actions</p>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                <QuickAction icon={<Home className="size-4" />} label="Home" onClick={() => go(() => scrollTo('home'))} />
-                <QuickAction icon={<Film className="size-4" />} label="Movies" onClick={() => go(() => scrollTo('movies'))} />
-                <QuickAction icon={<Tv className="size-4" />} label="TV Shows" onClick={() => go(() => scrollTo('tv'))} />
-                <QuickAction icon={<Sparkles className="size-4" />} label="Anime" onClick={() => go(() => scrollTo('anime'))} />
-                <QuickAction icon={<TrendingUp className="size-4" />} label="Trending" onClick={() => go(() => scrollTo('trending'))} />
-                <QuickAction icon={<Bookmark className="size-4" />} label="Watchlist" onClick={() => go(() => setWatchlistOpen(true))} />
-                <QuickAction icon={<History className="size-4" />} label="History" onClick={() => go(() => setHistoryOpen(true))} />
-                <QuickAction icon={<Settings className="size-4" />} label="Settings" onClick={() => go(() => setSettingsOpen(true))} />
+        {/* Advanced filters panel (collapsible) */}
+        {showAdvanced && (
+          <div className="px-5 py-3 border-b border-border/40 shrink-0 space-y-3 animate-fade-in-up">
+            {/* Type */}
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-muted-foreground w-14 shrink-0">Type</span>
+              <div className="flex items-center gap-1 p-0.5 rounded-full bg-muted/50">
+                {(['all', 'movie', 'tv'] as const).map(t => (
+                  <button
+                    key={t}
+                    onClick={() => setFilterType(t)}
+                    className={cn(
+                      'px-3 py-1 rounded-full text-xs font-medium transition-colors',
+                      filterType === t ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+                    )}
+                  >
+                    {t === 'all' ? 'All' : t === 'movie' ? 'Movies' : 'TV'}
+                  </button>
+                ))}
               </div>
             </div>
-          ) : results.length === 0 ? (
+
+            {/* Year */}
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-muted-foreground w-14 shrink-0">Year</span>
+              <div className="flex items-center gap-1 flex-wrap">
+                <button
+                  onClick={() => setFilterYear(null)}
+                  className={cn(
+                    'px-2.5 py-1 rounded-full text-xs font-medium transition-colors',
+                    !filterYear ? 'bg-accent text-accent-foreground' : 'bg-background border border-border text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  Any
+                </button>
+                {YEARS.slice(0, 10).map(y => (
+                  <button
+                    key={y}
+                    onClick={() => setFilterYear(filterYear === y ? null : y)}
+                    className={cn(
+                      'px-2.5 py-1 rounded-full text-xs font-medium transition-colors',
+                      filterYear === y ? 'bg-accent text-accent-foreground' : 'bg-background border border-border text-muted-foreground hover:text-foreground'
+                    )}
+                  >
+                    {y}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Genre */}
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-muted-foreground w-14 shrink-0">Genre</span>
+              <div className="flex items-center gap-1 flex-wrap">
+                <button
+                  onClick={() => setFilterGenre(null)}
+                  className={cn(
+                    'px-2.5 py-1 rounded-full text-xs font-medium transition-colors',
+                    !filterGenre ? 'bg-accent text-accent-foreground' : 'bg-background border border-border text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  Any
+                </button>
+                {GENRES.map(g => (
+                  <button
+                    key={g.id}
+                    onClick={() => setFilterGenre(filterGenre === g.id ? null : g.id)}
+                    className={cn(
+                      'px-2.5 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap',
+                      filterGenre === g.id
+                        ? 'bg-accent text-accent-foreground'
+                        : 'bg-background border border-border text-muted-foreground hover:text-foreground hover:border-primary/30'
+                    )}
+                  >
+                    {g.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Results */}
+        <div className="overflow-y-auto flex-1">
+          {results.length === 0 && (q.trim() || filterGenre || filterYear) ? (
             <div className="p-12 text-center text-muted-foreground">
               <Search className="size-8 mx-auto mb-2 opacity-40" />
-              <p className="text-body-sm">{q.length < 2 ? 'Type at least 2 characters…' : 'No results found.'}</p>
+              <p className="text-body-sm">
+                {q.length < 2 ? 'Type at least 2 characters…' : 'No results found.'}
+              </p>
+            </div>
+          ) : results.length === 0 ? (
+            <div className="p-8 text-center text-muted-foreground">
+              <Search className="size-6 mx-auto mb-2 opacity-40" />
+              <p className="text-body-sm">Start typing or use filters to search</p>
             </div>
           ) : (
             <div className="p-3">
@@ -213,7 +284,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                 {results.length} result{results.length !== 1 ? 's' : ''}
               </p>
               <div className="space-y-1">
-                {results.slice(0, 15).map((r, i) => (
+                {results.slice(0, 20).map((r, i) => (
                   <button
                     key={`${r.type}-${r.id}`}
                     onClick={() => go(() => openTitleDetail(r.type, r.id))}
@@ -258,17 +329,5 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         </div>
       </DialogContent>
     </Dialog>
-  )
-}
-
-function QuickAction({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
-  return (
-    <button
-      onClick={onClick}
-      className="flex items-center gap-2.5 p-2.5 rounded-xl hover:bg-muted/40 transition-colors text-left group"
-    >
-      <span className="text-muted-foreground group-hover:text-primary transition-colors">{icon}</span>
-      <span className="text-body-sm font-medium">{label}</span>
-    </button>
   )
 }

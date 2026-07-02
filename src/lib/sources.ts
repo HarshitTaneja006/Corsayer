@@ -80,6 +80,22 @@ export const EMBED_SOURCES: EmbedSource[] = [
     },
   },
   {
+    key: 'vidking',
+    name: 'VidKing.net',
+    tier: 'embed',
+    supportsMovie: true,
+    supportsTv: true,
+    qualities: ['HD', 'FHD', '4K'],
+    defaultEnabled: true,
+    sandboxMode: 'none',
+    description: 'Multi-quality embed with 4K support. Fast loading, minimal ads.',
+    buildUrl: (p) => {
+      const base = 'https://vidking.net'
+      if (p.mediaType === 'movie') return `${base}/embed/movie/${p.tmdbId}`
+      return `${base}/embed/tv/${p.tmdbId}/${p.season ?? 1}/${p.episode ?? 1}`
+    },
+  },
+  {
     key: 'vidsrc',
     name: 'VidSrc.net',
     tier: 'embed',

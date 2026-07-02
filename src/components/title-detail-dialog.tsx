@@ -119,11 +119,11 @@ export function TitleDetailDialog() {
 
   return (
     <Dialog open={!!titleDetail} onOpenChange={handleOpenChange}>
-      <DialogContent showCloseButton={false} className="max-w-5xl w-[95vw] h-[90vh] p-0 gap-0 overflow-hidden bg-card border-border rounded-3xl relative">
+      <DialogContent showCloseButton={false} className="max-w-5xl w-[95vw] h-[90vh] p-0 gap-0 overflow-hidden bg-card border-border rounded-3xl">
         <DialogTitle className="sr-only">
           {data?.title ?? 'Title details'}
         </DialogTitle>
-        {/* Close button — fixed position relative to dialog, stays visible while scrolling */}
+        {/* Close button — sticky at top of scrollable content */}
         <Button
           variant="ghost"
           size="icon"

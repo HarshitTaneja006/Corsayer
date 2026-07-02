@@ -51,7 +51,7 @@ export function PersonDetailDialog() {
 
   return (
     <Dialog open={!!personDetail} onOpenChange={handleOpenChange}>
-      <DialogContent showCloseButton={false} className="max-w-5xl w-[95vw] h-[90vh] p-0 gap-0 overflow-hidden bg-card border-border rounded-3xl relative">
+      <DialogContent showCloseButton={false} className="max-w-5xl w-[95vw] h-[90vh] p-0 gap-0 overflow-hidden bg-card border-border rounded-3xl">
         <DialogTitle className="sr-only">
           {data?.name ?? 'Person details'}
         </DialogTitle>
