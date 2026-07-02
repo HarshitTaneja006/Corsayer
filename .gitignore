@@ -68,3 +68,7 @@ package-lock.json
 tool-results/
 .agents
 skills-lock.json
+
+# internal security audit notes (not for publishing)
+SECURITY_REVIEW.md
+SECURITY_REVIEW.md.bak
