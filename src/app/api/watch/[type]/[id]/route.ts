@@ -64,6 +64,7 @@ export async function GET(
         url: s.buildUrl({ mediaType: t, tmdbId: tid, season, episode, imdbId, tvdbId }),
         description: s.description,
         qualities: s.qualities,
+        sandboxMode: s.sandboxMode ?? 'full',
         enabled: userOverride?.enabled ?? s.defaultEnabled,
       }
     })

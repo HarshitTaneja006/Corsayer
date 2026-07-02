@@ -246,6 +246,97 @@ export function TitleDetailDialog() {
                   </div>
                 )}
 
+                {/* Rating + Facts grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {/* Rating card */}
+                  {data.voteAverage > 0 && (
+                    <div className="p-4 rounded-xl border border-border/60 bg-card/60">
+                      <div className="flex items-center gap-4">
+                        {/* Circular rating */}
+                        <div className="relative size-16 shrink-0">
+                          <svg className="size-16 -rotate-90" viewBox="0 0 36 36">
+                            <circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--muted)" strokeWidth="3" />
+                            <circle
+                              cx="18" cy="18" r="15.5" fill="none"
+                              stroke="var(--primary)" strokeWidth="3"
+                              strokeDasharray={`${(data.voteAverage / 10) * 97.4} 97.4`}
+                              strokeLinecap="round"
+                              className="transition-all duration-700"
+                            />
+                          </svg>
+                          <div className="absolute inset-0 flex items-center justify-center">
+                            <span className="text-lg font-bold text-primary">{data.voteAverage.toFixed(1)}</span>
+                          </div>
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-overline text-muted-foreground mb-0.5">TMDB Rating</p>
+                          <p className="text-body-sm font-medium">
+                            {data.voteCount.toLocaleString()} votes
+                          </p>
+                          <div className="flex items-center gap-0.5 mt-1">
+                            {Array.from({ length: 10 }).map((_, i) => (
+                              <div
+                                key={i}
+                                className={cn(
+                                  'h-1.5 w-2 rounded-full',
+                                  i < Math.round(data.voteAverage) ? 'bg-primary' : 'bg-muted'
+                                )}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Facts card */}
+                  <div className="p-4 rounded-xl border border-border/60 bg-card/60 space-y-2">
+                    <p className="text-overline text-muted-foreground mb-1">Facts</p>
+                    {data.status && (
+                      <div className="flex items-center justify-between text-body-sm">
+                        <span className="text-muted-foreground">Status</span>
+                        <span className="font-medium">{data.status}</span>
+                      </div>
+                    )}
+                    {data.releaseDate && (
+                      <div className="flex items-center justify-between text-body-sm">
+                        <span className="text-muted-foreground">Released</span>
+                        <span className="font-medium">{new Date(data.releaseDate).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</span>
+                      </div>
+                    )}
+                    {data.runtime && (
+                      <div className="flex items-center justify-between text-body-sm">
+                        <span className="text-muted-foreground">Runtime</span>
+                        <span className="font-medium">{Math.floor(data.runtime / 60)}h {data.runtime % 60}m</span>
+                      </div>
+                    )}
+                    {data.budget !== undefined && data.budget > 0 && (
+                      <div className="flex items-center justify-between text-body-sm">
+                        <span className="text-muted-foreground">Budget</span>
+                        <span className="font-medium">${(data.budget / 1_000_000).toFixed(1)}M</span>
+                      </div>
+                    )}
+                    {data.revenue !== undefined && data.revenue > 0 && (
+                      <div className="flex items-center justify-between text-body-sm">
+                        <span className="text-muted-foreground">Revenue</span>
+                        <span className="font-medium text-emerald-500">${(data.revenue / 1_000_000).toFixed(1)}M</span>
+                      </div>
+                    )}
+                    {data.originalTitle && data.originalTitle !== data.title && (
+                      <div className="flex items-center justify-between text-body-sm gap-2">
+                        <span className="text-muted-foreground shrink-0">Original</span>
+                        <span className="font-medium truncate">{data.originalTitle}</span>
+                      </div>
+                    )}
+                    {data.imdbId && (
+                      <div className="flex items-center justify-between text-body-sm">
+                        <span className="text-muted-foreground">IMDB</span>
+                        <span className="font-mono text-xs">{data.imdbId}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
                 {/* TV: Seasons + Episodes */}
                 {data.type === 'tv' && data.seasons && data.seasons.length > 0 && (
                   <SeasonEpisodes

@@ -2,16 +2,17 @@
 
 import { useUIStore } from '@/lib/store'
 import { useQuery } from '@tanstack/react-query'
-import { useState, useEffect, useRef, useCallback } from 'react'
-import { X, Server, Shield, Loader2, AlertTriangle, SkipForward, ListVideo, ChevronDown, KeyRound, ExternalLink, Clock, Play } from 'lucide-react'
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import { X, Server, Shield, Loader2, AlertTriangle, SkipForward, ListVideo, ChevronDown, KeyRound, ExternalLink, Clock, Play, Sparkles, Keyboard } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { IFRAME_SANDBOX } from '@/lib/sources'
+import { getSandboxAttribute } from '@/lib/sources'
 import { useProgressTracking } from '@/lib/use-progress-tracking'
 
 interface Source {
@@ -25,6 +26,7 @@ interface Source {
   provider?: string
   scraperType?: string
   baseUrl?: string
+  sandboxMode?: 'full' | 'minimal' | 'none'
 }
 
 interface WatchData {
@@ -196,6 +198,47 @@ export function PlayerOverlay() {
     enabled: !!player && !!selectedSource,
   })
 
+  // "Up Next" — for TV shows, fetch season data to determine the next episode
+  const [showUpNext, setShowUpNext] = useState(false)
+  const { data: tvSeasonData } = useQuery<any>({
+    queryKey: ['title', 'tv', pId],
+    queryFn: async () => {
+      const res = await fetch(`/api/title/tv/${pId}`)
+      if (!res.ok) return null
+      return res.json()
+    },
+    enabled: pType === 'tv' && !!player,
+    staleTime: 5 * 60_000,
+  })
+
+  // Determine next episode
+  const nextEpisode = useMemo(() => {
+    if (pType !== 'tv' || !tvSeasonData?.seasons) return null
+    const currentSeason = tvSeasonData.seasons.find((s: any) => s.seasonNumber === season)
+    if (!currentSeason) return null
+    const nextEpNum = (episode ?? 1) + 1
+    // If next episode exists in current season
+    if (nextEpNum <= currentSeason.episodeCount) {
+      return { season, episode: nextEpNum, title: tvSeasonData.title }
+    }
+    // Otherwise, move to next season's episode 1
+    const nextSeason = tvSeasonData.seasons.find((s: any) => s.seasonNumber === season + 1)
+    if (nextSeason) {
+      return { season: season + 1, episode: 1, title: tvSeasonData.title }
+    }
+    return null
+  }, [pType, tvSeasonData, season, episode])
+
+  const playNextEpisode = useCallback(() => {
+    if (!nextEpisode) return
+    setSeason(nextEpisode.season)
+    setEpisode(nextEpisode.episode)
+    setSelectedSourceKey(null)
+    setResolvedStream(null)
+    setResolveError(null)
+    setShowUpNext(false)
+  }, [nextEpisode, setSeason, setEpisode, setSelectedSourceKey, setResolvedStream, setResolveError])
+
   // Mark "started watching" once a source is selected
   useEffect(() => {
     if (selectedSource) markStarted()
@@ -237,6 +280,35 @@ export function PlayerOverlay() {
             <Server className="size-4 mr-2" />
             Sources
           </Button>
+          {selectedSource?.tier === 'debrid' && resolvedStream && (
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="ghost" size="icon" className="rounded-full hover:bg-white/5" aria-label="Keyboard shortcuts">
+                  <Keyboard className="size-4" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-64 p-3" align="end">
+                <div className="space-y-2">
+                  <p className="text-overline text-muted-foreground font-semibold">Keyboard Shortcuts</p>
+                  <div className="space-y-1.5 text-xs">
+                    {[
+                      ['Space / K', 'Play / Pause'],
+                      ['F', 'Fullscreen'],
+                      ['M', 'Mute'],
+                      ['← / →', 'Seek ±10s'],
+                      ['↑ / ↓', 'Volume ±10%'],
+                      ['0–9', 'Jump to 0%–90%'],
+                    ].map(([key, label]) => (
+                      <div key={key} className="flex items-center justify-between">
+                        <span className="text-muted-foreground">{label}</span>
+                        <kbd className="px-1.5 py-0.5 rounded bg-muted font-mono text-[10px] border border-border">{key}</kbd>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </PopoverContent>
+            </Popover>
+          )}
         </div>
       </div>
 
@@ -254,7 +326,7 @@ export function PlayerOverlay() {
               <p>No sources available for this title.</p>
             </div>
           ) : selectedSource.tier === 'embed' && selectedSource.url ? (
-            <EmbedPlayer url={selectedSource.url} />
+            <EmbedPlayer url={selectedSource.url} sandboxMode={selectedSource.sandboxMode} />
           ) : selectedSource.tier === 'debrid' ? (
             <DebridPlayer
               streamUrl={resolvedStream}
@@ -265,6 +337,13 @@ export function PlayerOverlay() {
               torrentResults={torrentResults}
               resolvingTorrent={resolvingTorrent}
               onPickTorrent={pickTorrent}
+              showUpNext={showUpNext}
+              nextEpisode={nextEpisode}
+              onPlayNext={playNextEpisode}
+              onDismissUpNext={() => setShowUpNext(false)}
+              onEnded={() => {
+                if (nextEpisode) setShowUpNext(true)
+              }}
             />
           ) : (
             <div className="text-center text-muted-foreground p-8 max-w-md">
@@ -288,11 +367,12 @@ export function PlayerOverlay() {
             </div>
             <ScrollArea className="flex-1">
               <div className="p-3 space-y-2">
-                {data?.sources.map(source => (
+                {data?.sources.map((source, idx) => (
                   <SourceCard
                     key={source.key}
                     source={source}
                     active={source.key === selectedSourceKey}
+                    recommended={idx === 0 && source.tier === 'embed'}
                     onSelect={() => {
                       setSelectedSourceKey(source.key)
                       setResolvedStream(null)
@@ -312,12 +392,13 @@ export function PlayerOverlay() {
   )
 }
 
-function EmbedPlayer({ url }: { url: string }) {
+function EmbedPlayer({ url, sandboxMode }: { url: string; sandboxMode?: 'full' | 'minimal' | 'none' }) {
+  const sandbox = getSandboxAttribute(sandboxMode)
   return (
     <iframe
       src={url}
       className="w-full h-full"
-      sandbox={IFRAME_SANDBOX}
+      {...(sandbox ? { sandbox } : {})}
       allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
       allowFullScreen
       referrerPolicy="no-referrer"
@@ -335,6 +416,11 @@ function DebridPlayer({
   torrentResults,
   resolvingTorrent,
   onPickTorrent,
+  showUpNext,
+  nextEpisode,
+  onPlayNext,
+  onDismissUpNext,
+  onEnded,
 }: {
   streamUrl: string | null
   resolving: boolean
@@ -344,6 +430,11 @@ function DebridPlayer({
   torrentResults: any[] | null
   resolvingTorrent: string | null
   onPickTorrent: (t: any) => void
+  showUpNext: boolean
+  nextEpisode: any
+  onPlayNext: () => void
+  onDismissUpNext: () => void
+  onEnded: () => void
 }) {
   const videoRef = useRef<HTMLVideoElement>(null)
 
@@ -358,6 +449,59 @@ function DebridPlayer({
     if (registerVideo) registerVideo(videoRef.current)
     return () => { if (registerVideo) registerVideo(null) }
   }, [registerVideo, streamUrl])
+
+  // Keyboard shortcuts for the debrid video player
+  useEffect(() => {
+    if (!streamUrl) return
+    const onKey = (e: KeyboardEvent) => {
+      const v = videoRef.current
+      if (!v) return
+      // Don't intercept if user is typing in an input
+      const tag = (e.target as HTMLElement)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+
+      switch (e.key) {
+        case ' ':
+        case 'k':
+          e.preventDefault()
+          if (v.paused) v.play().catch(() => {})
+          else v.pause()
+          break
+        case 'f':
+          e.preventDefault()
+          if (document.fullscreenElement) document.exitFullscreen()
+          else v.requestFullscreen?.().catch(() => {})
+          break
+        case 'm':
+          e.preventDefault()
+          v.muted = !v.muted
+          break
+        case 'ArrowLeft':
+          e.preventDefault()
+          v.currentTime = Math.max(0, v.currentTime - 10)
+          break
+        case 'ArrowRight':
+          e.preventDefault()
+          v.currentTime = Math.min(v.duration || 0, v.currentTime + 10)
+          break
+        case 'ArrowUp':
+          e.preventDefault()
+          v.volume = Math.min(1, v.volume + 0.1)
+          break
+        case 'ArrowDown':
+          e.preventDefault()
+          v.volume = Math.max(0, v.volume - 0.1)
+          break
+        case '0': case '1': case '2': case '3': case '4':
+        case '5': case '6': case '7': case '8': case '9':
+          e.preventDefault()
+          if (v.duration) v.currentTime = (parseInt(e.key) / 10) * v.duration
+          break
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [streamUrl])
 
   // State 1: searching for torrents
   if (resolving && !torrentResults) {
@@ -448,13 +592,47 @@ function DebridPlayer({
 
   // State 5: playing
   return (
-    <video
-      ref={videoRef}
-      controls
-      autoPlay
-      className="w-full h-full"
-      playsInline
-    />
+    <div className="relative w-full h-full">
+      <video
+        ref={videoRef}
+        controls
+        autoPlay
+        className="w-full h-full"
+        playsInline
+        onEnded={onEnded}
+      />
+      {/* Up Next overlay — shown when the current episode ends */}
+      {showUpNext && nextEpisode && (
+        <div className="absolute inset-0 bg-background/90 backdrop-blur-md flex items-center justify-center animate-fade-in-up">
+          <div className="max-w-md w-full mx-4 p-6 rounded-2xl bg-card border border-border shadow-2xl">
+            <div className="flex items-center gap-2 mb-3 text-primary">
+              <SkipForward className="size-5" />
+              <span className="text-overline font-semibold">Up Next</span>
+            </div>
+            <h3 className="text-h4 font-semibold mb-1">{nextEpisode.title}</h3>
+            <p className="text-body-sm text-muted-foreground mb-5">
+              Season {nextEpisode.season} · Episode {nextEpisode.episode}
+            </p>
+            <div className="flex items-center gap-2">
+              <Button
+                className="rounded-full shadow-gold hover:scale-105 transition-transform"
+                onClick={onPlayNext}
+              >
+                <Play className="size-4 fill-primary-foreground mr-1" />
+                Play Next
+              </Button>
+              <Button
+                variant="ghost"
+                className="rounded-full"
+                onClick={onDismissUpNext}
+              >
+                Dismiss
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -471,10 +649,12 @@ function SourceCard({
   source,
   active,
   onSelect,
+  recommended,
 }: {
   source: Source
   active: boolean
   onSelect: () => void
+  recommended?: boolean
 }) {
   const tierIcon = {
     embed: <Server className="size-4" />,
@@ -498,25 +678,35 @@ function SourceCard({
     <button
       onClick={onSelect}
       className={cn(
-        'w-full p-3 rounded-xl border text-left transition-all',
+        'w-full p-3 rounded-xl border text-left transition-all group/card',
         active
           ? 'bg-primary/10 border-primary/40 shadow-gold'
-          : 'bg-card/60 border-border/40 hover:border-border hover:bg-card'
+          : 'bg-card/60 border-border/40 hover:border-primary/30 hover:bg-card'
       )}
     >
       <div className="flex items-center gap-2 mb-1">
         <span className={tierColor}>{tierIcon}</span>
         <span className="font-medium text-body-sm flex-1 truncate">{source.name}</span>
+        {recommended && (
+          <Badge className="text-[9px] py-0 h-4 px-1.5 bg-accent/20 text-accent border-accent/30" variant="outline">
+            <Sparkles className="size-2.5 mr-0.5" />BEST
+          </Badge>
+        )}
         {active && <span className="size-2 rounded-full bg-primary animate-pulse" />}
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5 flex-wrap">
         <Badge variant="outline" className="text-[10px] py-0 h-4">{tierLabel}</Badge>
         {source.qualities?.map(q => (
           <Badge key={q} variant="secondary" className="text-[10px] py-0 h-4">{q}</Badge>
         ))}
+        {source.sandboxMode === 'minimal' && (
+          <Badge variant="outline" className="text-[9px] py-0 h-4 text-muted-foreground/70">
+            <Shield className="size-2.5 mr-0.5" />sandbox
+          </Badge>
+        )}
       </div>
       {source.description && (
-        <p className="text-[11px] text-muted-foreground mt-1.5 line-clamp-2">{source.description}</p>
+        <p className="text-[11px] text-muted-foreground mt-1.5 line-clamp-2 group-hover/card:text-muted-foreground/80 transition-colors">{source.description}</p>
       )}
     </button>
   )

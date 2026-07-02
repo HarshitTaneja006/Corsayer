@@ -39,6 +39,12 @@ export interface EmbedSource {
   description: string
   /** Whether this source is enabled by default */
   defaultEnabled: boolean
+  /** Sandbox mode for the iframe:
+   *  - 'full': all sandbox flags (most secure, but some providers block it)
+   *  - 'minimal': only allow-scripts + allow-presentation (works with VidLink)
+   *  - 'none': no sandbox attribute (most compatible, least secure)
+   */
+  sandboxMode?: 'full' | 'minimal' | 'none'
 }
 
 export interface SourceParams {
@@ -65,6 +71,7 @@ export const EMBED_SOURCES: EmbedSource[] = [
     supportsTv: true,
     qualities: ['HD', 'FHD'],
     defaultEnabled: true,
+    sandboxMode: 'none',
     description: 'Clean embed with multi-quality. Good uptime, minimal popups.',
     buildUrl: (p) => {
       const base = 'https://vidlink.pro'
@@ -80,6 +87,7 @@ export const EMBED_SOURCES: EmbedSource[] = [
     supportsTv: true,
     qualities: ['HD', 'CAM'],
     defaultEnabled: true,
+    sandboxMode: 'none',
     description: 'Classic multi-server embed. Has popup ads; use an ad blocker.',
     buildUrl: (p) => {
       const base = 'https://vidsrc.to'
@@ -95,6 +103,7 @@ export const EMBED_SOURCES: EmbedSource[] = [
     supportsTv: true,
     qualities: ['HD', 'TS', 'CAM'],
     defaultEnabled: true,
+    sandboxMode: 'none',
     description: 'Alternative VidSrc endpoint with different hosting. Episodes via dropdown.',
     buildUrl: (p) => {
       const base = 'https://vidsrc.xyz/embed'
@@ -110,6 +119,7 @@ export const EMBED_SOURCES: EmbedSource[] = [
     supportsTv: true,
     qualities: ['HD', 'FHD'],
     defaultEnabled: true,
+    sandboxMode: 'none',
     description: 'Russian multi-server aggregator. Multiple mirrors, sometimes slow.',
     buildUrl: (p) => {
       const base = 'https://apiplayer.ru'
@@ -126,6 +136,7 @@ export const EMBED_SOURCES: EmbedSource[] = [
     supportsTv: true,
     qualities: ['HD', 'FHD'],
     defaultEnabled: true,
+    sandboxMode: 'none',
     description: 'Lightweight embed. Good for backups when others are down.',
     buildUrl: (p) => {
       const base = 'https://wfs.lol'
@@ -141,6 +152,7 @@ export const EMBED_SOURCES: EmbedSource[] = [
     supportsTv: true,
     qualities: ['HD', '4K', 'CAM'],
     defaultEnabled: false,
+    sandboxMode: 'none',
     description: 'Multi-server with 4K option on popular titles. Heavier ads.',
     buildUrl: (p) => {
       const base = 'https://embed.su'
@@ -156,6 +168,7 @@ export const EMBED_SOURCES: EmbedSource[] = [
     supportsTv: true,
     qualities: ['HD'],
     defaultEnabled: false,
+    sandboxMode: 'none',
     description: 'Aggregates several sources. Falls back gracefully.',
     buildUrl: (p) => {
       const base = 'https://multiembed.mov'
@@ -171,6 +184,7 @@ export const EMBED_SOURCES: EmbedSource[] = [
     supportsTv: true,
     qualities: ['HD', 'CAM'],
     defaultEnabled: false,
+    sandboxMode: 'none',
     description: 'Backup embed with subtitle support.',
     buildUrl: (p) => {
       const base = 'https://www.2embed.cc'
@@ -289,8 +303,30 @@ export function getEmbedSource(key: string): EmbedSource | undefined {
 /**
  * CSP-friendly iframe sandbox attributes. We intentionally DO NOT include
  * allow-top-navigation — embeds cannot redirect our page.
+ *
+ * Note: Many embed providers (VidLink, VidSrc, etc.) detect `allow-same-origin`
+ * in the sandbox and block playback with a "Please Disable Sandbox" message.
+ * Use `getSandboxAttribute()` per-source instead of this constant.
  */
 export const IFRAME_SANDBOX = 'allow-scripts allow-same-origin allow-presentation allow-forms allow-popups allow-popups-to-escape-sandbox'
+
+/**
+ * Minimal sandbox: only allow-scripts + allow-presentation.
+ * This is the mode that works with most pirate embed providers (VidLink, VidSrc, etc.)
+ * which detect `allow-same-origin` and block playback.
+ * Still prevents top-navigation, form submission, etc.
+ */
+export const IFRAME_SANDBOX_MINIMAL = 'allow-scripts allow-presentation allow-popups allow-popups-to-escape-sandbox'
+
+/**
+ * Get the sandbox attribute for a given source's sandbox mode.
+ * Returns undefined for 'none' mode (no sandbox attribute).
+ */
+export function getSandboxAttribute(mode?: 'full' | 'minimal' | 'none'): string | undefined {
+  if (mode === 'none') return undefined
+  if (mode === 'minimal') return IFRAME_SANDBOX_MINIMAL
+  return IFRAME_SANDBOX // 'full' or undefined (default)
+}
 
 /**
  * Allowed iframe src domains for the watch page CSP. Derived from the active

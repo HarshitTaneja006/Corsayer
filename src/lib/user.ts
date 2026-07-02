@@ -5,6 +5,12 @@
  * auto-created on first request and stored in a cookie so watch history &
  * settings persist across sessions on the same browser.
  *
+ * RACE CONDITION FIX: On first page load, multiple API calls fire in parallel
+ * (home, sources, settings, etc.). None have the cookie yet, so each would
+ * create a new user. We fix this by using a deterministic DEFAULT_USER_ID
+ * for all cookieless requests — the first request creates it, subsequent
+ * parallel requests reuse it.
+ *
  * Upgrade path: swap getOrCreateUser for a real NextAuth session check.
  */
 import { db } from '@/lib/db'
@@ -12,6 +18,8 @@ import { cookies } from 'next/headers'
 
 const COOKIE_NAME = 'corsayer_uid'
 const DEFAULT_PROFILE_NAME = 'Captain'
+/** Fixed ID for the anonymous operator — avoids race conditions on first load */
+const DEFAULT_USER_ID = 'corsayer-default-operator'
 
 export async function getOrCreateUser(): Promise<{ id: string; name: string }> {
   const store = await cookies()
@@ -22,15 +30,20 @@ export async function getOrCreateUser(): Promise<{ id: string; name: string }> {
     if (user) return { id: user.id, name: user.name }
   }
 
-  // Create a new operator profile
-  const user = await db.user.create({
-    data: {
+  // Use a deterministic default user ID to avoid race conditions.
+  // upsert = create if not exists, otherwise return existing.
+  const user = await db.user.upsert({
+    where: { id: DEFAULT_USER_ID },
+    create: {
+      id: DEFAULT_USER_ID,
       name: DEFAULT_PROFILE_NAME,
       isActive: true,
       settings: { create: {} },
     },
+    update: {},
   })
 
+  // Set the cookie so subsequent requests reuse this user
   store.set(COOKIE_NAME, user.id, {
     httpOnly: true,
     sameSite: 'lax',
