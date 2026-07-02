@@ -8,6 +8,7 @@ import { Play, Plus, Check, Star, Clock, Calendar, X, Film, Share2, ChevronLeft,
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { PosterCard } from '@/components/poster-card'
+import { TitleHover } from '@/components/title-hover'
 import { useState, useEffect, useCallback } from 'react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -68,31 +69,35 @@ export function TitleDetailDialog() {
     staleTime: 10 * 60_000,
   })
 
-  // Fetch watchlist to sync inList state — so reopening a title shows the correct button
-  const { data: watchlistData } = useQuery<{ items: { mediaType: string; tmdbId: number }[] }>({
-    queryKey: ['watchlist'],
-    queryFn: async () => {
-      const res = await fetch('/api/watchlist')
-      if (!res.ok) return { items: [] }
-      return res.json()
-    },
-    staleTime: 30_000,
-  })
+  // Use Zustand store for instant watchlist sync (same as PosterCards)
+  const watchlistIds = useUIStore(s => s.watchlistIds)
+  const setWatchlistIds = useUIStore(s => s.setWatchlistIds)
 
-  const inList = !!(data && watchlistData?.items?.some(
-    w => w.mediaType === data.type && w.tmdbId === data.id
-  ))
+  const inList = !!(data && watchlistIds.has(`${data.type}:${data.id}`))
 
   const toggleList = async () => {
     if (!data) return
+    const key = `${data.type}:${data.id}`
+    const wasInList = inList
     try {
-      const res = await fetch('/api/watchlist', {
-        method: inList ? 'DELETE' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mediaType: data.type, tmdbId: data.id }),
-      })
+      const res = await fetch(
+        wasInList
+          ? `/api/watchlist?mediaType=${data.type}&tmdbId=${data.id}`
+          : '/api/watchlist',
+        {
+          method: wasInList ? 'DELETE' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: wasInList ? undefined : JSON.stringify({ mediaType: data.type, tmdbId: data.id }),
+        }
+      )
       if (res.ok) {
-        toast.success(inList ? 'Removed from watchlist' : 'Added to watchlist')
+        toast.success(wasInList ? 'Removed from watchlist' : 'Added to watchlist')
+        // Update store immediately for instant UI across all components
+        const next = new Set(watchlistIds)
+        if (wasInList) next.delete(key)
+        else next.add(key)
+        setWatchlistIds(next)
+        // Also invalidate queries for server-side components
         qc.invalidateQueries({ queryKey: ['watchlist'] })
         qc.invalidateQueries({ queryKey: ['home'] })
       }
@@ -453,8 +458,10 @@ export function TitleDetailDialog() {
                               </div>
                             )}
                           </div>
-                          <p className="text-body-sm font-medium truncate group-hover:text-primary transition-colors" title={c.name}>{c.name}</p>
-                          <p className="text-[11px] text-muted-foreground truncate" title={c.character}>{c.character}</p>
+                          <TitleHover text={c.name} className="text-body-sm font-medium">
+                            <p className="text-body-sm font-medium truncate group-hover:text-primary transition-colors">{c.name}</p>
+                          </TitleHover>
+                          <p className="text-[11px] text-muted-foreground truncate">{c.character}</p>
                         </button>
                       ))}
                     </div>

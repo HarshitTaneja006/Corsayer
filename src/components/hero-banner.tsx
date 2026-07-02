@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { useState, useEffect } from 'react'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/lib/store'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
 export interface HeroSlide {
@@ -222,29 +222,31 @@ export function HeroSkeleton() {
 /** Add-to-watchlist button for hero banner slides */
 function HeroWatchlistButton({ slide }: { slide: HeroSlide }) {
   const qc = useQueryClient()
-  const { data: watchlistData } = useQuery<{ items: { mediaType: string; tmdbId: number }[] }>({
-    queryKey: ['watchlist'],
-    queryFn: async () => {
-      const res = await fetch('/api/watchlist')
-      if (!res.ok) return { items: [] }
-      return res.json()
-    },
-    staleTime: 30_000,
-  })
+  const watchlistIds = useUIStore(s => s.watchlistIds)
+  const setWatchlistIds = useUIStore(s => s.setWatchlistIds)
 
-  const inList = !!(watchlistData?.items?.some(
-    w => w.mediaType === slide.type && w.tmdbId === slide.id
-  ))
+  const key = `${slide.type}:${slide.id}`
+  const inList = watchlistIds.has(key)
 
   const toggle = async () => {
+    const wasInList = inList
     try {
-      const res = await fetch('/api/watchlist', {
-        method: inList ? 'DELETE' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mediaType: slide.type, tmdbId: slide.id }),
-      })
+      const res = await fetch(
+        wasInList
+          ? `/api/watchlist?mediaType=${slide.type}&tmdbId=${slide.id}`
+          : '/api/watchlist',
+        {
+          method: wasInList ? 'DELETE' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: wasInList ? undefined : JSON.stringify({ mediaType: slide.type, tmdbId: slide.id }),
+        }
+      )
       if (res.ok) {
-        toast.success(inList ? 'Removed from watchlist' : 'Added to watchlist')
+        toast.success(wasInList ? 'Removed from watchlist' : 'Added to watchlist')
+        const next = new Set(watchlistIds)
+        if (wasInList) next.delete(key)
+        else next.add(key)
+        setWatchlistIds(next)
         qc.invalidateQueries({ queryKey: ['watchlist'] })
         qc.invalidateQueries({ queryKey: ['home'] })
       }
@@ -257,11 +259,17 @@ function HeroWatchlistButton({ slide }: { slide: HeroSlide }) {
     <Button
       size="lg"
       variant="secondary"
-      className="rounded-full h-12 w-12 p-0 bg-black/60 backdrop-blur-md text-white border border-white/20 hover:bg-black/80 active:scale-95 transition-transform duration-100"
+      className={cn(
+        'rounded-full h-12 w-12 p-0 backdrop-blur-md border border-white/20 active:scale-95 transition-all duration-200',
+        inList ? 'bg-primary/90 text-primary-foreground hover:bg-primary' : 'bg-black/60 text-white hover:bg-black/80'
+      )}
       onClick={toggle}
       aria-label={inList ? 'Remove from watchlist' : 'Add to watchlist'}
     >
-      {inList ? <Check className="size-5 text-primary" /> : <Plus className="size-5" />}
+      <div className="relative size-5">
+        <Plus className={cn('size-5 absolute inset-0 transition-all duration-200', inList ? 'opacity-0 rotate-90 scale-0' : 'opacity-100 rotate-0 scale-100')} />
+        <Check className={cn('size-5 absolute inset-0 transition-all duration-200', inList ? 'opacity-100 rotate-0 scale-100' : 'opacity-0 -rotate-90 scale-0')} />
+      </div>
     </Button>
   )
 }

@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import { useUIStore } from '@/lib/store'
+import { TitleHover } from '@/components/title-hover'
 
 interface PosterCardProps {
   id: number
@@ -60,11 +61,16 @@ export function PosterCard({
     e.preventDefault()
     e.stopPropagation()
     try {
-      const res = await fetch('/api/watchlist', {
-        method: inList ? 'DELETE' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mediaType: type, tmdbId: id }),
-      })
+      const res = await fetch(
+        inList
+          ? `/api/watchlist?mediaType=${type}&tmdbId=${id}`
+          : '/api/watchlist',
+        {
+          method: inList ? 'DELETE' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: inList ? undefined : JSON.stringify({ mediaType: type, tmdbId: id }),
+        }
+      )
       if (res.ok) {
         toast.success(inList ? 'Removed from watchlist' : 'Added to watchlist')
         // Update store immediately for instant UI feedback
@@ -216,7 +222,9 @@ export function PosterCard({
 
       {/* Title strip */}
       <div className="p-2.5">
-        <h3 className="text-body-sm font-medium truncate leading-tight" title={title}>{title}</h3>
+        <TitleHover text={title} className="text-body-sm font-medium leading-tight">
+          <h3 className="text-body-sm font-medium truncate leading-tight">{title}</h3>
+        </TitleHover>
         <div className="flex items-center gap-1.5 mt-0.5">
           {year && <p className="text-[11px] text-muted-foreground">{year}</p>}
           {year && episodeLabel && <span className="text-[11px] text-muted-foreground/60">·</span>}
