@@ -34,13 +34,13 @@ export function Topbar() {
   return (
     <header
       className={cn(
-        'fixed top-0 inset-x-0 h-[68px] z-50',
+        'fixed top-0 inset-x-0 h-[60px] z-50',
         'bg-background/85 backdrop-blur-lg border-b border-border/60',
         scrolled && 'shadow-lg shadow-black/20'
       )}
     >
-      <div className="h-full px-4 sm:px-6 lg:px-8 flex items-center gap-2 sm:gap-3 max-w-screen-2xl mx-auto">
-        {/* Mobile menu toggle */}
+      <div className="h-full px-3 sm:px-4 lg:px-6 flex items-center gap-1.5 sm:gap-2 max-w-screen-2xl mx-auto">
+        {/* Mobile menu toggle — only shown on mobile */}
         <Button
           variant="ghost"
           size="icon"
@@ -62,7 +62,7 @@ export function Topbar() {
         </Link>
 
         {/* Primary nav (desktop) */}
-        <nav className="hidden lg:flex items-center gap-1 ml-2 shrink-0">
+        <nav className="hidden lg:flex items-center gap-0.5 shrink-0">
           {NAV.map((item) => (
             <Button
               key={item.key}
@@ -79,14 +79,14 @@ export function Topbar() {
           ))}
         </nav>
 
-        {/* Expanded search bar — takes remaining space */}
+        {/* Search bar — takes remaining space, no extra margins */}
         <button
           onClick={() => setCmdkOpen(true)}
           className={cn(
-            'flex items-center gap-2 h-10 px-4 rounded-full',
+            'flex items-center gap-2 h-9 px-3 rounded-full',
             'bg-muted/50 border border-border/60 hover:border-primary/30 hover:bg-muted',
             'text-muted-foreground hover:text-foreground',
-            'flex-1 max-w-md mx-2 sm:mx-4',
+            'flex-1 min-w-0',
           )}
           aria-label="Search titles"
         >
@@ -98,7 +98,7 @@ export function Topbar() {
           </kbd>
         </button>
 
-        {/* Watchlist */}
+        {/* Action icons — all shown on desktop, only essential ones on mobile */}
         <Button
           variant="ghost"
           size="icon"
@@ -109,7 +109,6 @@ export function Topbar() {
           <Bookmark className="size-5" />
         </Button>
 
-        {/* History */}
         <Button
           variant="ghost"
           size="icon"
@@ -120,22 +119,21 @@ export function Topbar() {
           <History className="size-5" />
         </Button>
 
-        {/* Keyboard shortcuts */}
+        {/* Keyboard + Settings hidden on mobile (accessible via burger menu) */}
         <Button
           variant="ghost"
           size="icon"
-          className="rounded-full hover:bg-white/5 shrink-0 hidden sm:flex"
+          className="rounded-full hover:bg-white/5 shrink-0 hidden lg:flex"
           aria-label="Keyboard shortcuts"
           onClick={() => setShortcutsOpen(true)}
         >
           <Keyboard className="size-5" />
         </Button>
 
-        {/* Settings */}
         <Button
           variant="ghost"
           size="icon"
-          className="rounded-full hover:bg-white/5 shrink-0"
+          className="rounded-full hover:bg-white/5 shrink-0 hidden lg:flex"
           aria-label="Settings"
           onClick={() => setSettingsOpen(true)}
         >
@@ -145,8 +143,8 @@ export function Topbar() {
 
       {/* Mobile nav drawer */}
       {mobileNavOpen && (
-        <div className="lg:hidden absolute top-[68px] inset-x-0 bg-background/95 backdrop-blur-xl border-b border-border animate-fade-in-up">
-          <nav className="p-4 flex flex-col gap-1 max-w-screen-2xl mx-auto">
+        <div className="lg:hidden absolute top-[60px] inset-x-0 bg-background/95 backdrop-blur-xl border-b border-border animate-fade-in-up">
+          <nav className="p-3 flex flex-col gap-1 max-w-screen-2xl mx-auto">
             {NAV.map((item) => (
               <Button
                 key={item.key}
@@ -162,24 +160,7 @@ export function Topbar() {
                 </Link>
               </Button>
             ))}
-            <Button
-              variant="ghost"
-              size="lg"
-              className="justify-start rounded-xl px-4"
-              onClick={() => { setMobileNavOpen(false); setWatchlistOpen(true) }}
-            >
-              <Bookmark className="size-5 mr-3" />
-              Watchlist
-            </Button>
-            <Button
-              variant="ghost"
-              size="lg"
-              className="justify-start rounded-xl px-4"
-              onClick={() => { setMobileNavOpen(false); setHistoryOpen(true) }}
-            >
-              <History className="size-5 mr-3" />
-              History
-            </Button>
+            <div className="h-px bg-border/40 my-1" />
             <Button
               variant="ghost"
               size="lg"
@@ -187,7 +168,7 @@ export function Topbar() {
               onClick={() => { setMobileNavOpen(false); setShortcutsOpen(true) }}
             >
               <Keyboard className="size-5 mr-3" />
-              Shortcuts
+              Keyboard Shortcuts
             </Button>
             <Button
               variant="ghost"

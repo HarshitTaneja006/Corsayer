@@ -8,20 +8,21 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Server, KeyRound, Shield, Sliders, History, Bookmark, Plus, Trash2, CheckCircle2, XCircle, Loader2, ExternalLink, AlertTriangle, Play, ChevronDown } from 'lucide-react'
+import { Server, KeyRound, Shield, Sliders, History, Bookmark, Plus, Trash2, CheckCircle2, XCircle, Loader2, ExternalLink, AlertTriangle, Play, ChevronDown, Database, AlertTriangle as Alert } from 'lucide-react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { DEBRID_PROVIDERS, SCRAPER_TYPES, EMBED_SOURCES } from '@/lib/sources'
 
-type Tab = 'sources' | 'debrid' | 'scrapers' | 'preferences'
+type Tab = 'sources' | 'debrid' | 'scrapers' | 'preferences' | 'data'
 
 const TABS: { key: Tab; label: string; icon: any }[] = [
   { key: 'sources', label: 'Sources', icon: Server },
   { key: 'debrid', label: 'Debrid', icon: KeyRound },
   { key: 'scrapers', label: 'Scrapers', icon: Shield },
   { key: 'preferences', label: 'Preferences', icon: Sliders },
+  { key: 'data', label: 'Data', icon: Database },
 ]
 
 export function SettingsSheet() {
@@ -65,6 +66,7 @@ export function SettingsSheet() {
             {tab === 'debrid' && <DebridTab />}
             {tab === 'scrapers' && <ScrapersTab />}
             {tab === 'preferences' && <PreferencesTab />}
+            {tab === 'data' && <DataTab />}
           </div>
         </div>
       </SheetContent>
@@ -1069,5 +1071,168 @@ function WatchlistItem({ item }: { item: any }) {
         <p className="text-[10px] text-muted-foreground mt-1">Added {new Date(item.addedAt).toLocaleDateString()}</p>
       </div>
     </button>
+  )
+}
+
+// ============= Data Tab =============
+
+function DataTab() {
+  const qc = useQueryClient()
+  const [localStorageData, setLocalStorageData] = useState<Record<string, string>>({})
+
+  // Fetch localStorage on mount
+  useState(() => {
+    const data: Record<string, string> = {}
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)
+      if (key) {
+        const value = localStorage.getItem(key) ?? ''
+        data[key] = value.length > 100 ? value.slice(0, 100) + '...' : value
+      }
+    }
+    setLocalStorageData(data)
+  })
+
+  const refreshData = () => {
+    const data: Record<string, string> = {}
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)
+      if (key) {
+        const value = localStorage.getItem(key) ?? ''
+        data[key] = value.length > 100 ? value.slice(0, 100) + '...' : value
+      }
+    }
+    setLocalStorageData(data)
+  }
+
+  const clearLocalStorage = () => {
+    localStorage.clear()
+    toast.success('Local storage cleared')
+    refreshData()
+    qc.invalidateQueries()
+  }
+
+  const clearWatchlist = async () => {
+    const res = await fetch('/api/watchlist')
+    const data = await res.json()
+    for (const item of data.items || []) {
+      await fetch(`/api/watchlist?mediaType=${item.mediaType}&tmdbId=${item.tmdbId}`, { method: 'DELETE' })
+    }
+    toast.success('Watchlist cleared')
+    qc.invalidateQueries({ queryKey: ['watchlist'] })
+    qc.invalidateQueries({ queryKey: ['home'] })
+  }
+
+  const clearHistory = async () => {
+    await fetch('/api/history', { method: 'DELETE' })
+    toast.success('History cleared')
+    qc.invalidateQueries({ queryKey: ['history'] })
+    qc.invalidateQueries({ queryKey: ['home'] })
+  }
+
+  const clearAllData = async () => {
+    await clearWatchlist()
+    await clearHistory()
+    localStorage.clear()
+    toast.success('All data cleared')
+    refreshData()
+    qc.invalidateQueries()
+  }
+
+  const storageKeys = Object.keys(localStorageData)
+  const storageSize = JSON.stringify(localStorageData).length
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h3 className="text-h4 font-semibold mb-1">Local Data</h3>
+        <p className="text-body-sm text-muted-foreground mb-4">
+          Manage your local storage, watch history, and watchlist data.
+        </p>
+      </div>
+
+      {/* Storage overview */}
+      <div className="p-4 rounded-xl border border-border/60 bg-card/60">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <Database className="size-4 text-primary" />
+            <span className="font-medium text-body-sm">Browser Storage</span>
+          </div>
+          <Badge variant="secondary" className="rounded-full">{storageKeys.length} keys · {storageSize} bytes</Badge>
+        </div>
+        {storageKeys.length > 0 ? (
+          <div className="space-y-1.5 max-h-40 overflow-y-auto">
+            {storageKeys.map(key => (
+              <div key={key} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-muted/30">
+                <span className="text-xs font-mono text-muted-foreground truncate">{key}</span>
+                <span className="text-xs text-muted-foreground/70 truncate max-w-[200px]">{localStorageData[key]}</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground">No local storage data</p>
+        )}
+      </div>
+
+      {/* Clear options */}
+      <div className="space-y-2">
+        <h4 className="text-body font-semibold mb-2">Clear Data</h4>
+
+        <button
+          onClick={clearWatchlist}
+          className="w-full flex items-center justify-between p-3 rounded-xl border border-border/60 bg-card/60 hover:bg-card text-left"
+        >
+          <div className="flex items-center gap-2">
+            <Bookmark className="size-4 text-primary" />
+            <span className="text-body-sm font-medium">Clear Watchlist</span>
+          </div>
+          <Trash2 className="size-4 text-muted-foreground" />
+        </button>
+
+        <button
+          onClick={clearHistory}
+          className="w-full flex items-center justify-between p-3 rounded-xl border border-border/60 bg-card/60 hover:bg-card text-left"
+        >
+          <div className="flex items-center gap-2">
+            <History className="size-4 text-accent" />
+            <span className="text-body-sm font-medium">Clear Watch History</span>
+          </div>
+          <Trash2 className="size-4 text-muted-foreground" />
+        </button>
+
+        <button
+          onClick={clearLocalStorage}
+          className="w-full flex items-center justify-between p-3 rounded-xl border border-border/60 bg-card/60 hover:bg-card text-left"
+        >
+          <div className="flex items-center gap-2">
+            <Database className="size-4 text-muted-foreground" />
+            <span className="text-body-sm font-medium">Clear Browser Storage</span>
+          </div>
+          <Trash2 className="size-4 text-muted-foreground" />
+        </button>
+      </div>
+
+      {/* Nuclear option */}
+      <div className="p-4 rounded-xl border border-destructive/30 bg-destructive/5">
+        <div className="flex items-start gap-3">
+          <Alert className="size-5 text-destructive shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <p className="font-medium text-destructive mb-1">Clear All Data</p>
+            <p className="text-xs text-muted-foreground mb-3">
+              Removes all watchlist items, watch history, browser storage, and cached data. This cannot be undone.
+            </p>
+            <Button
+              size="sm"
+              variant="destructive"
+              className="rounded-full"
+              onClick={clearAllData}
+            >
+              <Trash2 className="size-3.5 mr-1" />
+              Clear Everything
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
   )
 }

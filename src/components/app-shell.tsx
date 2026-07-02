@@ -45,7 +45,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <>
       <LoadingBar />
       <Topbar />
-      <main className="flex-1 pt-[68px] min-h-screen flex flex-col">
+      <main className="flex-1 pt-[60px] min-h-screen flex flex-col">
         {children}
       </main>
       <Footer />
