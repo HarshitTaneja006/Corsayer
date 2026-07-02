@@ -87,6 +87,10 @@ interface UIState {
   setBrowseOpen: (o: boolean) => void
   browseFilters: { type: 'movie' | 'tv'; genre?: number; year?: number; rating?: number; sort: string }
   setBrowseFilters: (f: UIState['browseFilters']) => void
+  /** Person detail modal */
+  personDetail: { id: number } | null
+  openPersonDetail: (id: number) => void
+  closePersonDetail: () => void
 }
 
 export const useUIStore = create<UIState>((set) => ({
@@ -110,4 +114,7 @@ export const useUIStore = create<UIState>((set) => ({
   setBrowseOpen: (o) => set({ browseOpen: o }),
   browseFilters: { type: 'movie', sort: 'popularity.desc' },
   setBrowseFilters: (f) => set({ browseFilters: f }),
+  personDetail: null,
+  openPersonDetail: (id) => set({ personDetail: { id } }),
+  closePersonDetail: () => set({ personDetail: null }),
 }))

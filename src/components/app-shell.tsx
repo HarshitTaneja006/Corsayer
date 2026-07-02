@@ -7,6 +7,7 @@ import { TitleDetailDialog } from '@/components/title-detail-dialog'
 import { PlayerOverlay } from '@/components/player-overlay'
 import { SettingsSheet } from '@/components/settings-sheet'
 import { BrowseModal } from '@/components/browse-modal'
+import { PersonDetailDialog } from '@/components/person-detail-dialog'
 import { useUIStore } from '@/lib/store'
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -25,6 +26,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <PlayerOverlay />
       <SettingsSheet />
       <BrowseModal />
+      <PersonDetailDialog />
     </>
   )
 }

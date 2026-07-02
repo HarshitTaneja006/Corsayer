@@ -231,6 +231,12 @@ export function popularPeople(page = 1) {
   return tmdbFetch<TmdbPage<any>>(`/person/popular`, { query: { page } })
 }
 
+export function personDetail(id: number) {
+  return tmdbFetch<any>(`/person/${id}`, {
+    query: { append_to_response: 'movie_credits,tv_credits,images,external_ids,combined_credits' },
+  })
+}
+
 // ============= Image URL helpers =============
 
 export function imageUrl(path: string | null | undefined, size: 'w92' | 'w154' | 'w185' | 'w342' | 'w500' | 'w780' | 'original' = 'w500'): string {
