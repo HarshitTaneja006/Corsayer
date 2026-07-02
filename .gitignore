@@ -66,5 +66,5 @@ package-lock.json
 
 # AI-platform / session scaffold
 tool-results/
-.agents/
+.agents
 skills-lock.json
