@@ -57,6 +57,8 @@ export async function GET(
     // Build embed sources — merge defaults with user overrides
     const defaultSources = embedSourcesFor(t).map(s => {
       const userOverride = userSources.find(us => us.sourceKey === s.key)
+      // User's sandboxMode override takes precedence, then source default, then 'full'
+      const sandboxMode = (userOverride?.sandboxMode as 'full' | 'minimal' | 'none' | null) ?? s.sandboxMode ?? 'full'
       return {
         key: s.key,
         name: userOverride?.name ?? s.name,
@@ -64,7 +66,7 @@ export async function GET(
         url: s.buildUrl({ mediaType: t, tmdbId: tid, season, episode, imdbId, tvdbId }),
         description: s.description,
         qualities: s.qualities,
-        sandboxMode: s.sandboxMode ?? 'full',
+        sandboxMode,
         enabled: userOverride?.enabled ?? s.defaultEnabled,
       }
     })

@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { HeroBanner, HeroSkeleton } from '@/components/hero-banner'
 import { CarouselRow, type CarouselItem } from '@/components/carousel'
+import { PeopleRow, type PeopleItem } from '@/components/people-row'
 import { TrendingUp, Film, Tv, Star, Flame, ContinueWatchingIcon, Bookmark, Sparkles, Compass } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { ChevronRight, Swords } from 'lucide-react'
@@ -20,6 +21,7 @@ interface HomeData {
   anime: CarouselItem[]
   continueWatching: (CarouselItem & { progress: number; episodeLabel?: string; season?: number; episode?: number })[]
   myList: CarouselItem[]
+  trendingPeople: PeopleItem[]
 }
 
 export default function Home() {
@@ -151,6 +153,11 @@ export default function Home() {
             icon={<Sparkles className="size-5 text-primary" />}
             sectionId="anime"
           />
+        )}
+
+        {/* Trending People */}
+        {data.trendingPeople && data.trendingPeople.length > 0 && (
+          <PeopleRow items={data.trendingPeople} />
         )}
 
         <CarouselRow

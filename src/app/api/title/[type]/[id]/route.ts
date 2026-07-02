@@ -94,10 +94,14 @@ export async function GET(
         airDate: s.air_date,
       }))
 
-      // Fetch episodes for the first season (or the season with most episodes)
+      // Fetch episodes for the requested season (or the first season by default)
       if (seasons.length > 0) {
         try {
-          const first = await seasonDetail(tid, seasons[0].seasonNumber)
+          const seasonQuery = new URL(req.url).searchParams.get('season')
+          const seasonNum = seasonQuery ? parseInt(seasonQuery, 10) : seasons[0].seasonNumber
+          // Validate the season exists, fall back to first
+          const validSeason = seasons.find(s => s.seasonNumber === seasonNum) ?? seasons[0]
+          const first = await seasonDetail(tid, validSeason.seasonNumber)
           episodes = (first.episodes ?? []).map((e: any) => ({
             id: e.id,
             episodeNumber: e.episode_number,

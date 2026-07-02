@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { trending, popularMovies, popularTv, topRatedMovies, topRatedTv, discover, imageUrl, backdropUrl, getTitle, getYear, movieDetail, tvDetail } from '@/lib/tmdb'
+import { trending, popularMovies, popularTv, topRatedMovies, topRatedTv, discover, imageUrl, backdropUrl, getTitle, getYear, movieDetail, tvDetail, popularPeople, profileUrl } from '@/lib/tmdb'
 import { withErrors, ok } from '@/lib/api'
 import { rateLimit, getClientIp } from '@/lib/rate-limit'
 import { getOrCreateUser } from '@/lib/user'
@@ -13,7 +13,7 @@ export const GET = withErrors(async (req: Request) => {
   if (!rl.ok) return NextResponse.json({ error: 'Too many requests' }, { status: 429 })
 
   // Fire all TMDB calls + user data in parallel
-  const [trendingAll, trendingMovies, trendingTv, popMovies, popTv, topMovies, topTv, animeMovies, animeTv, user] = await Promise.all([
+  const [trendingAll, trendingMovies, trendingTv, popMovies, popTv, topMovies, topTv, animeMovies, animeTv, people, user] = await Promise.all([
     trending('all', 'week'),
     trending('movie', 'week'),
     trending('tv', 'week'),
@@ -25,6 +25,8 @@ export const GET = withErrors(async (req: Request) => {
     discover({ mediaType: 'movie', withGenres: [16], withOriginCountry: 'JP', sortBy: 'popularity.desc' }),
     // Anime TV: animation genre (16) + Japanese origin
     discover({ mediaType: 'tv', withGenres: [16], withOriginCountry: 'JP', sortBy: 'popularity.desc' }),
+    // Trending people (actors/directors)
+    popularPeople(1),
     // Get or create the local user (so we have a userId cookie)
     getOrCreateUser(),
   ])
@@ -120,6 +122,20 @@ export const GET = withErrors(async (req: Request) => {
     ...animeTv.results.slice(0, 10).map((m: any) => map(m, 'tv')),
   ].slice(0, 20)
 
+  // Map trending people
+  const trendingPeople = (people?.results ?? []).slice(0, 12).map((p: any) => ({
+    id: p.id,
+    name: p.name,
+    profilePath: profileUrl(p.profile_path, 'w185'),
+    knownFor: (p.known_for ?? []).slice(0, 3).map((k: any) => ({
+      id: k.id,
+      title: getTitle(k),
+      type: k.media_type as 'movie' | 'tv',
+      posterPath: imageUrl(k.poster_path, 'w185'),
+    })),
+    knownForDepartment: p.known_for_department,
+  }))
+
   return ok({
     hero: trendingAll.results.slice(0, 6).map((m: any) => map(m)),
     trending: trendingAll.results.slice(0, 20).map((m: any) => map(m)),
@@ -132,5 +148,6 @@ export const GET = withErrors(async (req: Request) => {
     anime,
     continueWatching,
     myList,
+    trendingPeople,
   })
 })

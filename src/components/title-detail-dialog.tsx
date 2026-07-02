@@ -5,7 +5,7 @@ import { VisuallyHidden } from '@/components/ui/visually-hidden'
 import { useUIStore } from '@/lib/store'
 import { useQuery } from '@tanstack/react-query'
 import Image from 'next/image'
-import { Play, Plus, Check, Star, Clock, Calendar, X } from 'lucide-react'
+import { Play, Plus, Check, Star, Clock, Calendar, X, Film } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -55,6 +55,7 @@ export function TitleDetailDialog() {
   const openTitleDetail = useUIStore(s => s.openTitleDetail)
   const [inList, setInList] = useState(false)
   const [selectedSeason, setSelectedSeason] = useState(1)
+  const [showTrailer, setShowTrailer] = useState(false)
 
   const { data, isLoading, error } = useQuery<TitleDetail>({
     queryKey: ['title', titleDetail?.type, titleDetail?.id],
@@ -204,6 +205,17 @@ export function TitleDetailDialog() {
                     <Play className="size-5 fill-primary-foreground mr-2" />
                     Play Now
                   </Button>
+                  {data.videos && data.videos.length > 0 && (
+                    <Button
+                      size="lg"
+                      variant="secondary"
+                      className="rounded-full h-12 px-6 bg-secondary hover:bg-secondary/80"
+                      onClick={() => setShowTrailer(!showTrailer)}
+                    >
+                      <Film className="size-5 mr-2" />
+                      {showTrailer ? 'Hide Trailer' : 'Watch Trailer'}
+                    </Button>
+                  )}
                   <Button
                     size="lg"
                     variant="secondary"
@@ -226,6 +238,19 @@ export function TitleDetailDialog() {
                     </Button>
                   )}
                 </div>
+
+                {/* Trailer player */}
+                {showTrailer && data.videos && data.videos.length > 0 && (
+                  <div className="relative aspect-video rounded-2xl overflow-hidden bg-black animate-fade-in-up">
+                    <iframe
+                      src={`https://www.youtube.com/embed/${data.videos[0].key}?autoplay=1&rel=0&modestbranding=1`}
+                      title={data.videos[0].name}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                      className="w-full h-full"
+                    />
+                  </div>
+                )}
 
                 {/* Genres */}
                 {data.genres.length > 0 && (

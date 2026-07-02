@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Server, KeyRound, Shield, Sliders, History, Bookmark, Plus, Trash2, CheckCircle2, XCircle, Loader2, ExternalLink, AlertTriangle, Play } from 'lucide-react'
+import { Server, KeyRound, Shield, Sliders, History, Bookmark, Plus, Trash2, CheckCircle2, XCircle, Loader2, ExternalLink, AlertTriangle, Play, ChevronDown } from 'lucide-react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -126,9 +126,17 @@ function SourcesTab() {
 function SourceRow({ source }: { source: any }) {
   const qc = useQueryClient()
   const [enabled, setEnabled] = useState(source.userOverride?.enabled ?? source.defaultEnabled)
+  const [expanded, setExpanded] = useState(false)
+  // Effective sandbox mode: user override ?? source default
+  const [sandboxMode, setSandboxMode] = useState<'full' | 'minimal' | 'none'>(
+    (source.userOverride?.sandboxMode as 'full' | 'minimal' | 'none') ??
+    source.sandboxMode ??
+    source.defaultSandboxMode ??
+    'full'
+  )
 
-  const update = useMutation({
-    mutationFn: async () => {
+  const saveSource = useMutation({
+    mutationFn: async (patch: any) => {
       const res = await fetch('/api/sources', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -136,36 +144,97 @@ function SourceRow({ source }: { source: any }) {
           sourceKey: source.key,
           name: source.name,
           urlTemplate: source.userOverride?.urlTemplate || EMBED_SOURCES.find(s => s.key === source.key)!.buildUrl({ mediaType: 'movie', tmdbId: 1 }),
-          enabled: !enabled,
+          enabled: patch.enabled ?? enabled,
+          sandboxMode: patch.sandboxMode ?? sandboxMode,
           supportsMovie: source.supportsMovie,
           supportsTv: source.supportsTv,
         }),
       })
       if (!res.ok) throw new Error()
     },
-    onSuccess: () => {
-      setEnabled(!enabled)
-      toast.success(`${source.name} ${!enabled ? 'enabled' : 'disabled'}`)
+    onSuccess: (_data, vars) => {
+      if (vars.enabled !== undefined) {
+        setEnabled(vars.enabled)
+        toast.success(`${source.name} ${vars.enabled ? 'enabled' : 'disabled'}`)
+      }
+      if (vars.sandboxMode !== undefined) {
+        setSandboxMode(vars.sandboxMode)
+        toast.success(`${source.name} sandbox: ${vars.sandboxMode}`)
+      }
       qc.invalidateQueries({ queryKey: ['sources'] })
     },
     onError: () => toast.error('Failed to update'),
   })
 
+  const sandboxLabel = {
+    full: 'Full (most secure)',
+    minimal: 'Minimal (scripts only)',
+    none: 'None (most compatible)',
+  }[sandboxMode]
+
+  const sandboxColor = {
+    full: 'text-emerald-500',
+    minimal: 'text-amber-500',
+    none: 'text-muted-foreground',
+  }[sandboxMode]
+
   return (
     <div className="p-4 rounded-xl border border-border/60 bg-card/60">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex-1 min-w-0">
+        <button
+          className="flex-1 min-w-0 text-left"
+          onClick={() => setExpanded(!expanded)}
+        >
           <div className="flex items-center gap-2 mb-1">
             <Server className="size-4 text-muted-foreground" />
             <span className="font-medium">{source.name}</span>
             {source.qualities?.map((q: string) => (
               <Badge key={q} variant="secondary" className="text-[10px] py-0 h-4">{q}</Badge>
             ))}
+            <ChevronDown className={cn('size-3.5 text-muted-foreground transition-transform ml-auto', expanded && 'rotate-180')} />
           </div>
           <p className="text-xs text-muted-foreground line-clamp-1">{source.description}</p>
-        </div>
-        <Switch checked={enabled} onCheckedChange={() => update.mutate()} disabled={update.isPending} />
+        </button>
+        <Switch
+          checked={enabled}
+          onCheckedChange={(v) => saveSource.mutate({ enabled: v })}
+          disabled={saveSource.isPending}
+        />
       </div>
+      {expanded && (
+        <div className="mt-4 pt-4 border-t border-border/40 space-y-3 animate-fade-in-up">
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <Label className="text-xs flex items-center gap-1.5">
+                <Shield className="size-3" />
+                Sandbox Mode
+              </Label>
+              <span className={cn('text-[10px] font-medium', sandboxColor)}>{sandboxLabel}</span>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(['full', 'minimal', 'none'] as const).map(mode => (
+                <button
+                  key={mode}
+                  onClick={() => saveSource.mutate({ sandboxMode: mode })}
+                  className={cn(
+                    'px-2 py-1.5 rounded-lg text-xs font-medium transition-all border',
+                    sandboxMode === mode
+                      ? 'bg-primary/10 border-primary/40 text-primary'
+                      : 'bg-background border-border text-muted-foreground hover:text-foreground hover:border-primary/30'
+                  )}
+                >
+                  {mode === 'full' ? 'Full' : mode === 'minimal' ? 'Minimal' : 'None'}
+                </button>
+              ))}
+            </div>
+            <p className="text-[10px] text-muted-foreground/70 mt-2 leading-relaxed">
+              {sandboxMode === 'full' && 'Most secure. Some providers (VidLink, VidSrc) detect sandbox and block playback.'}
+              {sandboxMode === 'minimal' && 'Scripts + presentation only. Works with most providers.'}
+              {sandboxMode === 'none' && 'No sandbox. Maximum compatibility but least secure. Recommended for pirate embeds.'}
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -736,8 +736,19 @@ function SeasonEpisodePicker({
     staleTime: 5 * 60_000,
   })
 
+  // Fetch episodes for the currently selected season (separate query for reactivity)
+  const { data: seasonData } = useQuery<any>({
+    queryKey: ['season', tvId, currentSeason],
+    queryFn: async () => {
+      const res = await fetch(`/api/title/tv/${tvId}?season=${currentSeason}`)
+      if (!res.ok) throw new Error()
+      return res.json()
+    },
+    staleTime: 5 * 60_000,
+  })
+
   const seasons = data?.seasons ?? []
-  const episodes = data?.episodes ?? []
+  const episodes = seasonData?.episodes ?? []
 
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
@@ -745,48 +756,88 @@ function SeasonEpisodePicker({
         <Button variant="ghost" size="sm" className="rounded-full hover:bg-white/5 gap-2">
           <ListVideo className="size-4" />
           S{currentSeason}·E{currentEpisode}
-          <ChevronDown className="size-3" />
+          <ChevronDown className={cn('size-3 transition-transform', open && 'rotate-180')} />
         </Button>
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <div className="absolute top-[60px] right-4 sm:right-6 z-50 w-80 max-w-[calc(100vw-2rem)] bg-popover border border-border rounded-xl shadow-2xl p-3 max-h-[60vh] overflow-y-auto">
-          <div className="mb-3">
+        <div className="absolute top-[60px] right-4 sm:right-6 z-50 w-96 max-w-[calc(100vw-2rem)] bg-popover border border-border rounded-xl shadow-2xl overflow-hidden">
+          {/* Season selector */}
+          <div className="p-3 border-b border-border/60">
             <p className="text-overline text-muted-foreground mb-2">Season</p>
-            <div className="flex flex-wrap gap-1">
+            <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
               {seasons.map((s: any) => (
-                <Button
+                <button
                   key={s.seasonNumber}
-                  size="sm"
-                  variant={currentSeason === s.seasonNumber ? 'default' : 'outline'}
-                  className={cn('h-7 px-2 text-xs rounded-md', currentSeason === s.seasonNumber && 'bg-primary text-primary-foreground')}
+                  className={cn(
+                    'px-2.5 py-1 text-xs font-medium rounded-md transition-all',
+                    currentSeason === s.seasonNumber
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-background border border-border text-muted-foreground hover:text-foreground hover:border-primary/30'
+                  )}
                   onClick={() => onSeasonChange(s.seasonNumber)}
                 >
                   {s.seasonNumber}
-                </Button>
+                </button>
               ))}
             </div>
           </div>
-          <div>
-            <p className="text-overline text-muted-foreground mb-2">Episode</p>
-            <div className="grid grid-cols-5 gap-1">
-              {Array.from({ length: Math.max(episodes.length, 20) }).map((_, i) => {
-                const ep = i + 1
-                return (
-                  <Button
-                    key={ep}
-                    size="sm"
-                    variant={currentEpisode === ep ? 'default' : 'outline'}
-                    className={cn('h-8 text-xs rounded-md', currentEpisode === ep && 'bg-primary text-primary-foreground')}
-                    onClick={() => {
-                      onEpisodeChange(ep)
-                      setOpen(false)
-                    }}
-                  >
-                    {ep}
-                  </Button>
-                )
-              })}
-            </div>
+          {/* Episode list with stills + titles */}
+          <div className="max-h-[50vh] overflow-y-auto">
+            {episodes.length === 0 ? (
+              <div className="p-6 text-center text-muted-foreground text-sm">
+                <Loader2 className="size-5 animate-spin mx-auto mb-2" />
+                Loading episodes…
+              </div>
+            ) : (
+              episodes.map((ep: any) => (
+                <button
+                  key={ep.id}
+                  onClick={() => {
+                    onEpisodeChange(ep.episodeNumber)
+                    setOpen(false)
+                  }}
+                  className={cn(
+                    'w-full flex items-center gap-3 p-2.5 text-left transition-colors border-b border-border/40 last:border-0',
+                    currentEpisode === ep.episodeNumber
+                      ? 'bg-primary/10'
+                      : 'hover:bg-muted/60'
+                  )}
+                >
+                  {/* Episode still thumbnail */}
+                  <div className="relative w-20 h-12 rounded-md overflow-hidden bg-muted shrink-0">
+                    {ep.stillPath ? (
+                      <img
+                        src={ep.stillPath}
+                        alt={ep.name}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-[10px] text-muted-foreground">
+                        E{ep.episodeNumber}
+                      </div>
+                    )}
+                    {currentEpisode === ep.episodeNumber && (
+                      <div className="absolute inset-0 bg-primary/20 flex items-center justify-center">
+                        <Play className="size-4 text-primary fill-primary" />
+                      </div>
+                    )}
+                  </div>
+                  {/* Episode info */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <span className="text-xs font-bold text-primary shrink-0">E{ep.episodeNumber}</span>
+                      <span className="text-xs font-medium truncate">{ep.name}</span>
+                    </div>
+                    {ep.overview && (
+                      <p className="text-[10px] text-muted-foreground line-clamp-1">{ep.overview}</p>
+                    )}
+                    {ep.airDate && (
+                      <p className="text-[9px] text-muted-foreground/60 mt-0.5">{ep.airDate}</p>
+                    )}
+                  </div>
+                </button>
+              ))
+            )}
           </div>
         </div>
       </CollapsibleContent>

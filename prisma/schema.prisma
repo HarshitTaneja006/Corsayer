@@ -112,6 +112,8 @@ model SourceConfig {
   supportsTv  Boolean  @default(true)
   /// Whether this source supports movies
   supportsMovie Boolean @default(true)
+  /// Sandbox mode override: 'full' | 'minimal' | 'none' | null (use source default)
+  sandboxMode String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

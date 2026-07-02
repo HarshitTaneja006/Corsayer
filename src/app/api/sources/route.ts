@@ -16,6 +16,7 @@ const BodySchema = z.object({
   priority: z.number().int().min(0).max(1000).default(100),
   supportsTv: z.boolean().default(true),
   supportsMovie: z.boolean().default(true),
+  sandboxMode: z.enum(['full', 'minimal', 'none']).nullable().optional(),
 })
 
 export const GET = withErrors(async (req: Request) => {
@@ -26,17 +27,23 @@ export const GET = withErrors(async (req: Request) => {
   const user = await getOrCreateUser()
   const custom = await db.sourceConfig.findMany({ where: { userId: user.id } })
   return ok({
-    defaults: EMBED_SOURCES.map(s => ({
-      key: s.key,
-      name: s.name,
-      tier: s.tier,
-      description: s.description,
-      supportsMovie: s.supportsMovie,
-      supportsTv: s.supportsTv,
-      qualities: s.qualities,
-      defaultEnabled: s.defaultEnabled,
-      userOverride: custom.find(c => c.sourceKey === s.key) ?? null,
-    })),
+    defaults: EMBED_SOURCES.map(s => {
+      const userOverride = custom.find(c => c.sourceKey === s.key) ?? null
+      return {
+        key: s.key,
+        name: s.name,
+        tier: s.tier,
+        description: s.description,
+        supportsMovie: s.supportsMovie,
+        supportsTv: s.supportsTv,
+        qualities: s.qualities,
+        defaultEnabled: s.defaultEnabled,
+        defaultSandboxMode: s.sandboxMode ?? 'full',
+        // Effective sandbox mode = user override ?? source default
+        sandboxMode: (userOverride?.sandboxMode as 'full' | 'minimal' | 'none' | null) ?? s.sandboxMode ?? 'full',
+        userOverride,
+      }
+    }),
     custom: custom.filter(c => !EMBED_SOURCES.find(s => s.key === c.sourceKey) || c.sourceKey === 'custom'),
   })
 })
