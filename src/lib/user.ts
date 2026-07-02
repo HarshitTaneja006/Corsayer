@@ -17,7 +17,7 @@ import { db } from '@/lib/db'
 import { cookies } from 'next/headers'
 
 const COOKIE_NAME = 'corsayer_uid'
-const DEFAULT_PROFILE_NAME = 'Captain'
+const DEFAULT_PROFILE_NAME = 'Viewer'
 /** Fixed ID for the anonymous operator — avoids race conditions on first load */
 const DEFAULT_USER_ID = 'corsayer-default-operator'
 

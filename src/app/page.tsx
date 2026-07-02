@@ -223,15 +223,15 @@ export default function Home() {
             <div className="relative max-w-2xl">
               <div className="inline-flex items-center gap-2 mb-3 px-3 py-1 rounded-full bg-primary/10 border border-primary/20">
                 <Swords className="size-3.5 text-primary" />
-                <span className="text-caption text-primary font-semibold">PRIVATEER&apos;S ARMORY</span>
+                <span className="text-caption text-primary font-semibold">EXTEND YOUR SETUP</span>
               </div>
               <h2 className="text-h2 font-semibold tracking-tight mb-3">
-                Bring your own <span className="text-gradient-gold">debrid</span>
+                Connect your <span className="text-gradient-gold">cloud storage</span>
               </h2>
               <p className="text-body-lg text-muted-foreground mb-6 leading-relaxed">
-                Add your Real-Debrid, Premiumize, or AllDebrid API key for instant high-speed
-                playback of cached torrents. Pair with a self-hosted Jackett or Prowlarr
-                scraper to surface every available stream.
+                Link your Real-Debrid, Premiumize, or AllDebrid account for high-speed
+                playback from your cloud storage. Pair with a self-hosted Jackett or Prowlarr
+                instance to index your media library.
               </p>
               <Button
                 size="lg"

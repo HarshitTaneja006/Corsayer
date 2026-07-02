@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Compass, Film, Tv, Search, Settings, Menu, X, Skull, Bookmark, History } from 'lucide-react'
+import { Compass, Film, Tv, Search, Settings, Menu, X, Bookmark, History } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useUIStore } from '@/lib/store'
 import { useState, useEffect } from 'react'
@@ -53,7 +53,7 @@ export function Topbar() {
         {/* Logo */}
         <Link href="/" className="flex items-center gap-2 group shrink-0">
           <span className="relative flex size-9 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-accent shadow-gold">
-            <Skull className="size-5 text-primary-foreground" strokeWidth={2.2} />
+            <Compass className="size-5 text-primary-foreground" strokeWidth={2.2} />
           </span>
           <span className="font-display text-h4 font-semibold tracking-tight hidden sm:inline">
             <span className="text-gradient-gold">Corsayer</span>

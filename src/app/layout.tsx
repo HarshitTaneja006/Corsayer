@@ -18,24 +18,24 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Corsayer — Pirate Streaming, Liberated",
-  description: "Corsayer is a self-hosted streaming aggregator that liberates movies and TV from siloed services. Multi-server playback, debrid integration, and immortal self-hosted scrapers.",
-  keywords: ["Corsayer", "streaming", "debrid", "real-debrid", "tmdb", "vidlink", "apiplayer"],
+  title: "Corsayer — Self-Hosted Media Center",
+  description: "Corsayer is an open-source, self-hosted media center and discovery platform. Browse movies and TV shows with TMDB metadata, manage your watchlist, and connect your own streaming sources for a unified viewing experience.",
+  keywords: ["Corsayer", "media center", "self-hosted", "streaming dashboard", "TMDB", "open source", "watch tracker", "media discovery"],
   authors: [{ name: "Corsayer" }],
   applicationName: "Corsayer",
   icons: {
     icon: "/logo.svg",
   },
   openGraph: {
-    title: "Corsayer — Pirate Streaming, Liberated",
-    description: "Multi-server streaming with debrid integration and immortal self-hosted scrapers.",
+    title: "Corsayer — Self-Hosted Media Center",
+    description: "An open-source media center for discovering, tracking, and watching movies and TV shows.",
     siteName: "Corsayer",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
     title: "Corsayer",
-    description: "Pirate streaming, liberated.",
+    description: "Self-hosted media center & discovery platform.",
   },
 };
 

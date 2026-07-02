@@ -100,7 +100,7 @@ export function CarouselRow({ title, items, loading, icon, variant = 'default', 
 export function PosterGrid({
   items,
   loading,
-  emptyMessage = 'Nothing found here yet, captain.',
+  emptyMessage = 'No results found.',
   className,
 }: {
   items: CarouselItem[]

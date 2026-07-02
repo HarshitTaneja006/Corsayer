@@ -1,13 +1,12 @@
 'use client'
 
-import { Skull, Github, Shield, Heart, ArrowUp, Bookmark, History, Sparkles } from 'lucide-react'
+import { Compass, Github, Shield, Heart, ArrowUp, Bookmark, History, Sparkles } from 'lucide-react'
 import { FooterLinks } from '@/components/footer-links'
 import { useQuery } from '@tanstack/react-query'
 import { useState, useEffect } from 'react'
 import { cn } from '@/lib/utils'
 
 export function Footer() {
-  // Fetch watchlist + history counts for the stats display
   const { data: watchlistData } = useQuery<{ items: any[] }>({
     queryKey: ['watchlist'],
     queryFn: async () => {
@@ -37,14 +36,13 @@ export function Footer() {
           <div className="col-span-2 md:col-span-1">
             <div className="flex items-center gap-2 mb-3">
               <span className="flex size-7 items-center justify-center rounded-md bg-gradient-to-br from-primary to-accent">
-                <Skull className="size-4 text-primary-foreground" />
+                <Compass className="size-4 text-primary-foreground" />
               </span>
               <span className="font-display font-semibold text-gradient-gold">Corsayer</span>
             </div>
             <p className="text-body-sm text-muted-foreground leading-relaxed mb-3">
-              Pirate streaming, liberated. Multi-server playback, debrid integration, and immortal self-hosted scrapers.
+              An open-source, self-hosted media center for discovering, tracking, and watching movies and TV shows.
             </p>
-            {/* Quick stats */}
             <div className="flex items-center gap-3 text-xs">
               <span className="flex items-center gap-1 text-muted-foreground">
                 <Bookmark className="size-3 text-primary" />
@@ -71,20 +69,18 @@ export function Footer() {
           <div>
             <h4 className="text-overline text-muted-foreground mb-3">Sources</h4>
             <ul className="space-y-2 text-body-sm">
-              <FooterLinks settings label="VidLink.pro" />
-              <FooterLinks settings label="ApiPlayer.ru" />
-              <FooterLinks settings label="WFS.lol" />
-              <FooterLinks settings label="Debrid Providers" />
+              <FooterLinks settings label="Streaming Sources" />
+              <FooterLinks settings label="Cloud Storage" />
               <FooterLinks settings label="Scraper Endpoints" />
             </ul>
           </div>
 
           <div>
-            <h4 className="text-overline text-muted-foreground mb-3">Legal</h4>
+            <h4 className="text-overline text-muted-foreground mb-3">About</h4>
             <ul className="space-y-2 text-body-sm">
               <li className="flex items-start gap-2 text-muted-foreground">
                 <Shield className="size-3.5 mt-0.5 shrink-0 text-accent" />
-                <span>Corsayer does not host content. It aggregates publicly-available embeds and user-configured debrid endpoints.</span>
+                <span>Corsayer does not host or stream any content. It is a frontend dashboard that connects to user-configured sources. Users are responsible for ensuring they have the right to access any content they stream.</span>
               </li>
               <li className="flex items-center gap-2 text-muted-foreground">
                 <Github className="size-3.5" />
@@ -100,21 +96,19 @@ export function Footer() {
 
         <div className="mt-8 pt-6 border-t border-border/40 flex flex-col sm:flex-row items-center justify-between gap-3">
           <p className="text-caption text-muted-foreground">
-            © {new Date().getFullYear()} Corsayer. For educational use only.
+            © {new Date().getFullYear()} Corsayer. Open-source under the MIT License.
           </p>
           <p className="text-caption text-muted-foreground flex items-center gap-1.5">
-            Built with <Heart className="size-3 text-destructive fill-destructive" /> by privateers
+            Built with <Heart className="size-3 text-destructive fill-destructive" /> by the open-source community
           </p>
         </div>
       </div>
 
-      {/* Back to top button */}
       <BackToTop />
     </footer>
   )
 }
 
-/** Floating "back to top" button that appears when scrolled down */
 function BackToTop() {
   const [visible, setVisible] = useState(false)
 

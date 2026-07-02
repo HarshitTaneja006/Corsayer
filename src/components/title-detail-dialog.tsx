@@ -582,7 +582,7 @@ export function TitleDetailDialog() {
                       ))}
                     </div>
                     <p className="text-xs text-muted-foreground mt-2">
-                      Or use Corsayer&apos;s embed sources and debrid integration for free playback.
+                      Or watch through your configured streaming sources in Corsayer.
                     </p>
                   </div>
                 )}

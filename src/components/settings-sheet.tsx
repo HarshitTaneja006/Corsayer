@@ -93,7 +93,7 @@ function SourcesTab() {
       <div>
         <h3 className="text-h4 font-semibold mb-1">Embed Sources</h3>
         <p className="text-body-sm text-muted-foreground mb-4">
-          Public pirate-streaming embeds. These shift frequently; toggle them on/off based on what works for you.
+          Public streaming embeds. Toggle them on/off based on what works for you.
         </p>
         <div className="space-y-2">
           {data?.defaults?.map((s: any) => (
@@ -227,7 +227,7 @@ function SourceRow({ source }: { source: any }) {
             <p className="text-[10px] text-muted-foreground/70 mt-2 leading-relaxed">
               {sandboxMode === 'full' && 'Most secure. Some providers (VidLink, VidSrc) detect sandbox and block playback.'}
               {sandboxMode === 'minimal' && 'Scripts + presentation only. Works with most providers.'}
-              {sandboxMode === 'none' && 'No sandbox. Maximum compatibility but least secure. Recommended for pirate embeds.'}
+              {sandboxMode === 'none' && 'No sandbox. Maximum compatibility for embed providers that require it.'}
             </p>
           </div>
         </div>
@@ -333,7 +333,7 @@ function DebridTab() {
       <div>
         <h3 className="text-h4 font-semibold mb-1">Debrid Providers</h3>
         <p className="text-body-sm text-muted-foreground mb-4">
-          Debrid services cache torrents as high-speed HTTP streams. Add your API key for instant playback of cached titles.
+          Cloud storage services provide high-speed HTTP streaming from your personal storage. Add your API key to stream your media library.
         </p>
       </div>
 
@@ -549,9 +549,9 @@ function ScrapersTab() {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-h4 font-semibold mb-1">Immortal Scrapers</h3>
+        <h3 className="text-h4 font-semibold mb-1">Scraper Endpoints</h3>
         <p className="text-body-sm text-muted-foreground mb-4">
-          Self-hosted scraping engines. These run on your own server (VPS, Vercel, or Render) and return direct stream URLs or torrent magnets — bypassing commercial middlemen entirely.
+          Self-hosted indexing services. These run on your own server and help organize your media library by connecting to your existing indexers.
         </p>
       </div>
 
@@ -813,7 +813,7 @@ function PrefRow({ label, desc, children }: { label: string; desc: string; child
 }
 
 function ProfileNameInput({ initial }: { initial?: string }) {
-  const [name, setName] = useState(initial ?? 'Captain')
+  const [name, setName] = useState(initial ?? 'Viewer')
   const qc = useQueryClient()
   const save = useMutation({
     mutationFn: async () => {

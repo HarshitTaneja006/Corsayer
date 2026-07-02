@@ -1,5 +1,5 @@
 /**
- * Streaming source registry — the "pirate" multi-server selector.
+ * Streaming source registry — multi-server selector for the player.
  *
  * Sources are categorized into three tiers:
  *
@@ -59,7 +59,7 @@ export interface SourceParams {
 }
 
 /**
- * Default embed providers. These are publicly-known pirate streaming embed
+ * Default embed providers. These are publicly-known streaming embed
  * endpoints. They shift frequently; users can override/add via settings.
  */
 export const EMBED_SOURCES: EmbedSource[] = [
@@ -327,7 +327,7 @@ export const IFRAME_SANDBOX = 'allow-scripts allow-same-origin allow-presentatio
 
 /**
  * Minimal sandbox: only allow-scripts + allow-presentation.
- * This is the mode that works with most pirate embed providers (VidLink, VidSrc, etc.)
+ * This is the mode that works with most embed providers (VidLink, VidSrc, etc.)
  * which detect `allow-same-origin` and block playback.
  * Still prevents top-navigation, form submission, etc.
  */
