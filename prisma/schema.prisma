@@ -1,0 +1,212 @@
+// Corsayer Prisma Schema
+// Pirate streaming platform with debrid integration, multi-source aggregation,
+// and encrypted credential storage.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// A local user profile. We do not implement full auth in v1; instead we have
+/// a single local user (the operator) plus optional multi-profile support.
+model User {
+  id        String   @id @default(cuid())
+  /// Local profile name (e.g. "Captain", "Quartermaster")
+  name      String
+  /// Optional avatar URL (TMDB image path or external)
+  avatarUrl String?
+  /// Whether this is the active profile
+  isActive  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  watchHistory  WatchHistory[]
+  watchlist     WatchlistItem[]
+  settings      UserSettings?
+  debridConfigs DebridConfig[]
+  sourceConfigs SourceConfig[]
+  scraperEndpoints ScraperEndpoint[]
+}
+
+/// Per-user settings (one row per user)
+model UserSettings {
+  id                 String   @id @default(cuid())
+  userId             String   @unique
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// Preferred streaming source key: "vidlink" | "apiplayer" | "wfs" | "debrid" | "scraper"
+  preferredSource    String   @default("vidlink")
+  /// Auto-play next episode
+  autoNext           Boolean  @default(true)
+  /// Default video quality: "auto" | "360" | "480" | "720" | "1080" | "4k"
+  defaultQuality     String   @default("auto")
+  /// Theme: "dark" | "light" | "system"
+  theme              String   @default("dark")
+  /// Preferred debrid provider key when multiple are configured
+  preferredDebrid    String?
+  /// Region for TMDB content (e.g. "US", "IN", "GB")
+  region             String   @default("US")
+  /// Whether to show NSFW content
+  showAdult          Boolean  @default(false)
+  /// Volume 0-100
+  volume             Int      @default(80)
+  /// Playback speed
+  playbackSpeed      Float    @default(1.0)
+  /// Whether to skip intros
+  skipIntro          Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Encrypted debrid provider credentials.
+/// The apiKey field is AES-256-GCM encrypted using a server-side master key.
+model DebridConfig {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// Provider: "realdebrid" | "premiumize" | "alldebrid" | "debridlink" | "putio"
+  provider     String
+  /// Encrypted API key (base64: iv + ciphertext + tag)
+  apiKeyEnc    String
+  /// Optional encrypted refresh token (for OAuth providers)
+  refreshTokenEnc String?
+  /// Whether this config is currently enabled
+  enabled      Boolean  @default(true)
+  /// Last validation status: "valid" | "invalid" | "unknown"
+  lastStatus   String   @default("unknown")
+  /// Last validation timestamp
+  lastChecked  DateTime?
+  /// Display label (e.g. "My Real-Debrid")
+  label        String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, provider])
+  @@index([userId])
+}
+
+/// Streaming source configuration (apiplayer, vidlink, wfs, custom)
+model SourceConfig {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// Source key: "vidlink" | "apiplayer" | "wfs" | "custom"
+  sourceKey   String
+  /// Display name
+  name        String
+  /// Base URL template, e.g. "https://vidlink.pro/movie/{tmdb_id}"
+  urlTemplate String
+  /// Whether this source is enabled
+  enabled     Boolean  @default(true)
+  /// Priority (lower = higher priority)
+  priority    Int      @default(100)
+  /// Whether this source supports TV shows
+  supportsTv  Boolean  @default(true)
+  /// Whether this source supports movies
+  supportsMovie Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, sourceKey])
+  @@index([userId])
+}
+
+/// Self-hosted scraper endpoints (the "immortal" open-source engines)
+model ScraperEndpoint {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// Endpoint name (e.g. "VidSrc-Bypass", "Movie-Scraper")
+  name        String
+  /// Base URL of the self-hosted scraper service
+  baseUrl     String
+  /// API key if the scraper requires auth
+  apiKeyEnc   String?
+  /// Scraper type: "vidsrc-bypass" | "movie-scraper" | "jackett" | "prowlarr" | "custom"
+  type        String
+  /// Whether enabled
+  enabled     Boolean  @default(true)
+  /// Priority
+  priority    Int      @default(100)
+  /// Extra config JSON (e.g. jackett API key, indexer list)
+  configJson  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+/// Watch history (continue watching)
+model WatchHistory {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// "movie" | "tv"
+  mediaType   String
+  /// TMDB ID
+  tmdbId      Int
+  /// For TV: season number
+  season      Int?
+  /// For TV: episode number
+  episode     Int?
+  /// Position in seconds
+  position    Int      @default(0)
+  /// Total duration in seconds
+  duration    Int      @default(0)
+  /// Whether finished
+  finished    Boolean  @default(false)
+  /// Which source was used
+  sourceUsed  String?
+  /// Last watched timestamp
+  watchedAt   DateTime @default(now())
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, mediaType, tmdbId, season, episode])
+  @@index([userId, mediaType])
+  @@index([userId, watchedAt])
+}
+
+/// Watchlist (My List)
+model WatchlistItem {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  mediaType   String
+  tmdbId      Int
+  addedAt     DateTime @default(now())
+
+  @@unique([userId, mediaType, tmdbId])
+  @@index([userId])
+}
+
+/// Cached TMDB responses (rate-limit protection + performance)
+model TmdbCache {
+  id          String   @id @default(cuid())
+  /// Cache key (e.g. "movie:550", "trending:movie:week")
+  cacheKey    String   @unique
+  /// Response body JSON
+  body        String
+  /// ETag for revalidation
+  etag        String?
+  /// When fetched
+  fetchedAt   DateTime @default(now())
+  /// When it expires
+  expiresAt   DateTime
+
+  @@index([expiresAt])
+}

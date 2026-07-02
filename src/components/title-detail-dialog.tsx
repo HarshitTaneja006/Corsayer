@@ -1,0 +1,450 @@
+'use client'
+
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { VisuallyHidden } from '@/components/ui/visually-hidden'
+import { useUIStore } from '@/lib/store'
+import { useQuery } from '@tanstack/react-query'
+import Image from 'next/image'
+import { Play, Plus, Check, Star, Clock, Calendar, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { PosterCard } from '@/components/poster-card'
+import { useState } from 'react'
+import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
+
+interface TitleDetail {
+  id: number
+  type: 'movie' | 'tv'
+  title: string
+  originalTitle?: string
+  tagline?: string
+  overview: string
+  posterPath: string | null
+  backdropPath: string | null
+  year: string
+  releaseDate?: string
+  runtime?: number
+  voteAverage: number
+  voteCount: number
+  genres: { id: number; name: string }[]
+  status?: string
+  numberOfSeasons?: number
+  numberOfEpisodes?: number
+  seasons?: any[]
+  episodes?: any[]
+  budget?: number
+  revenue?: number
+  imdbId?: string
+  tvdbId?: string
+  cast: any[]
+  recommendations: any[]
+  similar: any[]
+  videos: any[]
+  images: { backdrops: string[]; posters: string[] }
+  watchProviders: any[]
+  homepage?: string
+  productionCompanies: any[]
+}
+
+export function TitleDetailDialog() {
+  const titleDetail = useUIStore(s => s.titleDetail)
+  const closeTitleDetail = useUIStore(s => s.closeTitleDetail)
+  const openPlayer = useUIStore(s => s.openPlayer)
+  const openTitleDetail = useUIStore(s => s.openTitleDetail)
+  const [inList, setInList] = useState(false)
+  const [selectedSeason, setSelectedSeason] = useState(1)
+
+  const { data, isLoading, error } = useQuery<TitleDetail>({
+    queryKey: ['title', titleDetail?.type, titleDetail?.id],
+    queryFn: async () => {
+      const res = await fetch(`/api/title/${titleDetail!.type}/${titleDetail!.id}`)
+      if (!res.ok) throw new Error('Failed to load')
+      return res.json()
+    },
+    enabled: !!titleDetail,
+    staleTime: 10 * 60_000,
+  })
+
+  const toggleList = async () => {
+    if (!data) return
+    try {
+      const res = await fetch('/api/watchlist', {
+        method: inList ? 'DELETE' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mediaType: data.type, tmdbId: data.id }),
+      })
+      if (res.ok) {
+        setInList(!inList)
+        toast.success(inList ? 'Removed from watchlist' : 'Added to watchlist')
+      }
+    } catch {
+      toast.error('Failed')
+    }
+  }
+
+  const handleOpenChange = (open: boolean) => {
+    if (!open) closeTitleDetail()
+  }
+
+  return (
+    <Dialog open={!!titleDetail} onOpenChange={handleOpenChange}>
+      <DialogContent className="max-w-5xl w-[95vw] h-[90vh] p-0 gap-0 overflow-hidden bg-card border-border rounded-3xl">
+        <DialogTitle className="sr-only">
+          {data?.title ?? 'Title details'}
+        </DialogTitle>
+        <ScrollArea className="h-full">
+          {isLoading && <DetailSkeleton />}
+          {error && (
+            <div className="p-12 text-center">
+              <p className="text-muted-foreground">Failed to load title details.</p>
+            </div>
+          )}
+          {data && (
+            <div className="relative">
+              {/* Backdrop hero */}
+              <div className="relative h-[40vh] min-h-[280px] w-full overflow-hidden">
+                {data.backdropPath ? (
+                  <Image
+                    src={data.backdropPath}
+                    alt={data.title}
+                    fill
+                    priority
+                    sizes="100vw"
+                    className="object-cover"
+                    unoptimized
+                  />
+                ) : (
+                  <div className="absolute inset-0 bg-gradient-to-br from-card to-muted" />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-card via-card/70 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-r from-card/80 via-transparent to-transparent" />
+
+                {/* Close button */}
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="absolute top-4 right-4 rounded-full bg-black/50 backdrop-blur-md hover:bg-black/80 text-white"
+                  onClick={closeTitleDetail}
+                >
+                  <X className="size-5" />
+                </Button>
+
+                {/* Title + poster overlap */}
+                <div className="absolute bottom-0 left-0 right-0 p-6 sm:p-8 flex items-end gap-6">
+                  {data.posterPath && (
+                    <div className="hidden sm:block w-32 md:w-40 shrink-0 rounded-xl overflow-hidden shadow-2xl border-2 border-card">
+                      <div className="aspect-poster relative">
+                        <Image
+                          src={data.posterPath}
+                          alt={data.title}
+                          fill
+                          sizes="160px"
+                          className="object-cover"
+                          unoptimized
+                        />
+                      </div>
+                    </div>
+                  )}
+                  <div className="flex-1 min-w-0 pb-2">
+                    <div className="flex flex-wrap items-center gap-2 mb-2">
+                      <Badge className="bg-primary/90 text-primary-foreground border-0">
+                        {data.type === 'movie' ? 'Movie' : 'TV Series'}
+                      </Badge>
+                      {data.voteAverage > 0 && (
+                        <Badge variant="outline" className="bg-black/50 backdrop-blur-md border-white/20 text-white">
+                          <Star className="size-3 fill-primary text-primary mr-1" />
+                          {data.voteAverage.toFixed(1)}
+                        </Badge>
+                      )}
+                      {data.year && (
+                        <Badge variant="outline" className="bg-black/50 backdrop-blur-md border-white/20 text-white">
+                          <Calendar className="size-3 mr-1" />
+                          {data.year}
+                        </Badge>
+                      )}
+                      {data.runtime && (
+                        <Badge variant="outline" className="bg-black/50 backdrop-blur-md border-white/20 text-white">
+                          <Clock className="size-3 mr-1" />
+                          {data.runtime}m
+                        </Badge>
+                      )}
+                      {data.numberOfSeasons && (
+                        <Badge variant="outline" className="bg-black/50 backdrop-blur-md border-white/20 text-white">
+                          {data.numberOfSeasons} season{data.numberOfSeasons > 1 ? 's' : ''}
+                        </Badge>
+                      )}
+                    </div>
+                    <h1 className="text-h1 font-semibold tracking-tight text-white drop-shadow-2xl mb-2 line-clamp-2">
+                      {data.title}
+                    </h1>
+                    {data.tagline && (
+                      <p className="text-body-sm text-white/70 italic line-clamp-1">{data.tagline}</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Body */}
+              <div className="p-6 sm:p-8 space-y-8">
+                {/* Action bar */}
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    size="lg"
+                    className="rounded-full px-8 h-12 bg-primary text-primary-foreground hover:bg-primary/90 shadow-gold hover:scale-105 active:scale-95 transition-all"
+                    onClick={() => {
+                      if (data.type === 'tv' && data.seasons?.length) {
+                        openPlayer({ type: 'tv', id: data.id, season: 1, episode: 1 })
+                      } else {
+                        openPlayer({ type: data.type, id: data.id })
+                      }
+                    }}
+                  >
+                    <Play className="size-5 fill-primary-foreground mr-2" />
+                    Play Now
+                  </Button>
+                  <Button
+                    size="lg"
+                    variant="secondary"
+                    className="rounded-full h-12 px-6 bg-secondary hover:bg-secondary/80"
+                    onClick={toggleList}
+                  >
+                    {inList ? <Check className="size-5 mr-2 text-primary" /> : <Plus className="size-5 mr-2" />}
+                    {inList ? 'In Watchlist' : 'Add to List'}
+                  </Button>
+                  {data.imdbId && (
+                    <Button
+                      size="lg"
+                      variant="ghost"
+                      asChild
+                      className="rounded-full h-12 px-6 hover:bg-white/5"
+                    >
+                      <a href={`https://www.imdb.com/title/${data.imdbId}`} target="_blank" rel="noopener noreferrer">
+                        IMDB
+                      </a>
+                    </Button>
+                  )}
+                </div>
+
+                {/* Genres */}
+                {data.genres.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {data.genres.map(g => (
+                      <Badge key={g.id} variant="secondary" className="rounded-full">
+                        {g.name}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+
+                {/* Overview */}
+                {data.overview && (
+                  <div>
+                    <h3 className="text-h4 font-semibold mb-2">Overview</h3>
+                    <p className="text-body text-muted-foreground leading-relaxed">{data.overview}</p>
+                  </div>
+                )}
+
+                {/* TV: Seasons + Episodes */}
+                {data.type === 'tv' && data.seasons && data.seasons.length > 0 && (
+                  <SeasonEpisodes
+                    seasons={data.seasons}
+                    episodes={data.episodes || []}
+                    selectedSeason={selectedSeason}
+                    onSelectSeason={setSelectedSeason}
+                    onPlay={(s, e) => openPlayer({ type: 'tv', id: data.id, season: s, episode: e })}
+                    tvId={data.id}
+                  />
+                )}
+
+                {/* Cast */}
+                {data.cast.length > 0 && (
+                  <div>
+                    <h3 className="text-h4 font-semibold mb-4">Cast</h3>
+                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-4">
+                      {data.cast.slice(0, 12).map(c => (
+                        <div key={c.id} className="text-center group">
+                          <div className="w-full aspect-square rounded-full overflow-hidden bg-muted mb-2 ring-2 ring-transparent group-hover:ring-primary/40 transition-all">
+                            {c.profilePath ? (
+                              <Image
+                                src={c.profilePath}
+                                alt={c.name}
+                                width={120}
+                                height={120}
+                                className="w-full h-full object-cover"
+                                unoptimized
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs">
+                                {c.name.charAt(0)}
+                              </div>
+                            )}
+                          </div>
+                          <p className="text-body-sm font-medium truncate">{c.name}</p>
+                          <p className="text-[11px] text-muted-foreground truncate">{c.character}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Recommendations */}
+                {data.recommendations.length > 0 && (
+                  <div>
+                    <h3 className="text-h4 font-semibold mb-4">More Like This</h3>
+                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3">
+                      {data.recommendations.slice(0, 12).map(r => (
+                        <PosterCard
+                          key={`${r.type}-${r.id}`}
+                          id={r.id}
+                          type={r.type}
+                          title={r.title}
+                          posterPath={r.posterPath}
+                          year={r.year}
+                          rating={r.rating}
+                          size="sm"
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Production companies */}
+                {data.productionCompanies.length > 0 && (
+                  <div>
+                    <h3 className="text-h4 font-semibold mb-4">Studios</h3>
+                    <div className="flex flex-wrap items-center gap-4">
+                      {data.productionCompanies.map(c => (
+                        <div key={c.id} className="flex items-center gap-2 text-body-sm text-muted-foreground">
+                          {c.logoPath && (
+                            <Image src={c.logoPath} alt={c.name} width={32} height={32} className="size-8 object-contain" unoptimized />
+                          )}
+                          <span>{c.name}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </ScrollArea>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function DetailSkeleton() {
+  return (
+    <div className="p-8 space-y-6">
+      <div className="h-[40vh] rounded-3xl shimmer" />
+      <div className="space-y-3">
+        <div className="h-10 w-2/3 rounded shimmer" />
+        <div className="h-6 w-1/3 rounded shimmer" />
+        <div className="h-24 w-full rounded shimmer" />
+      </div>
+    </div>
+  )
+}
+
+function SeasonEpisodes({
+  seasons,
+  episodes,
+  selectedSeason,
+  onSelectSeason,
+  onPlay,
+  tvId,
+}: {
+  seasons: any[]
+  episodes: any[]
+  selectedSeason: number
+  onSelectSeason: (s: number) => void
+  onPlay: (season: number, episode: number) => void
+  tvId: number
+}) {
+  // Fetch episodes when season changes
+  const { data: seasonData, isLoading } = useQuery({
+    queryKey: ['season', tvId, selectedSeason],
+    queryFn: async () => {
+      const res = await fetch(`/api/title/tv/${tvId}?season=${selectedSeason}`)
+      if (!res.ok) throw new Error('Failed')
+      return res.json()
+    },
+    enabled: seasons.length > 0,
+  })
+
+  const eps = seasonData?.episodes ?? episodes ?? []
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="text-h4 font-semibold">Episodes</h3>
+        <div className="flex gap-1 flex-wrap">
+          {seasons.map(s => (
+            <Button
+              key={s.seasonNumber}
+              size="sm"
+              variant={selectedSeason === s.seasonNumber ? 'default' : 'outline'}
+              className={cn(
+                'rounded-full px-3 h-8 text-xs',
+                selectedSeason === s.seasonNumber && 'bg-primary text-primary-foreground'
+              )}
+              onClick={() => onSelectSeason(s.seasonNumber)}
+            >
+              S{s.seasonNumber}
+            </Button>
+          ))}
+        </div>
+      </div>
+
+      {isLoading ? (
+        <div className="space-y-2">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="h-20 rounded-xl shimmer" />
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-2 max-h-[400px] overflow-y-auto pr-2">
+          {eps.map((e: any) => (
+            <button
+              key={e.id}
+              onClick={() => onPlay(e.seasonNumber, e.episodeNumber)}
+              className="group w-full flex items-center gap-4 p-3 rounded-xl hover:bg-muted/60 transition-colors text-left"
+            >
+              <div className="relative w-32 sm:w-40 aspect-video rounded-lg overflow-hidden bg-muted shrink-0">
+                {e.stillPath ? (
+                  <Image
+                    src={e.stillPath}
+                    alt={e.name}
+                    fill
+                    sizes="160px"
+                    className="object-cover group-hover:scale-110 transition-transform"
+                    unoptimized
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs">
+                    S{e.seasonNumber} E{e.episodeNumber}
+                  </div>
+                )}
+                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                  <Play className="size-8 text-white fill-white" />
+                </div>
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="text-body-sm font-semibold">E{e.episodeNumber}</span>
+                  <span className="text-body-sm truncate">{e.name}</span>
+                </div>
+                <p className="text-xs text-muted-foreground line-clamp-2">{e.overview}</p>
+                {e.airDate && (
+                  <p className="text-[11px] text-muted-foreground mt-1">{e.airDate}</p>
+                )}
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

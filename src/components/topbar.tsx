@@ -1,0 +1,132 @@
+'use client'
+
+import Link from 'next/link'
+import { Compass, Film, Tv, Search, Settings, Menu, X, Skull } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { useUIStore } from '@/lib/store'
+import { useState, useEffect } from 'react'
+import { cn } from '@/lib/utils'
+
+const NAV = [
+  { key: 'home', label: 'Home', href: '/#home', icon: Compass },
+  { key: 'movies', label: 'Movies', href: '/#movies', icon: Film },
+  { key: 'tv', label: 'TV Shows', href: '/#tv', icon: Tv },
+  { key: 'anime', label: 'Anime', href: '/#anime', icon: Tv },
+]
+
+export function Topbar() {
+  const setCmdkOpen = useUIStore(s => s.setCmdkOpen)
+  const setSettingsOpen = useUIStore(s => s.setSettingsOpen)
+  const mobileNavOpen = useUIStore(s => s.mobileNavOpen)
+  const setMobileNavOpen = useUIStore(s => s.setMobileNavOpen)
+  const [scrolled, setScrolled] = useState(false)
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  return (
+    <header
+      className={cn(
+        'fixed top-0 inset-x-0 h-[68px] z-50 transition-all duration-300',
+        'bg-background/85 backdrop-blur-lg border-b border-border/60',
+        scrolled && 'shadow-lg shadow-black/20'
+      )}
+    >
+      <div className="h-full px-4 sm:px-6 lg:px-8 flex items-center gap-3 max-w-screen-2xl mx-auto">
+        {/* Mobile menu toggle */}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="lg:hidden rounded-full"
+          onClick={() => setMobileNavOpen(!mobileNavOpen)}
+          aria-label="Toggle navigation"
+        >
+          {mobileNavOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+        </Button>
+
+        {/* Logo */}
+        <Link href="/" className="flex items-center gap-2 group shrink-0">
+          <span className="relative flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-accent shadow-gold">
+            <Skull className="size-5 text-primary-foreground" strokeWidth={2.2} />
+          </span>
+          <span className="font-display text-h4 font-semibold tracking-tight hidden sm:inline">
+            <span className="text-gradient-gold">Corsayer</span>
+          </span>
+        </Link>
+
+        {/* Primary nav (desktop) */}
+        <nav className="hidden lg:flex items-center gap-1 ml-4">
+          {NAV.map((item) => (
+            <Button
+              key={item.key}
+              variant="ghost"
+              size="sm"
+              asChild
+              className="rounded-full px-4 text-body-sm font-medium hover:bg-white/5"
+            >
+              <Link href={item.href}>
+                <item.icon className="size-4 mr-2" />
+                {item.label}
+              </Link>
+            </Button>
+          ))}
+        </nav>
+
+        {/* Spacer */}
+        <div className="flex-1" />
+
+        {/* Search trigger */}
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setCmdkOpen(true)}
+          className="rounded-full px-4 text-body-sm text-muted-foreground hover:text-foreground hover:bg-white/5 gap-2"
+        >
+          <Search className="size-4" />
+          <span className="hidden sm:inline">Search titles…</span>
+          <kbd className="hidden md:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-muted text-[10px] font-mono text-muted-foreground border border-border">
+            ⌘K
+          </kbd>
+        </Button>
+
+        {/* Settings */}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="rounded-full hover:bg-white/5"
+          aria-label="Settings"
+          onClick={() => setSettingsOpen(true)}
+        >
+          <Settings className="size-5" />
+        </Button>
+      </div>
+
+      {/* Mobile nav drawer */}
+      {mobileNavOpen && (
+        <div className="lg:hidden absolute top-[68px] inset-x-0 bg-background/95 backdrop-blur-xl border-b border-border animate-fade-in-up">
+          <nav className="p-4 flex flex-col gap-1 max-w-screen-2xl mx-auto">
+            {NAV.map((item) => (
+              <Button
+                key={item.key}
+                variant="ghost"
+                size="lg"
+                asChild
+                className="justify-start rounded-xl px-4"
+                onClick={() => setMobileNavOpen(false)}
+              >
+                <Link href={item.href}>
+                  <item.icon className="size-5 mr-3" />
+                  {item.label}
+                </Link>
+              </Button>
+            ))}
+          </nav>
+        </div>
+      )}
+    </header>
+  )
+}

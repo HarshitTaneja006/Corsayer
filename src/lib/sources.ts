@@ -1,0 +1,308 @@
+/**
+ * Streaming source registry — the "pirate" multi-server selector.
+ *
+ * Sources are categorized into three tiers:
+ *
+ * 1. **Embed providers** (apiplayer.ru, vidlink.pro, wfs.lol) — return an
+ *    iframe URL that we embed in a sandboxed container. These are the
+ *    "shifting" public providers that may go up/down.
+ *
+ * 2. **Self-hosted scrapers** (VidSrc-Bypass, Movie-Scraper, Jackett,
+ *    Prowlarr) — user-configured endpoints that return direct .m3u8/.mp4 URLs
+ *    which we play in our own HLS.js player (no third-party iframe).
+ *
+ * 3. **Debrid providers** (Real-Debrid, Premiumize, AllDebrid) — given a
+ *    torrent info-hash (resolved via Jackett/Prowlarr search), return a direct
+ *    high-speed HTTP stream. Played in our own player.
+ *
+ * SECURITY: All embed iframes are sandboxed with `allow-scripts allow-same-origin`
+ * but NO `allow-top-navigation`. We never pass user tokens to embeds. We do
+ * load a Content-Security-Policy on the watch page that restricts iframe srcs
+ * to the configured provider list.
+ */
+
+export type SourceTier = 'embed' | 'scraper' | 'debrid'
+
+export interface EmbedSource {
+  key: string
+  name: string
+  tier: SourceTier
+  /** Build the embed URL for a given title */
+  buildUrl: (params: SourceParams) => string
+  /** Whether this source supports TV */
+  supportsTv: boolean
+  /** Whether this source supports movies */
+  supportsMovie: boolean
+  /** Optional quality labels the source advertises */
+  qualities?: string[]
+  /** Marketing blurb shown in UI */
+  description: string
+  /** Whether this source is enabled by default */
+  defaultEnabled: boolean
+}
+
+export interface SourceParams {
+  mediaType: 'movie' | 'tv'
+  tmdbId: number
+  season?: number
+  episode?: number
+  /** IMDb ID if available (some providers prefer it) */
+  imdbId?: string
+  /** TVDB ID if available */
+  tvdbId?: string
+}
+
+/**
+ * Default embed providers. These are publicly-known pirate streaming embed
+ * endpoints. They shift frequently; users can override/add via settings.
+ */
+export const EMBED_SOURCES: EmbedSource[] = [
+  {
+    key: 'vidlink',
+    name: 'VidLink.pro',
+    tier: 'embed',
+    supportsMovie: true,
+    supportsTv: true,
+    qualities: ['HD', 'FHD'],
+    defaultEnabled: true,
+    description: 'Clean embed with multi-quality. Good uptime, minimal popups.',
+    buildUrl: (p) => {
+      const base = 'https://vidlink.pro'
+      if (p.mediaType === 'movie') return `${base}/movie/${p.tmdbId}`
+      return `${base}/tv/${p.tmdbId}/${p.season ?? 1}/${p.episode ?? 1}`
+    },
+  },
+  {
+    key: 'vidsrc',
+    name: 'VidSrc',
+    tier: 'embed',
+    supportsMovie: true,
+    supportsTv: true,
+    qualities: ['HD', 'CAM'],
+    defaultEnabled: true,
+    description: 'Classic multi-server embed. Has popup ads; use an ad blocker.',
+    buildUrl: (p) => {
+      const base = 'https://vidsrc.to'
+      if (p.mediaType === 'movie') return `${base}/v2/embed/movie/${p.tmdbId}`
+      return `${base}/v2/embed/tv/${p.tmdbId}/${p.season ?? 1}/${p.episode ?? 1}`
+    },
+  },
+  {
+    key: 'vidsrcxyz',
+    name: 'VidSrc.xyz',
+    tier: 'embed',
+    supportsMovie: true,
+    supportsTv: true,
+    qualities: ['HD', 'TS', 'CAM'],
+    defaultEnabled: true,
+    description: 'Alternative VidSrc endpoint with different hosting. Episodes via dropdown.',
+    buildUrl: (p) => {
+      const base = 'https://vidsrc.xyz/embed'
+      if (p.mediaType === 'movie') return `${base}/movie/${p.tmdbId}`
+      return `${base}/tv/${p.tmdbId}/${p.season ?? 1}-${p.episode ?? 1}`
+    },
+  },
+  {
+    key: 'apiplayer',
+    name: 'ApiPlayer.ru',
+    tier: 'embed',
+    supportsMovie: true,
+    supportsTv: true,
+    qualities: ['HD', 'FHD'],
+    defaultEnabled: true,
+    description: 'Russian multi-server aggregator. Multiple mirrors, sometimes slow.',
+    buildUrl: (p) => {
+      const base = 'https://apiplayer.ru'
+      const id = p.imdbId || p.tmdbId
+      if (p.mediaType === 'movie') return `${base}/movie?tmdb=${p.tmdbId}`
+      return `${base}/tv?tmdb=${p.tmdbId}&s=${p.season ?? 1}&e=${p.episode ?? 1}`
+    },
+  },
+  {
+    key: 'wfs',
+    name: 'WFS.lol',
+    tier: 'embed',
+    supportsMovie: true,
+    supportsTv: true,
+    qualities: ['HD', 'FHD'],
+    defaultEnabled: true,
+    description: 'Lightweight embed. Good for backups when others are down.',
+    buildUrl: (p) => {
+      const base = 'https://wfs.lol'
+      if (p.mediaType === 'movie') return `${base}/movie/${p.tmdbId}`
+      return `${base}/tv/${p.tmdbId}/${p.season ?? 1}/${p.episode ?? 1}`
+    },
+  },
+  {
+    key: 'embedsu',
+    name: 'Embed.su',
+    tier: 'embed',
+    supportsMovie: true,
+    supportsTv: true,
+    qualities: ['HD', '4K', 'CAM'],
+    defaultEnabled: false,
+    description: 'Multi-server with 4K option on popular titles. Heavier ads.',
+    buildUrl: (p) => {
+      const base = 'https://embed.su'
+      if (p.mediaType === 'movie') return `${base}/embed/movie/${p.tmdbId}`
+      return `${base}/embed/tv/${p.tmdbId}/${p.season ?? 1}/${p.episode ?? 1}`
+    },
+  },
+  {
+    key: 'multiembed',
+    name: 'MultiEmbed',
+    tier: 'embed',
+    supportsMovie: true,
+    supportsTv: true,
+    qualities: ['HD'],
+    defaultEnabled: false,
+    description: 'Aggregates several sources. Falls back gracefully.',
+    buildUrl: (p) => {
+      const base = 'https://multiembed.mov'
+      if (p.mediaType === 'movie') return `${base}/?video_id=${p.tmdbId}&tmdb=1`
+      return `${base}/?video_id=${p.tmdbId}&tmdb=1&s=${p.season ?? 1}&e=${p.episode ?? 1}`
+    },
+  },
+  {
+    key: '2embed',
+    name: '2Embed.cc',
+    tier: 'embed',
+    supportsMovie: true,
+    supportsTv: true,
+    qualities: ['HD', 'CAM'],
+    defaultEnabled: false,
+    description: 'Backup embed with subtitle support.',
+    buildUrl: (p) => {
+      const base = 'https://www.2embed.cc'
+      if (p.mediaType === 'movie') return `${base}/embed/${p.tmdbId}`
+      return `${base}/embedtv/${p.tmdbId}&s=${p.season ?? 1}&e=${p.episode ?? 1}`
+    },
+  },
+]
+
+/**
+ * Debrid provider descriptors (UI metadata only — actual API calls happen in
+ * the debrid lib).
+ */
+export const DEBRID_PROVIDERS = [
+  {
+    key: 'realdebrid',
+    name: 'Real-Debrid',
+    description: 'Most popular. Caches ~95% of torrents. ~$3/month.',
+    apiUrl: 'https://api.real-debrid.com/rest/1.0',
+    docsUrl: 'https://api.real-debrid.com',
+    color: 'oklch(0.78 0.16 75)', // gold
+    signupUrl: 'https://real-debrid.com/?id=1345763',
+  },
+  {
+    key: 'premiumize',
+    name: 'Premiumize',
+    description: 'Cloud torrent + Usenet. Has transcoding API. ~$7/month.',
+    apiUrl: 'https://premiumize.me/api',
+    docsUrl: 'https://premiumize.me/api',
+    color: 'oklch(0.55 0.12 195)', // teal
+    signupUrl: 'https://premiumize.me',
+  },
+  {
+    key: 'alldebrid',
+    name: 'AllDebrid',
+    description: 'Cheapest at ~$3/month. Smaller cache but fast EU servers.',
+    apiUrl: 'https://api.alldebrid.com/v4',
+    docsUrl: 'https://docs.alldebrid.com/',
+    color: 'oklch(0.62 0.14 50)', // burnt orange
+    signupUrl: 'https://alldebrid.com',
+  },
+  {
+    key: 'debridlink',
+    name: 'DebridLink',
+    description: 'French provider with unlimited storage. ~$4/month.',
+    apiUrl: 'https://debrid-link.com/api/v2',
+    docsUrl: 'https://debrid-link.com/api_doc',
+    color: 'oklch(0.58 0.16 145)',
+    signupUrl: 'https://debrid-link.com',
+  },
+  {
+    key: 'putio',
+    name: 'Put.io',
+    description: 'Cloud storage + torrent. WebDAV + streaming. ~$8/month.',
+    apiUrl: 'https://api.put.io/v2',
+    docsUrl: 'https://api.put.io/v2',
+    color: 'oklch(0.68 0.13 340)',
+    signupUrl: 'https://put.io',
+  },
+] as const
+
+/**
+ * Scraper endpoint types — the "immortal" self-hosted engines.
+ */
+export const SCRAPER_TYPES = [
+  {
+    key: 'vidsrc-bypass',
+    name: 'VidSrc-Bypass',
+    description: 'Reverse-engineers Filemoon/Vidplay/MyCloud eval(atob()) encryption chains. Returns direct .m3u8.',
+    repo: 'https://github.com/search?q=vidsrc+bypass',
+  },
+  {
+    key: 'movie-scraper',
+    name: 'Movie-Scraper',
+    description: 'Minimalist Node.js scraper. Direct handshake with raw stream providers.',
+    repo: 'https://github.com/4texas4',
+  },
+  {
+    key: 'jackett',
+    name: 'Jackett',
+    description: 'Self-hosted meta-search for torrent trackers. Returns magnet links.',
+    repo: 'https://github.com/Jackett/Jackett',
+  },
+  {
+    key: 'prowlarr',
+    name: 'Prowlarr',
+    description: 'Jackett alternative with better indexer management. Pairs with Sonarr/Radarr.',
+    repo: 'https://github.com/Prowlarr/Prowlarr',
+  },
+  {
+    key: 'torbox',
+    name: 'TorBox Scraper',
+    description: 'Custom TorBox-based scraper. Returns cached torrents as direct streams.',
+    repo: 'https://torbox.app',
+  },
+  {
+    key: 'custom',
+    name: 'Custom Endpoint',
+    description: 'Any self-hosted scraper exposing a JSON API matching our schema.',
+    repo: '',
+  },
+] as const
+
+/** Get embed sources filtered by media type */
+export function embedSourcesFor(mediaType: 'movie' | 'tv'): EmbedSource[] {
+  return EMBED_SOURCES.filter(s =>
+    mediaType === 'movie' ? s.supportsMovie : s.supportsTv
+  )
+}
+
+/** Find an embed source by key */
+export function getEmbedSource(key: string): EmbedSource | undefined {
+  return EMBED_SOURCES.find(s => s.key === key)
+}
+
+/**
+ * CSP-friendly iframe sandbox attributes. We intentionally DO NOT include
+ * allow-top-navigation — embeds cannot redirect our page.
+ */
+export const IFRAME_SANDBOX = 'allow-scripts allow-same-origin allow-presentation allow-forms allow-popups allow-popups-to-escape-sandbox'
+
+/**
+ * Allowed iframe src domains for the watch page CSP. Derived from the active
+ * embed sources + user-configured scraper endpoints.
+ */
+export function allowedEmbedDomains(): string[] {
+  const domains = new Set<string>()
+  for (const s of EMBED_SOURCES) {
+    try {
+      const u = new URL(s.buildUrl({ mediaType: 'movie', tmdbId: 1 }))
+      domains.add(u.hostname)
+    } catch { /* ignore */ }
+  }
+  return [...domains]
+}
