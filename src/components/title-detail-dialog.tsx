@@ -4,11 +4,11 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { useUIStore } from '@/lib/store'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import Image from 'next/image'
-import { Play, Plus, Check, Star, Clock, Calendar, X, Film } from 'lucide-react'
+import { Play, Plus, Check, Star, Clock, Calendar, X, Film, Share2, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { PosterCard } from '@/components/poster-card'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
@@ -55,6 +55,7 @@ export function TitleDetailDialog() {
   const qc = useQueryClient()
   const [selectedSeason, setSelectedSeason] = useState(1)
   const [showTrailer, setShowTrailer] = useState(false)
+  const [galleryIndex, setGalleryIndex] = useState<number | null>(null)
 
   const { data, isLoading, error } = useQuery<TitleDetail>({
     queryKey: ['title', titleDetail?.type, titleDetail?.id],
@@ -253,6 +254,24 @@ export function TitleDetailDialog() {
                       </a>
                     </Button>
                   )}
+                  {/* Share button */}
+                  <Button
+                    size="lg"
+                    variant="ghost"
+                    className="rounded-full h-12 px-6 hover:bg-white/5"
+                    onClick={() => {
+                      const url = `${window.location.origin}/?title=${data.type}:${data.id}`
+                      navigator.clipboard?.writeText(url).then(() => {
+                        toast.success('Link copied to clipboard')
+                      }).catch(() => {
+                        toast.error('Failed to copy link')
+                      })
+                    }}
+                    aria-label="Share"
+                  >
+                    <Share2 className="size-5 mr-2" />
+                    Share
+                  </Button>
                 </div>
 
                 {/* Trailer player */}
@@ -443,6 +462,77 @@ export function TitleDetailDialog() {
                         />
                       ))}
                     </div>
+                  </div>
+                )}
+
+                {/* Backdrop image gallery */}
+                {data.images.backdrops.length > 0 && (
+                  <div>
+                    <h3 className="text-h4 font-semibold mb-4">Gallery</h3>
+                    <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
+                      {data.images.backdrops.map((img, i) => (
+                        <button
+                          key={i}
+                          onClick={() => setGalleryIndex(i)}
+                          className="relative w-48 h-28 rounded-lg overflow-hidden shrink-0 border border-border/40 hover:border-primary/40 transition-colors group"
+                        >
+                          <Image
+                            src={img}
+                            alt={`${data.title} backdrop ${i + 1}`}
+                            fill
+                            sizes="192px"
+                            className="object-cover group-hover:scale-105 transition-transform duration-150"
+                            unoptimized
+                          />
+                          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Fullscreen gallery lightbox */}
+                {galleryIndex !== null && data.images.backdrops[galleryIndex] && (
+                  <div
+                    className="fixed inset-0 z-[200] bg-black/90 backdrop-blur-md flex items-center justify-center animate-fade-in-up"
+                    onClick={() => setGalleryIndex(null)}
+                  >
+                    <button
+                      className="absolute top-4 right-4 size-10 rounded-full bg-white/10 backdrop-blur-md text-white hover:bg-white/20 flex items-center justify-center"
+                      onClick={(e) => { e.stopPropagation(); setGalleryIndex(null) }}
+                      aria-label="Close gallery"
+                    >
+                      <X className="size-5" />
+                    </button>
+                    <button
+                      className="absolute left-4 size-12 rounded-full bg-white/10 backdrop-blur-md text-white hover:bg-white/20 flex items-center justify-center disabled:opacity-30"
+                      onClick={(e) => { e.stopPropagation(); setGalleryIndex(Math.max(0, galleryIndex - 1)) }}
+                      disabled={galleryIndex === 0}
+                      aria-label="Previous image"
+                    >
+                      <ChevronLeft className="size-6" />
+                    </button>
+                    <div className="relative w-[90vw] h-[80vh]" onClick={(e) => e.stopPropagation()}>
+                      <Image
+                        src={data.images.backdrops[galleryIndex]}
+                        alt={`${data.title} backdrop ${galleryIndex + 1}`}
+                        fill
+                        sizes="90vw"
+                        className="object-contain"
+                        unoptimized
+                      />
+                    </div>
+                    <button
+                      className="absolute right-4 size-12 rounded-full bg-white/10 backdrop-blur-md text-white hover:bg-white/20 flex items-center justify-center disabled:opacity-30"
+                      onClick={(e) => { e.stopPropagation(); setGalleryIndex(Math.min(data.images.backdrops.length - 1, galleryIndex + 1)) }}
+                      disabled={galleryIndex === data.images.backdrops.length - 1}
+                      aria-label="Next image"
+                    >
+                      <ChevronRight className="size-6" />
+                    </button>
+                    <p className="absolute bottom-4 left-1/2 -translate-x-1/2 text-white/70 text-sm">
+                      {galleryIndex + 1} / {data.images.backdrops.length}
+                    </p>
                   </div>
                 )}
 

@@ -160,10 +160,16 @@ export function PosterCard({
           )}
         </button>
 
-        {/* Rating badge (bottom-right, always visible) */}
+        {/* Rating badge (bottom-right, always visible) — color-coded by score */}
         {rating !== undefined && rating > 0 && (
-          <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-md bg-black/70 backdrop-blur-md px-1.5 py-0.5 text-[10px] font-semibold text-white pointer-events-none">
-            <Star className="size-3 fill-primary text-primary" />
+          <div className={cn(
+            'absolute bottom-2 right-2 flex items-center gap-1 rounded-md backdrop-blur-md px-1.5 py-0.5 text-[10px] font-semibold text-white pointer-events-none',
+            rating >= 7.5 ? 'bg-emerald-900/80' : rating >= 6 ? 'bg-amber-900/80' : 'bg-red-900/80'
+          )}>
+            <Star className={cn(
+              'size-3',
+              rating >= 7.5 ? 'fill-emerald-400 text-emerald-400' : rating >= 6 ? 'fill-amber-400 text-amber-400' : 'fill-red-400 text-red-400'
+            )} />
             {rating.toFixed(1)}
           </div>
         )}
