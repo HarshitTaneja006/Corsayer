@@ -206,8 +206,14 @@ export function discover(opts: {
   voteAverageGte?: number
   withOriginCountry?: string
   withOriginalLanguage?: string
+  /** TMDB date filter: primary_release_date.lte (movies) / first_air_date.lte (TV) */
+  releaseDateLte?: string
+  /** TMDB date filter: primary_release_date.gte (movies) / first_air_date.gte (TV) */
+  releaseDateGte?: string
 }) {
   const path = `/discover/${opts.mediaType}`
+  const dateLteKey = opts.mediaType === 'movie' ? 'primary_release_date.lte' : 'first_air_date.lte'
+  const dateGteKey = opts.mediaType === 'movie' ? 'primary_release_date.gte' : 'first_air_date.gte'
   return tmdbFetch<TmdbPage<TmdbMedia>>(path, {
     query: {
       page: opts.page ?? 1,
@@ -218,6 +224,8 @@ export function discover(opts: {
       'vote_average.gte': opts.voteAverageGte,
       with_origin_country: opts.withOriginCountry,
       with_original_language: opts.withOriginalLanguage,
+      [dateLteKey]: opts.releaseDateLte,
+      [dateGteKey]: opts.releaseDateGte,
       include_adult: false,
     },
   })

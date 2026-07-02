@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { useUIStore } from '@/lib/store'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import Image from 'next/image'
-import { X, History, Trash2, Play, CheckCircle2, Clock } from 'lucide-react'
+import { X, History, Trash2, Play, CheckCircle2, Clock, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
@@ -147,13 +147,20 @@ function HistoryCard({ item, onPlay, onRemove, onMarkWatched }: {
     <div
       onClick={onPlay}
       className={cn(
-        'group w-full p-3 rounded-xl border bg-card/60 hover:bg-card cursor-pointer flex items-center gap-3',
-        item.finished ? 'border-emerald-500/30' : 'border-border/60 hover:border-primary/40'
+        'group w-full p-3 rounded-xl border bg-card/60 hover:bg-card cursor-pointer flex items-center gap-3 transition-colors',
+        item.finished
+          ? 'border-emerald-500/30 opacity-75 hover:opacity-100'
+          : 'border-border/60 hover:border-primary/40'
       )}
     >
       {poster ? (
-        <div className="w-10 h-14 rounded-md overflow-hidden bg-muted shrink-0">
+        <div className="w-10 h-14 rounded-md overflow-hidden bg-muted shrink-0 relative">
           <img src={poster} alt={titleName} className="w-full h-full object-cover" />
+          {item.finished && (
+            <div className="absolute inset-0 bg-emerald-500/20 flex items-center justify-center">
+              <CheckCircle2 className="size-4 text-emerald-400" />
+            </div>
+          )}
         </div>
       ) : (
         <div className="w-10 h-14 rounded-md bg-muted flex items-center justify-center shrink-0">
@@ -162,7 +169,7 @@ function HistoryCard({ item, onPlay, onRemove, onMarkWatched }: {
       )}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <p className="font-medium text-body-sm truncate">{titleName}</p>
+          <p className="font-medium text-body-sm truncate" title={titleName}>{titleName}</p>
           {item.finished && (
             <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[9px] py-0 h-4 shrink-0">
               <CheckCircle2 className="size-2.5 mr-0.5" />Watched
@@ -183,16 +190,28 @@ function HistoryCard({ item, onPlay, onRemove, onMarkWatched }: {
         {!item.finished && item.duration === 0 && (
           <p className="text-[10px] text-muted-foreground mt-1">Just started</p>
         )}
+        {item.finished && (
+          <p className="text-[10px] text-emerald-500/70 mt-1">Completed</p>
+        )}
       </div>
       <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-        {!item.finished && (
+        {!item.finished ? (
           <button
             onClick={onMarkWatched}
-            className="size-8 rounded-full hover:bg-primary/10 flex items-center justify-center text-muted-foreground hover:text-primary"
+            className="size-8 rounded-full hover:bg-emerald-500/10 flex items-center justify-center text-muted-foreground hover:text-emerald-400"
             aria-label="Mark as watched"
             title="Mark as watched"
           >
             <CheckCircle2 className="size-4" />
+          </button>
+        ) : (
+          <button
+            onClick={(e) => { e.stopPropagation(); onPlay() }}
+            className="size-8 rounded-full hover:bg-primary/10 flex items-center justify-center text-muted-foreground hover:text-primary"
+            aria-label="Rewatch"
+            title="Rewatch"
+          >
+            <RotateCcw className="size-4" />
           </button>
         )}
         <button
@@ -204,7 +223,7 @@ function HistoryCard({ item, onPlay, onRemove, onMarkWatched }: {
           <Trash2 className="size-4" />
         </button>
       </div>
-      <Play className="size-4 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
+      {!item.finished && <Play className="size-4 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />}
     </div>
   )
 }

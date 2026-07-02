@@ -160,17 +160,25 @@ export function PosterCard({
           onClick={toggleList}
           className={cn(
             'absolute top-2 right-2 size-8 rounded-full flex items-center justify-center z-10',
-            'bg-black/50 backdrop-blur-md hover:bg-black/80 transition-all',
-            'opacity-0 group-hover:opacity-100 hover:scale-110',
+            'backdrop-blur-md transition-all duration-200',
+            inList
+              ? 'bg-primary/90 opacity-100 hover:bg-primary'
+              : 'bg-black/50 opacity-0 group-hover:opacity-100 hover:bg-black/80',
+            'hover:scale-110 active:scale-90',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
           )}
           aria-label={inList ? `Remove ${title} from watchlist` : `Add ${title} to watchlist`}
         >
-          {inList ? (
-            <Check className="size-4 text-primary" />
-          ) : (
-            <Plus className="size-4 text-white" />
-          )}
+          <div className="relative size-4">
+            <Plus className={cn(
+              'size-4 absolute inset-0 transition-all duration-200',
+              inList ? 'opacity-0 rotate-90 scale-0' : 'opacity-100 rotate-0 scale-100 text-white'
+            )} />
+            <Check className={cn(
+              'size-4 absolute inset-0 transition-all duration-200',
+              inList ? 'opacity-100 rotate-0 scale-100 text-primary-foreground' : 'opacity-0 -rotate-90 scale-0'
+            )} />
+          </div>
         </button>
 
         {/* Rating badge (bottom-right, always visible) — color-coded by score */}
@@ -208,7 +216,7 @@ export function PosterCard({
 
       {/* Title strip */}
       <div className="p-2.5">
-        <h3 className="text-body-sm font-medium truncate leading-tight">{title}</h3>
+        <h3 className="text-body-sm font-medium truncate leading-tight" title={title}>{title}</h3>
         <div className="flex items-center gap-1.5 mt-0.5">
           {year && <p className="text-[11px] text-muted-foreground">{year}</p>}
           {year && episodeLabel && <span className="text-[11px] text-muted-foreground/60">·</span>}

@@ -13,6 +13,12 @@ export const GET = withErrors(async (req: Request) => {
   if (!rl.ok) return NextResponse.json({ error: 'Too many requests' }, { status: 429 })
 
   // Fire all TMDB calls + user data in parallel
+  const todayDate = new Date()
+  const todayStr = todayDate.toISOString().split('T')[0]
+  const sixtyDaysAgo = new Date(todayDate)
+  sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60)
+  const pastStr = sixtyDaysAgo.toISOString().split('T')[0]
+
   const [trendingAll, trendingMovies, trendingTv, popMovies, popTv, topMovies, topTv, animeMovies, animeTv, people, nowPlaying, upcoming, airingToday, user] = await Promise.all([
     trending('all', 'week'),
     trending('movie', 'week'),
@@ -27,12 +33,12 @@ export const GET = withErrors(async (req: Request) => {
     discover({ mediaType: 'tv', withGenres: [16], withOriginCountry: 'JP', sortBy: 'popularity.desc' }),
     // Trending people (actors/directors)
     popularPeople(1),
-    // Now playing in theaters
-    discover({ mediaType: 'movie', sortBy: 'primary_release_date.desc' }),
-    // Upcoming movies
-    discover({ mediaType: 'movie', sortBy: 'popularity.desc' }),
-    // TV airing today
-    discover({ mediaType: 'tv', sortBy: 'first_air_date.desc' }),
+    // What's New: movies released in last 60 days (date <= today, date >= 60 days ago)
+    discover({ mediaType: 'movie', sortBy: 'primary_release_date.desc', releaseDateLte: todayStr, releaseDateGte: pastStr }),
+    // Coming Soon: upcoming movies (date > today), sorted by popularity
+    discover({ mediaType: 'movie', sortBy: 'popularity.desc', releaseDateGte: todayStr }),
+    // What's New TV: TV aired in last 60 days
+    discover({ mediaType: 'tv', sortBy: 'first_air_date.desc', releaseDateLte: todayStr, releaseDateGte: pastStr }),
     // Get or create the local user (so we have a userId cookie)
     getOrCreateUser(),
   ])
@@ -46,6 +52,7 @@ export const GET = withErrors(async (req: Request) => {
     year: getYear(m),
     rating: m.vote_average ?? 0,
     overview: m.overview ?? '',
+    releaseDate: m.release_date || m.first_air_date || null,
   })
 
   // Build Continue Watching from user's watch history (top 20 unfinished),
@@ -186,17 +193,14 @@ export const GET = withErrors(async (req: Request) => {
     knownForDepartment: p.known_for_department,
   }))
 
-  // What's New: recently released movies + recently aired TV
+  // What's New: TMDB already filtered to last 60 days (releaseDateLte/ releaseDateGte)
   const whatsNew = [
     ...nowPlaying.results.slice(0, 10).map((m: any) => map(m, 'movie')),
     ...airingToday.results.slice(0, 10).map((m: any) => map(m, 'tv')),
   ].slice(0, 20)
 
-  // Coming Soon: upcoming movies
-  const comingSoon = upcoming.results
-    .filter((m: any) => m.release_date && new Date(m.release_date) > new Date())
-    .slice(0, 20)
-    .map((m: any) => map(m, 'movie'))
+  // Coming Soon: TMDB already filtered to future releases (releaseDateGte > today), sorted by popularity
+  const comingSoon = upcoming.results.slice(0, 20).map((m: any) => map(m, 'movie'))
 
   // Fetch trailer keys for hero items (for Netflix-style video backdrop)
   const heroItems = trendingAll.results.slice(0, 6)

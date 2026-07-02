@@ -247,10 +247,16 @@ export function TitleDetailDialog() {
                   <Button
                     size="lg"
                     variant="secondary"
-                    className="rounded-full h-12 px-6 bg-secondary hover:bg-secondary/80"
+                    className={cn(
+                      'rounded-full h-12 px-6 transition-all duration-200',
+                      inList ? 'bg-primary/15 border border-primary/30 text-primary hover:bg-primary/20' : 'bg-secondary hover:bg-secondary/80'
+                    )}
                     onClick={toggleList}
                   >
-                    {inList ? <Check className="size-5 mr-2 text-primary" /> : <Plus className="size-5 mr-2" />}
+                    <div className="relative size-5 mr-2">
+                      <Plus className={cn('size-5 absolute inset-0 transition-all duration-200', inList ? 'opacity-0 rotate-90 scale-0' : 'opacity-100 rotate-0 scale-100')} />
+                      <Check className={cn('size-5 absolute inset-0 transition-all duration-200', inList ? 'opacity-100 rotate-0 scale-100' : 'opacity-0 -rotate-90 scale-0')} />
+                    </div>
                     {inList ? 'In Watchlist' : 'Add to List'}
                   </Button>
                   {data.imdbId && (
@@ -447,8 +453,8 @@ export function TitleDetailDialog() {
                               </div>
                             )}
                           </div>
-                          <p className="text-body-sm font-medium truncate group-hover:text-primary transition-colors">{c.name}</p>
-                          <p className="text-[11px] text-muted-foreground truncate">{c.character}</p>
+                          <p className="text-body-sm font-medium truncate group-hover:text-primary transition-colors" title={c.name}>{c.name}</p>
+                          <p className="text-[11px] text-muted-foreground truncate" title={c.character}>{c.character}</p>
                         </button>
                       ))}
                     </div>
