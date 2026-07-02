@@ -13,6 +13,7 @@ import { WatchlistModal } from '@/components/watchlist-modal'
 import { HistoryModal } from '@/components/history-modal'
 import { useUIStore } from '@/lib/store'
 import { useGlobalKeyboard } from '@/lib/use-global-keyboard'
+import { useWatchlistSync } from '@/lib/use-watchlist-sync'
 import { useEffect } from 'react'
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -22,6 +23,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // Wire up global keyboard shortcuts
   useGlobalKeyboard()
+
+  // Sync watchlist IDs into store (single fetch, shared by all PosterCards)
+  useWatchlistSync()
 
   // Parse shared link on page load (?title=movie:550 or ?title=tv:1399)
   useEffect(() => {
@@ -45,7 +49,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <>
       <LoadingBar />
       <Topbar />
-      <main className="flex-1 pt-[60px] min-h-screen flex flex-col">
+      <main className="flex-1 pt-[68px] min-h-screen flex flex-col">
         {children}
       </main>
       <Footer />

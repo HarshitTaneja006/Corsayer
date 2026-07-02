@@ -41,7 +41,7 @@ export function CarouselRow({ title, items, loading, icon, variant = 'default', 
   }
 
   return (
-    <section id={sectionId} className="relative scroll-mt-[80px]">
+    <section id={sectionId} className="relative scroll-mt-[88px]">
       <div className="flex items-center justify-between mb-3 px-4 sm:px-6 lg:px-8 max-w-screen-2xl mx-auto">
         <div className="flex items-center gap-2">
           {icon}

@@ -93,6 +93,9 @@ interface UIState {
   /** Keyboard shortcuts dialog */
   shortcutsOpen: boolean
   setShortcutsOpen: (o: boolean) => void
+  /** Watchlist IDs (client-side cache for PosterCard sync) */
+  watchlistIds: Set<string>
+  setWatchlistIds: (s: Set<string>) => void
 }
 
 export const useUIStore = create<UIState>((set) => ({
@@ -121,4 +124,6 @@ export const useUIStore = create<UIState>((set) => ({
   closePersonDetail: () => set({ personDetail: null }),
   shortcutsOpen: false,
   setShortcutsOpen: (o) => set({ shortcutsOpen: o }),
+  watchlistIds: new Set<string>(),
+  setWatchlistIds: (s) => set({ watchlistIds: s }),
 }))

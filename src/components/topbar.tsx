@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Compass, Film, Tv, Search, Settings, Menu, X, Skull, Keyboard, Bookmark, History } from 'lucide-react'
+import { Compass, Film, Tv, Search, Settings, Menu, X, Skull, Bookmark, History } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useUIStore } from '@/lib/store'
 import { useState, useEffect } from 'react'
@@ -17,7 +17,6 @@ const NAV = [
 export function Topbar() {
   const setCmdkOpen = useUIStore(s => s.setCmdkOpen)
   const setSettingsOpen = useUIStore(s => s.setSettingsOpen)
-  const setShortcutsOpen = useUIStore(s => s.setShortcutsOpen)
   const setWatchlistOpen = useUIStore(s => s.setWatchlistOpen)
   const setHistoryOpen = useUIStore(s => s.setHistoryOpen)
   const mobileNavOpen = useUIStore(s => s.mobileNavOpen)
@@ -34,13 +33,13 @@ export function Topbar() {
   return (
     <header
       className={cn(
-        'fixed top-0 inset-x-0 h-[60px] z-50',
+        'fixed top-0 inset-x-0 h-[68px] z-50',
         'bg-background/85 backdrop-blur-lg border-b border-border/60',
         scrolled && 'shadow-lg shadow-black/20'
       )}
     >
       <div className="h-full px-3 sm:px-4 lg:px-6 flex items-center gap-1.5 sm:gap-2 max-w-screen-2xl mx-auto">
-        {/* Mobile menu toggle — only shown on mobile */}
+        {/* Mobile menu toggle */}
         <Button
           variant="ghost"
           size="icon"
@@ -53,7 +52,7 @@ export function Topbar() {
 
         {/* Logo */}
         <Link href="/" className="flex items-center gap-2 group shrink-0">
-          <span className="relative flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-accent shadow-gold">
+          <span className="relative flex size-9 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-accent shadow-gold">
             <Skull className="size-5 text-primary-foreground" strokeWidth={2.2} />
           </span>
           <span className="font-display text-h4 font-semibold tracking-tight hidden sm:inline">
@@ -79,11 +78,11 @@ export function Topbar() {
           ))}
         </nav>
 
-        {/* Search bar — takes remaining space, no extra margins */}
+        {/* Search bar — takes remaining space */}
         <button
           onClick={() => setCmdkOpen(true)}
           className={cn(
-            'flex items-center gap-2 h-9 px-3 rounded-full',
+            'flex items-center gap-2 h-10 px-4 rounded-full',
             'bg-muted/50 border border-border/60 hover:border-primary/30 hover:bg-muted',
             'text-muted-foreground hover:text-foreground',
             'flex-1 min-w-0',
@@ -98,7 +97,7 @@ export function Topbar() {
           </kbd>
         </button>
 
-        {/* Action icons — all shown on desktop, only essential ones on mobile */}
+        {/* Watchlist */}
         <Button
           variant="ghost"
           size="icon"
@@ -109,6 +108,7 @@ export function Topbar() {
           <Bookmark className="size-5" />
         </Button>
 
+        {/* History */}
         <Button
           variant="ghost"
           size="icon"
@@ -119,17 +119,7 @@ export function Topbar() {
           <History className="size-5" />
         </Button>
 
-        {/* Keyboard + Settings hidden on mobile (accessible via burger menu) */}
-        <Button
-          variant="ghost"
-          size="icon"
-          className="rounded-full hover:bg-white/5 shrink-0 hidden lg:flex"
-          aria-label="Keyboard shortcuts"
-          onClick={() => setShortcutsOpen(true)}
-        >
-          <Keyboard className="size-5" />
-        </Button>
-
+        {/* Settings (hidden on mobile, accessible via burger) */}
         <Button
           variant="ghost"
           size="icon"
@@ -143,7 +133,7 @@ export function Topbar() {
 
       {/* Mobile nav drawer */}
       {mobileNavOpen && (
-        <div className="lg:hidden absolute top-[60px] inset-x-0 bg-background/95 backdrop-blur-xl border-b border-border animate-fade-in-up">
+        <div className="lg:hidden absolute top-[68px] inset-x-0 bg-background/95 backdrop-blur-xl border-b border-border animate-fade-in-up">
           <nav className="p-3 flex flex-col gap-1 max-w-screen-2xl mx-auto">
             {NAV.map((item) => (
               <Button
@@ -161,15 +151,6 @@ export function Topbar() {
               </Button>
             ))}
             <div className="h-px bg-border/40 my-1" />
-            <Button
-              variant="ghost"
-              size="lg"
-              className="justify-start rounded-xl px-4"
-              onClick={() => { setMobileNavOpen(false); setShortcutsOpen(true) }}
-            >
-              <Keyboard className="size-5 mr-3" />
-              Keyboard Shortcuts
-            </Button>
             <Button
               variant="ghost"
               size="lg"

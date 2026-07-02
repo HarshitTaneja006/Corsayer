@@ -48,7 +48,7 @@ export function HeroBanner({ slides }: HeroBannerProps) {
   return (
     <section
       id="home"
-      className="relative h-[72vh] min-h-[440px] w-full overflow-hidden scroll-mt-[60px]"
+      className="relative h-[72vh] min-h-[440px] w-full overflow-hidden scroll-mt-[68px]"
     >
       {/* Video + backdrop — child component owns video display state, remounts per slide */}
       <HeroBackdrop key={idx} slide={slide} />
