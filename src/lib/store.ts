@@ -43,10 +43,8 @@ export const useParamsStore = create<PlayerPrefs>()(
 )
 
 interface BrowseState {
-  /** Current search query (for highlighting in nav) */
   searchQuery: string
   setSearchQuery: (q: string) => void
-  /** Active media type filter */
   mediaType: 'movie' | 'tv' | 'all'
   setMediaType: (t: 'movie' | 'tv' | 'all') => void
 }
@@ -80,13 +78,14 @@ interface UIState {
   /** Settings sheet */
   settingsOpen: boolean
   setSettingsOpen: (o: boolean) => void
-  settingsTab: 'sources' | 'debrid' | 'scrapers' | 'preferences' | 'history' | 'watchlist'
+  settingsTab: 'sources' | 'debrid' | 'scrapers' | 'preferences'
   setSettingsTab: (t: UIState['settingsTab']) => void
-  /** Browse modal (genre/year/rating filters) */
-  browseOpen: boolean
-  setBrowseOpen: (o: boolean) => void
-  browseFilters: { type: 'movie' | 'tv'; genre?: number; year?: number; rating?: number; sort: string }
-  setBrowseFilters: (f: UIState['browseFilters']) => void
+  /** Watchlist modal */
+  watchlistOpen: boolean
+  setWatchlistOpen: (o: boolean) => void
+  /** History modal */
+  historyOpen: boolean
+  setHistoryOpen: (o: boolean) => void
   /** Person detail modal */
   personDetail: { id: number } | null
   openPersonDetail: (id: number) => void
@@ -113,10 +112,10 @@ export const useUIStore = create<UIState>((set) => ({
   setSettingsOpen: (o) => set({ settingsOpen: o }),
   settingsTab: 'sources',
   setSettingsTab: (t) => set({ settingsTab: t }),
-  browseOpen: false,
-  setBrowseOpen: (o) => set({ browseOpen: o }),
-  browseFilters: { type: 'movie', sort: 'popularity.desc' },
-  setBrowseFilters: (f) => set({ browseFilters: f }),
+  watchlistOpen: false,
+  setWatchlistOpen: (o) => set({ watchlistOpen: o }),
+  historyOpen: false,
+  setHistoryOpen: (o) => set({ historyOpen: o }),
   personDetail: null,
   openPersonDetail: (id) => set({ personDetail: { id } }),
   closePersonDetail: () => set({ personDetail: null }),

@@ -31,7 +31,6 @@ interface HomeData {
 
 export default function Home() {
   const setSettingsOpen = useUIStore(s => s.setSettingsOpen)
-  const setBrowseOpen = useUIStore(s => s.setBrowseOpen)
   const openTitleDetail = useUIStore(s => s.openTitleDetail)
   const { data, isLoading, error } = useQuery<HomeData>({
     queryKey: ['home'],
@@ -145,7 +144,7 @@ export default function Home() {
         />
 
         {/* Genre quick-access chips + I'm Feeling Lucky */}
-        <GenreChipsRow onBrowse={setBrowseOpen} onLucky={() => {
+        <GenreChipsRow onLucky={() => {
           // Pick a random title from trending and open its detail
           if (data.trending.length > 0) {
             const random = data.trending[Math.floor(Math.random() * data.trending.length)]

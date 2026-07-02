@@ -15,15 +15,13 @@ import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { DEBRID_PROVIDERS, SCRAPER_TYPES, EMBED_SOURCES } from '@/lib/sources'
 
-type Tab = 'sources' | 'debrid' | 'scrapers' | 'preferences' | 'history' | 'watchlist'
+type Tab = 'sources' | 'debrid' | 'scrapers' | 'preferences'
 
 const TABS: { key: Tab; label: string; icon: any }[] = [
   { key: 'sources', label: 'Sources', icon: Server },
   { key: 'debrid', label: 'Debrid', icon: KeyRound },
   { key: 'scrapers', label: 'Scrapers', icon: Shield },
   { key: 'preferences', label: 'Preferences', icon: Sliders },
-  { key: 'history', label: 'History', icon: History },
-  { key: 'watchlist', label: 'Watchlist', icon: Bookmark },
 ]
 
 export function SettingsSheet() {
@@ -67,8 +65,6 @@ export function SettingsSheet() {
             {tab === 'debrid' && <DebridTab />}
             {tab === 'scrapers' && <ScrapersTab />}
             {tab === 'preferences' && <PreferencesTab />}
-            {tab === 'history' && <HistoryTab />}
-            {tab === 'watchlist' && <WatchlistTab />}
           </div>
         </div>
       </SheetContent>

@@ -6,19 +6,40 @@ import { CommandPalette } from '@/components/command-palette'
 import { TitleDetailDialog } from '@/components/title-detail-dialog'
 import { PlayerOverlay } from '@/components/player-overlay'
 import { SettingsSheet } from '@/components/settings-sheet'
-import { BrowseModal } from '@/components/browse-modal'
 import { PersonDetailDialog } from '@/components/person-detail-dialog'
 import { ShortcutsDialog } from '@/components/shortcuts-dialog'
 import { LoadingBar } from '@/components/loading-bar'
+import { WatchlistModal } from '@/components/watchlist-modal'
+import { HistoryModal } from '@/components/history-modal'
 import { useUIStore } from '@/lib/store'
 import { useGlobalKeyboard } from '@/lib/use-global-keyboard'
+import { useEffect } from 'react'
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const cmdkOpen = useUIStore(s => s.cmdkOpen)
   const setCmdkOpen = useUIStore(s => s.setCmdkOpen)
+  const openTitleDetail = useUIStore(s => s.openTitleDetail)
 
-  // Wire up global keyboard shortcuts (G+H, B, /, ?, ,)
+  // Wire up global keyboard shortcuts
   useGlobalKeyboard()
+
+  // Parse shared link on page load (?title=movie:550 or ?title=tv:1399)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const titleParam = params.get('title')
+    if (titleParam) {
+      const [type, idStr] = titleParam.split(':')
+      if ((type === 'movie' || type === 'tv') && idStr) {
+        const id = parseInt(idStr, 10)
+        if (id > 0) {
+          // Small delay to let the page render first
+          setTimeout(() => openTitleDetail(type, id), 500)
+        }
+      }
+      // Clean the URL
+      window.history.replaceState({}, '', window.location.pathname)
+    }
+  }, [openTitleDetail])
 
   return (
     <>
@@ -32,9 +53,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <TitleDetailDialog />
       <PlayerOverlay />
       <SettingsSheet />
-      <BrowseModal />
       <PersonDetailDialog />
       <ShortcutsDialog />
+      <WatchlistModal />
+      <HistoryModal />
     </>
   )
 }

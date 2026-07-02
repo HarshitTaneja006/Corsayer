@@ -81,7 +81,7 @@ export const EMBED_SOURCES: EmbedSource[] = [
   },
   {
     key: 'vidsrc',
-    name: 'VidSrc',
+    name: 'VidSrc.net',
     tier: 'embed',
     supportsMovie: true,
     supportsTv: true,
@@ -90,9 +90,9 @@ export const EMBED_SOURCES: EmbedSource[] = [
     sandboxMode: 'none',
     description: 'Classic multi-server embed. Has popup ads; use an ad blocker.',
     buildUrl: (p) => {
-      const base = 'https://vidsrc.to'
-      if (p.mediaType === 'movie') return `${base}/v2/embed/movie/${p.tmdbId}`
-      return `${base}/v2/embed/tv/${p.tmdbId}/${p.season ?? 1}/${p.episode ?? 1}`
+      const base = 'https://vidsrc.net'
+      if (p.mediaType === 'movie') return `${base}/embed/movie/${p.tmdbId}`
+      return `${base}/embed/tv/${p.tmdbId}/${p.season ?? 1}/${p.episode ?? 1}`
     },
   },
   {
@@ -112,36 +112,35 @@ export const EMBED_SOURCES: EmbedSource[] = [
     },
   },
   {
-    key: 'apiplayer',
-    name: 'ApiPlayer.ru',
+    key: 'vidsrcicu',
+    name: 'VidSrc.icu',
     tier: 'embed',
     supportsMovie: true,
     supportsTv: true,
     qualities: ['HD', 'FHD'],
     defaultEnabled: true,
     sandboxMode: 'none',
-    description: 'Russian multi-server aggregator. Multiple mirrors, sometimes slow.',
+    description: 'Reliable VidSrc mirror. Good uptime, fast loading.',
     buildUrl: (p) => {
-      const base = 'https://apiplayer.ru'
-      const id = p.imdbId || p.tmdbId
-      if (p.mediaType === 'movie') return `${base}/movie?tmdb=${p.tmdbId}`
-      return `${base}/tv?tmdb=${p.tmdbId}&s=${p.season ?? 1}&e=${p.episode ?? 1}`
+      const base = 'https://vidsrc.icu/embed'
+      if (p.mediaType === 'movie') return `${base}/movie/${p.tmdbId}`
+      return `${base}/tv/${p.tmdbId}/${p.season ?? 1}/${p.episode ?? 1}`
     },
   },
   {
-    key: 'wfs',
-    name: 'WFS.lol',
+    key: 'smashystream',
+    name: 'SmashyStream',
     tier: 'embed',
     supportsMovie: true,
     supportsTv: true,
     qualities: ['HD', 'FHD'],
     defaultEnabled: true,
     sandboxMode: 'none',
-    description: 'Lightweight embed. Good for backups when others are down.',
+    description: 'Multi-server with good quality. Minimal ads.',
     buildUrl: (p) => {
-      const base = 'https://wfs.lol'
-      if (p.mediaType === 'movie') return `${base}/movie/${p.tmdbId}`
-      return `${base}/tv/${p.tmdbId}/${p.season ?? 1}/${p.episode ?? 1}`
+      const base = 'https://embed.smashystream.com/playere.php'
+      if (p.mediaType === 'movie') return `${base}?tmdb=${p.tmdbId}`
+      return `${base}?tmdb=${p.tmdbId}&season=${p.season ?? 1}&episode=${p.episode ?? 1}`
     },
   },
   {
@@ -155,9 +154,9 @@ export const EMBED_SOURCES: EmbedSource[] = [
     sandboxMode: 'none',
     description: 'Multi-server with 4K option on popular titles. Heavier ads.',
     buildUrl: (p) => {
-      const base = 'https://embed.su'
-      if (p.mediaType === 'movie') return `${base}/embed/movie/${p.tmdbId}`
-      return `${base}/embed/tv/${p.tmdbId}/${p.season ?? 1}/${p.episode ?? 1}`
+      const base = 'https://embed.su/embed'
+      if (p.mediaType === 'movie') return `${base}/movie/${p.tmdbId}`
+      return `${base}/tv/${p.tmdbId}/${p.season ?? 1}/${p.episode ?? 1}`
     },
   },
   {
@@ -189,7 +188,7 @@ export const EMBED_SOURCES: EmbedSource[] = [
     buildUrl: (p) => {
       const base = 'https://www.2embed.cc'
       if (p.mediaType === 'movie') return `${base}/embed/${p.tmdbId}`
-      return `${base}/embedtv/${p.tmdbId}&s=${p.season ?? 1}&e=${p.episode ?? 1}`
+      return `${base}/embedtv/${p.tmdbId}?s=${p.season ?? 1}&e=${p.episode ?? 1}`
     },
   },
 ]

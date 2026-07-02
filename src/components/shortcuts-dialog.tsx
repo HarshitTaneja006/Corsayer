@@ -12,16 +12,8 @@ const SHORTCUTS = [
       { keys: ['?'], label: 'Show this shortcuts dialog' },
       { keys: ['Esc'], label: 'Close current dialog / player' },
       { keys: ['/'], label: 'Focus search bar' },
-      { keys: ['G', 'H'], label: 'Go to Home' },
-      { keys: ['G', 'M'], label: 'Go to Movies section' },
-      { keys: ['G', 'T'], label: 'Go to TV Shows section' },
-      { keys: ['G', 'A'], label: 'Go to Anime section' },
-    ],
-  },
-  {
-    category: 'Browse & Discover',
-    items: [
-      { keys: ['B'], label: 'Open Browse catalog (filters)' },
+      { keys: ['W'], label: 'Open Watchlist' },
+      { keys: ['H'], label: 'Open History' },
       { keys: [','], label: 'Open Settings' },
     ],
   },
@@ -37,6 +29,14 @@ const SHORTCUTS = [
       { keys: ['↑'], label: 'Volume up 10%' },
       { keys: ['↓'], label: 'Volume down 10%' },
       { keys: ['0–9'], label: 'Jump to 0%–90% of duration' },
+    ],
+  },
+  {
+    category: 'Gallery',
+    items: [
+      { keys: ['←'], label: 'Previous image' },
+      { keys: ['→'], label: 'Next image' },
+      { keys: ['Esc'], label: 'Close lightbox' },
     ],
   },
 ]

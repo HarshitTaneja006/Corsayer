@@ -119,10 +119,19 @@ export function TitleDetailDialog() {
 
   return (
     <Dialog open={!!titleDetail} onOpenChange={handleOpenChange}>
-      <DialogContent showCloseButton={false} className="max-w-5xl w-[95vw] h-[90vh] p-0 gap-0 overflow-hidden bg-card border-border rounded-3xl">
+      <DialogContent showCloseButton={false} className="max-w-5xl w-[95vw] h-[90vh] p-0 gap-0 overflow-hidden bg-card border-border rounded-3xl relative">
         <DialogTitle className="sr-only">
           {data?.title ?? 'Title details'}
         </DialogTitle>
+        {/* Close button — fixed position relative to dialog, stays visible while scrolling */}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="absolute top-4 right-4 z-30 rounded-full bg-black/50 backdrop-blur-md hover:bg-black/80 text-white"
+          onClick={closeTitleDetail}
+        >
+          <X className="size-5" />
+        </Button>
         <div className="h-full overflow-y-auto">
           {isLoading && <DetailSkeleton />}
           {error && (
@@ -149,16 +158,6 @@ export function TitleDetailDialog() {
                 )}
                 <div className="absolute inset-0 bg-gradient-to-t from-card via-card/70 to-transparent" />
                 <div className="absolute inset-0 bg-gradient-to-r from-card/80 via-transparent to-transparent" />
-
-                {/* Close button */}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="absolute top-4 right-4 rounded-full bg-black/50 backdrop-blur-md hover:bg-black/80 text-white"
-                  onClick={closeTitleDetail}
-                >
-                  <X className="size-5" />
-                </Button>
 
                 {/* Title + poster overlap */}
                 <div className="absolute bottom-0 left-0 right-0 p-6 sm:p-8 flex items-end gap-6">
@@ -216,7 +215,7 @@ export function TitleDetailDialog() {
               </div>
 
               {/* Body */}
-              <div className="p-6 sm:p-8 space-y-8">
+              <div className="p-6 sm:p-8 space-y-10">
                 {/* Action bar */}
                 <div className="flex flex-wrap items-center gap-3">
                   <Button

@@ -3,6 +3,7 @@
 import Image from 'next/image'
 import { Play, Plus, Star, Check } from 'lucide-react'
 import { useState, useCallback } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import { useUIStore } from '@/lib/store'
@@ -39,9 +40,21 @@ export function PosterCard({
   size = 'md',
 }: PosterCardProps) {
   const [imgLoaded, setImgLoaded] = useState(false)
-  const [inList, setInList] = useState(false)
+  const qc = useQueryClient()
   const openTitleDetail = useUIStore(s => s.openTitleDetail)
   const openPlayer = useUIStore(s => s.openPlayer)
+
+  // Sync inList state with actual watchlist from server
+  const { data: watchlistData } = useQuery<{ items: { mediaType: string; tmdbId: number }[] }>({
+    queryKey: ['watchlist'],
+    queryFn: async () => {
+      const res = await fetch('/api/watchlist')
+      if (!res.ok) return { items: [] }
+      return res.json()
+    },
+    staleTime: 30_000,
+  })
+  const inList = !!(watchlistData?.items?.some(w => w.mediaType === type && w.tmdbId === id))
 
   const sizes = {
     sm: 'w-32 sm:w-36',
@@ -59,13 +72,14 @@ export function PosterCard({
         body: JSON.stringify({ mediaType: type, tmdbId: id }),
       })
       if (res.ok) {
-        setInList(!inList)
         toast.success(inList ? 'Removed from watchlist' : 'Added to watchlist')
+        qc.invalidateQueries({ queryKey: ['watchlist'] })
+        qc.invalidateQueries({ queryKey: ['home'] })
       }
     } catch {
       toast.error('Failed to update watchlist')
     }
-  }, [inList, type, id])
+  }, [inList, type, id, qc])
 
   const handleCardClick = useCallback(() => {
     // If there's a progress bar (continue-watching), jump straight to player

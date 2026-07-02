@@ -2,6 +2,7 @@
 
 import Image from 'next/image'
 import { Users } from 'lucide-react'
+import { useUIStore } from '@/lib/store'
 
 export interface PeopleItem {
   id: number
@@ -17,6 +18,8 @@ interface PeopleRowProps {
 }
 
 export function PeopleRow({ items, loading }: PeopleRowProps) {
+  const openPersonDetail = useUIStore(s => s.openPersonDetail)
+
   if (!loading && items.length === 0) return null
 
   return (
@@ -35,11 +38,12 @@ export function PeopleRow({ items, loading }: PeopleRowProps) {
               </div>
             ))
           : items.map(p => (
-              <div
+              <button
                 key={p.id}
+                onClick={() => openPersonDetail(p.id)}
                 className="group shrink-0 w-32 sm:w-36 text-center cursor-pointer"
               >
-                <div className="relative aspect-square rounded-full overflow-hidden bg-muted mb-2 ring-2 ring-transparent group-hover:ring-primary/40 transition-all group-hover:scale-105">
+                <div className="relative aspect-square rounded-full overflow-hidden bg-muted mb-2 ring-2 ring-transparent group-hover:ring-primary/40 group-hover:scale-105 transition-all">
                   {p.profilePath ? (
                     <Image
                       src={p.profilePath}
@@ -55,7 +59,7 @@ export function PeopleRow({ items, loading }: PeopleRowProps) {
                     </div>
                   )}
                 </div>
-                <p className="font-medium text-body-sm truncate">{p.name}</p>
+                <p className="font-medium text-body-sm truncate group-hover:text-primary transition-colors">{p.name}</p>
                 {p.knownForDepartment && (
                   <p className="text-[10px] text-muted-foreground truncate">{p.knownForDepartment}</p>
                 )}
@@ -64,7 +68,7 @@ export function PeopleRow({ items, loading }: PeopleRowProps) {
                     {p.knownFor.map(k => k.title).join(', ')}
                   </p>
                 )}
-              </div>
+              </button>
             ))}
       </div>
     </section>

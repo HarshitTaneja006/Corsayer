@@ -51,10 +51,19 @@ export function PersonDetailDialog() {
 
   return (
     <Dialog open={!!personDetail} onOpenChange={handleOpenChange}>
-      <DialogContent showCloseButton={false} className="max-w-5xl w-[95vw] h-[90vh] p-0 gap-0 overflow-hidden bg-card border-border rounded-3xl">
+      <DialogContent showCloseButton={false} className="max-w-5xl w-[95vw] h-[90vh] p-0 gap-0 overflow-hidden bg-card border-border rounded-3xl relative">
         <DialogTitle className="sr-only">
           {data?.name ?? 'Person details'}
         </DialogTitle>
+        {/* Close button — fixed position relative to dialog */}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="absolute top-4 right-4 z-30 rounded-full bg-black/50 backdrop-blur-md hover:bg-black/80 text-white"
+          onClick={closePersonDetail}
+        >
+          <X className="size-5" />
+        </Button>
         <div className="h-full overflow-y-auto">
           {isLoading && <PersonSkeleton />}
           {error && (
@@ -66,14 +75,6 @@ export function PersonDetailDialog() {
             <div className="relative">
               {/* Hero header with profile + info */}
               <div className="relative bg-gradient-to-br from-card via-card to-accent/10 p-6 sm:p-8 border-b border-border/60">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="absolute top-4 right-4 rounded-full bg-black/30 backdrop-blur-md hover:bg-black/60 text-white z-10"
-                  onClick={closePersonDetail}
-                >
-                  <X className="size-5" />
-                </Button>
                 <div className="flex flex-col sm:flex-row gap-6">
                   {/* Profile photo */}
                   <div className="w-32 h-48 sm:w-40 sm:h-60 rounded-2xl overflow-hidden bg-muted shrink-0 mx-auto sm:mx-0 shadow-2xl border-2 border-card">

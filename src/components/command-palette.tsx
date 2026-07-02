@@ -2,7 +2,7 @@
 
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { useEffect, useState } from 'react'
-import { Search, Film, Tv, TrendingUp, Sparkles, Settings, Home, Compass } from 'lucide-react'
+import { Search, Film, Tv, TrendingUp, Sparkles, Settings, Home, Bookmark, History } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useUIStore } from '@/lib/store'
 
@@ -19,7 +19,8 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const [q, setQ] = useState('')
   const openTitleDetail = useUIStore(s => s.openTitleDetail)
   const setSettingsOpen = useUIStore(s => s.setSettingsOpen)
-  const setBrowseOpen = useUIStore(s => s.setBrowseOpen)
+  const setWatchlistOpen = useUIStore(s => s.setWatchlistOpen)
+  const setHistoryOpen = useUIStore(s => s.setHistoryOpen)
 
   // Cmd+K / Ctrl+K
   useEffect(() => {
@@ -84,8 +85,11 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             <CommandItem onSelect={() => go(() => scrollTo('anime'))}>
               <Sparkles className="size-4" /> Anime Spotlight
             </CommandItem>
-            <CommandItem onSelect={() => go(() => setBrowseOpen(true))}>
-              <Compass className="size-4" /> Browse Catalog (filters)
+            <CommandItem onSelect={() => go(() => setWatchlistOpen(true))}>
+              <Bookmark className="size-4" /> Open Watchlist
+            </CommandItem>
+            <CommandItem onSelect={() => go(() => setHistoryOpen(true))}>
+              <History className="size-4" /> Open History
             </CommandItem>
             <CommandItem onSelect={() => go(() => setSettingsOpen(true))}>
               <Settings className="size-4" /> Open Settings
