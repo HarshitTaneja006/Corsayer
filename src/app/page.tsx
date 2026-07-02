@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { ChevronRight, Swords, Calendar } from 'lucide-react'
 import { useUIStore } from '@/lib/store'
 import { GenreChipsRow } from '@/components/genre-chips-row'
+import { EmptyStatePrompt } from '@/components/empty-state-prompt'
 
 interface HomeData {
   hero: (CarouselItem & { overview: string; backdropPath: string })[]
@@ -89,8 +90,8 @@ export default function Home() {
       <HeroBanner slides={data.hero} />
 
       <div className="space-y-12 py-10">
-        {/* Continue Watching — only show if user has history */}
-        {data.continueWatching && data.continueWatching.length > 0 && (
+        {/* Continue Watching — show if user has history, otherwise show empty-state prompt */}
+        {data.continueWatching && data.continueWatching.length > 0 ? (
           <CarouselRow
             title="Continue Watching"
             items={data.continueWatching}
@@ -98,15 +99,31 @@ export default function Home() {
             variant="progress"
             sectionId="continue-watching"
           />
+        ) : (
+          <EmptyStatePrompt
+            icon={<ContinueWatchingIcon className="size-6 text-primary" />}
+            title="No watch history yet"
+            description="Pick a movie or TV show to start watching. Your progress will be saved here so you can pick up where you left off."
+            actionLabel="Browse Trending"
+            onAction={() => document.getElementById('trending')?.scrollIntoView({ behavior: 'smooth' })}
+          />
         )}
 
-        {/* My List — only show if user has watchlist */}
-        {data.myList && data.myList.length > 0 && (
+        {/* My List — show if user has watchlist, otherwise show empty-state prompt */}
+        {data.myList && data.myList.length > 0 ? (
           <CarouselRow
             title="My List"
             items={data.myList}
             icon={<Bookmark className="size-5 text-primary" />}
             sectionId="my-list"
+          />
+        ) : (
+          <EmptyStatePrompt
+            icon={<Bookmark className="size-6 text-primary" />}
+            title="Your watchlist is empty"
+            description="Hover over any poster and click the + button to save titles here for later. Build your personal watchlist."
+            actionLabel="Discover Titles"
+            onAction={() => document.getElementById('trending')?.scrollIntoView({ behavior: 'smooth' })}
           />
         )}
 
