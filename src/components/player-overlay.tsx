@@ -3,7 +3,7 @@
 import { useUIStore } from '@/lib/store'
 import { useQuery } from '@tanstack/react-query'
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { X, Server, Shield, Loader2, AlertTriangle, SkipForward, ListVideo, ChevronDown, KeyRound, ExternalLink } from 'lucide-react'
+import { X, Server, Shield, Loader2, AlertTriangle, SkipForward, ListVideo, ChevronDown, KeyRound, ExternalLink, Clock, Play } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -12,6 +12,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { IFRAME_SANDBOX } from '@/lib/sources'
+import { useProgressTracking } from '@/lib/use-progress-tracking'
 
 interface Source {
   key: string
@@ -102,14 +103,17 @@ export function PlayerOverlay() {
   const selectedSource = data?.sources.find(s => s.key === selectedSourceKey) ?? null
 
   // Resolve debrid/scraper source to a direct stream URL
+  const [torrentResults, setTorrentResults] = useState<any[] | null>(null)
+  const [resolvingTorrent, setResolvingTorrent] = useState<string | null>(null)
+
   const resolveSource = useCallback(async (source: Source) => {
     if (source.tier === 'debrid') {
       setResolving(true)
       setResolveError(null)
       setResolvedStream(null)
+      setTorrentResults(null)
       try {
-        // For debrid, we need an infohash. In v1, we search via the scraper.
-        // For now, show a prompt to configure scraper + search.
+        // Step 1: search for torrents via the user's configured scraper
         const searchRes = await fetch('/api/debrid/search', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -121,27 +125,11 @@ export function PlayerOverlay() {
         }
         const searchData = await searchRes.json()
         if (!searchData.results?.length) {
-          throw new Error('No torrents found for this title. Try a different scraper.')
+          throw new Error('No torrents found for this title. Try a different scraper or query.')
         }
-        // Pick the best result (highest seeders)
-        const best = searchData.results.sort((a: any, b: any) => b.seeders - a.seeders)[0]
-
-        const resolveRes = await fetch('/api/debrid/resolve', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            provider: source.provider,
-            infoHash: best.infoHash,
-            magnet: best.magnet,
-          }),
-        })
-        if (!resolveRes.ok) {
-          const e = await resolveRes.json().catch(() => ({}))
-          throw new Error(e.error || 'Resolve failed')
-        }
-        const resolveData = await resolveRes.json()
-        setResolvedStream(resolveData.stream.url)
-        toast.success(`Streaming via ${source.provider}: ${best.title.slice(0, 40)}`)
+        // Show the list for the user to pick (sorted by seeders)
+        const sorted = searchData.results.sort((a: any, b: any) => b.seeders - a.seeders)
+        setTorrentResults(sorted)
       } catch (e: any) {
         setResolveError(e.message)
         toast.error(e.message)
@@ -154,6 +142,37 @@ export function PlayerOverlay() {
     }
   }, [data])
 
+  // Pick a specific torrent and resolve it via the debrid provider
+  const pickTorrent = useCallback(async (torrent: any) => {
+    if (!selectedSource?.provider) return
+    setResolvingTorrent(torrent.infoHash)
+    setResolveError(null)
+    try {
+      const resolveRes = await fetch('/api/debrid/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider: selectedSource.provider,
+          infoHash: torrent.infoHash,
+          magnet: torrent.magnet,
+        }),
+      })
+      if (!resolveRes.ok) {
+        const e = await resolveRes.json().catch(() => ({}))
+        throw new Error(e.error || 'Resolve failed')
+      }
+      const resolveData = await resolveRes.json()
+      setResolvedStream(resolveData.stream.url)
+      setTorrentResults(null)
+      toast.success(`Streaming via ${selectedSource.provider}: ${torrent.title.slice(0, 40)}`)
+    } catch (e: any) {
+      setResolveError(e.message)
+      toast.error(e.message)
+    } finally {
+      setResolvingTorrent(null)
+    }
+  }, [selectedSource])
+
   // Auto-resolve when a debrid source is selected
   useEffect(() => {
     if (selectedSource?.tier === 'debrid' && !resolvedStream && !resolving && !resolveError) {
@@ -163,6 +182,24 @@ export function PlayerOverlay() {
       setResolvedStream(null) // embeds play in iframe
     }
   }, [selectedSource, resolvedStream, resolving, resolveError, resolveSource])
+
+  // Progress tracking — record to watch history for "Continue Watching"
+  // Use safe defaults when player is null so hook order is stable.
+  const pType = player?.type ?? 'movie'
+  const pId = player?.id ?? 0
+  const { markStarted, registerVideo } = useProgressTracking({
+    mediaType: pType,
+    tmdbId: pId,
+    season: pType === 'tv' ? season : undefined,
+    episode: pType === 'tv' ? episode : undefined,
+    sourceUsed: selectedSource?.key,
+    enabled: !!player && !!selectedSource,
+  })
+
+  // Mark "started watching" once a source is selected
+  useEffect(() => {
+    if (selectedSource) markStarted()
+  }, [selectedSource?.key, markStarted])
 
   if (!player) return null
 
@@ -224,6 +261,10 @@ export function PlayerOverlay() {
               resolving={resolving}
               error={resolveError}
               provider={selectedSource.provider}
+              registerVideo={registerVideo}
+              torrentResults={torrentResults}
+              resolvingTorrent={resolvingTorrent}
+              onPickTorrent={pickTorrent}
             />
           ) : (
             <div className="text-center text-muted-foreground p-8 max-w-md">
@@ -290,11 +331,19 @@ function DebridPlayer({
   resolving,
   error,
   provider,
+  registerVideo,
+  torrentResults,
+  resolvingTorrent,
+  onPickTorrent,
 }: {
   streamUrl: string | null
   resolving: boolean
   error: string | null
   provider?: string
+  registerVideo?: (el: HTMLVideoElement | null) => void
+  torrentResults: any[] | null
+  resolvingTorrent: string | null
+  onPickTorrent: (t: any) => void
 }) {
   const videoRef = useRef<HTMLVideoElement>(null)
 
@@ -304,18 +353,76 @@ function DebridPlayer({
     videoRef.current.play().catch(() => {/* user gesture required */})
   }, [streamUrl])
 
-  if (resolving) {
+  // Register the video element with the progress-tracking hook
+  useEffect(() => {
+    if (registerVideo) registerVideo(videoRef.current)
+    return () => { if (registerVideo) registerVideo(null) }
+  }, [registerVideo, streamUrl])
+
+  // State 1: searching for torrents
+  if (resolving && !torrentResults) {
     return (
       <div className="flex flex-col items-center gap-4 text-muted-foreground p-8">
         <Loader2 className="size-10 animate-spin text-primary" />
-        <p className="text-body">Resolving via {provider}…</p>
+        <p className="text-body">Searching torrents via {provider}…</p>
         <p className="text-xs text-muted-foreground max-w-sm text-center">
-          Searching for cached torrents and resolving a direct stream. This usually takes 2–5 seconds.
+          Querying your configured scraper for cached torrents. This usually takes 2–5 seconds.
         </p>
       </div>
     )
   }
 
+  // State 2: show torrent picker
+  if (torrentResults && !streamUrl) {
+    return (
+      <div className="w-full h-full overflow-y-auto bg-background">
+        <div className="max-w-3xl mx-auto p-6">
+          <div className="flex items-center gap-3 mb-4">
+            <KeyRound className="size-6 text-primary" />
+            <div>
+              <h3 className="text-h4 font-semibold">Pick a torrent</h3>
+              <p className="text-xs text-muted-foreground">
+                {torrentResults.length} results from your scraper · resolving via {provider}
+              </p>
+            </div>
+          </div>
+          <div className="space-y-2">
+            {torrentResults.map((t, i) => (
+              <button
+                key={t.infoHash + i}
+                onClick={() => onPickTorrent(t)}
+                disabled={resolvingTorrent !== null}
+                className={cn(
+                  'w-full p-3 rounded-xl border text-left transition-all',
+                  'bg-card/60 border-border/60 hover:border-primary/40 hover:bg-card',
+                  'disabled:opacity-50 disabled:cursor-not-allowed'
+                )}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-body-sm truncate">{t.title}</p>
+                    <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
+                      <span className="text-emerald-500 font-medium">↑ {t.seeders}</span>
+                      <span>↓ {t.leechers}</span>
+                      <span>{formatBytes(t.size)}</span>
+                      {t.indexer && <span className="text-muted-foreground/60">· {t.indexer}</span>}
+                    </div>
+                  </div>
+                  {resolvingTorrent === t.infoHash ? (
+                    <Loader2 className="size-4 animate-spin text-primary shrink-0" />
+                  ) : (
+                    <Play className="size-4 text-primary shrink-0" />
+                  )}
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // State 3: error
   if (error) {
     return (
       <div className="flex flex-col items-center gap-4 text-muted-foreground p-8 max-w-md text-center">
@@ -329,6 +436,7 @@ function DebridPlayer({
     )
   }
 
+  // State 4: no stream yet, no torrents, no error — prompt
   if (!streamUrl) {
     return (
       <div className="flex flex-col items-center gap-3 text-muted-foreground p-8">
@@ -338,6 +446,7 @@ function DebridPlayer({
     )
   }
 
+  // State 5: playing
   return (
     <video
       ref={videoRef}
@@ -347,6 +456,15 @@ function DebridPlayer({
       playsInline
     />
   )
+}
+
+function formatBytes(bytes: number): string {
+  if (!bytes) return '?'
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  let i = 0
+  let n = bytes
+  while (n >= 1024 && i < units.length - 1) { n /= 1024; i++ }
+  return `${n.toFixed(1)} ${units[i]}`
 }
 
 function SourceCard({

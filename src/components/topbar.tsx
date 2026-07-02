@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Compass, Film, Tv, Search, Settings, Menu, X, Skull } from 'lucide-react'
+import { Compass, Film, Tv, Search, Settings, Menu, X, Skull, SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useUIStore } from '@/lib/store'
 import { useState, useEffect } from 'react'
@@ -17,6 +17,7 @@ const NAV = [
 export function Topbar() {
   const setCmdkOpen = useUIStore(s => s.setCmdkOpen)
   const setSettingsOpen = useUIStore(s => s.setSettingsOpen)
+  const setBrowseOpen = useUIStore(s => s.setBrowseOpen)
   const mobileNavOpen = useUIStore(s => s.mobileNavOpen)
   const setMobileNavOpen = useUIStore(s => s.setMobileNavOpen)
   const [scrolled, setScrolled] = useState(false)
@@ -79,6 +80,17 @@ export function Topbar() {
         {/* Spacer */}
         <div className="flex-1" />
 
+        {/* Browse trigger */}
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setBrowseOpen(true)}
+          className="rounded-full px-4 text-body-sm hover:bg-white/5 gap-2 hidden sm:flex"
+        >
+          <SlidersHorizontal className="size-4" />
+          <span className="hidden md:inline">Browse</span>
+        </Button>
+
         {/* Search trigger */}
         <Button
           variant="ghost"
@@ -124,6 +136,33 @@ export function Topbar() {
                 </Link>
               </Button>
             ))}
+            <Button
+              variant="ghost"
+              size="lg"
+              className="justify-start rounded-xl px-4"
+              onClick={() => { setMobileNavOpen(false); setBrowseOpen(true) }}
+            >
+              <SlidersHorizontal className="size-5 mr-3" />
+              Browse Catalog
+            </Button>
+            <Button
+              variant="ghost"
+              size="lg"
+              className="justify-start rounded-xl px-4"
+              onClick={() => { setMobileNavOpen(false); setCmdkOpen(true) }}
+            >
+              <Search className="size-5 mr-3" />
+              Search
+            </Button>
+            <Button
+              variant="ghost"
+              size="lg"
+              className="justify-start rounded-xl px-4"
+              onClick={() => { setMobileNavOpen(false); setSettingsOpen(true) }}
+            >
+              <Settings className="size-5 mr-3" />
+              Settings
+            </Button>
           </nav>
         </div>
       )}

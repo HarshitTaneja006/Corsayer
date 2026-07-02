@@ -6,6 +6,7 @@ import { CommandPalette } from '@/components/command-palette'
 import { TitleDetailDialog } from '@/components/title-detail-dialog'
 import { PlayerOverlay } from '@/components/player-overlay'
 import { SettingsSheet } from '@/components/settings-sheet'
+import { BrowseModal } from '@/components/browse-modal'
 import { useUIStore } from '@/lib/store'
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -23,6 +24,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <TitleDetailDialog />
       <PlayerOverlay />
       <SettingsSheet />
+      <BrowseModal />
     </>
   )
 }

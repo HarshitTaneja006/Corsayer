@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Server, KeyRound, Shield, Sliders, History, Bookmark, Plus, Trash2, CheckCircle2, XCircle, Loader2, ExternalLink, AlertTriangle } from 'lucide-react'
+import { Server, KeyRound, Shield, Sliders, History, Bookmark, Plus, Trash2, CheckCircle2, XCircle, Loader2, ExternalLink, AlertTriangle, Play } from 'lucide-react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -800,7 +800,15 @@ function HistoryTab() {
         )}
       </div>
       {data?.items?.length === 0 ? (
-        <p className="text-body-sm text-muted-foreground">No watch history yet. Start watching something!</p>
+        <div className="flex flex-col items-center justify-center py-16 text-center">
+          <div className="size-16 rounded-full bg-muted/50 flex items-center justify-center mb-4">
+            <History className="size-8 text-muted-foreground/60" />
+          </div>
+          <p className="font-medium text-body mb-1">No watch history yet</p>
+          <p className="text-body-sm text-muted-foreground max-w-xs">
+            Start watching a movie or TV show and it&apos;ll show up here so you can pick up where you left off.
+          </p>
+        </div>
       ) : (
         <div className="space-y-2">
           {data?.items?.map((h: any) => <HistoryRow key={h.id} item={h} />)}
@@ -813,21 +821,52 @@ function HistoryTab() {
 function HistoryRow({ item }: { item: any }) {
   const openPlayer = useUIStore(s => s.openPlayer)
   const progress = item.duration > 0 ? (item.position / item.duration) * 100 : 0
+
+  // Fetch title metadata for richer display
+  const { data: title } = useQuery<any>({
+    queryKey: ['title', item.mediaType, item.tmdbId],
+    queryFn: async () => {
+      const res = await fetch(`/api/title/${item.mediaType}/${item.tmdbId}`)
+      if (!res.ok) return null
+      return res.json()
+    },
+    staleTime: 10 * 60_000,
+  })
+
+  const titleName = title?.title || `TMDB #${item.tmdbId}`
+  const poster = title?.posterPath
+
   return (
     <button
       onClick={() => openPlayer({ type: item.mediaType, id: item.tmdbId, season: item.season ?? undefined, episode: item.episode ?? undefined })}
-      className="w-full p-3 rounded-xl border border-border/60 bg-card/60 hover:border-primary/40 transition-colors text-left flex items-center gap-3"
+      className="group w-full p-3 rounded-xl border border-border/60 bg-card/60 hover:border-primary/40 hover:bg-card transition-all text-left flex items-center gap-3"
     >
-      <History className="size-4 text-muted-foreground shrink-0" />
-      <div className="flex-1 min-w-0">
-        <p className="font-medium text-body-sm truncate">
-          {item.mediaType === 'tv' ? `S${item.season}·E${item.episode}` : 'Movie'} · TMDB #{item.tmdbId}
-        </p>
-        <p className="text-xs text-muted-foreground">{new Date(item.watchedAt).toLocaleString()}</p>
-        <div className="mt-1.5 h-1 bg-muted rounded-full overflow-hidden">
-          <div className="h-full bg-primary" style={{ width: `${Math.min(100, progress)}%` }} />
+      {poster ? (
+        <div className="w-10 h-14 rounded-md overflow-hidden bg-muted shrink-0">
+          <img src={poster} alt={titleName} className="w-full h-full object-cover" />
         </div>
+      ) : (
+        <div className="w-10 h-14 rounded-md bg-muted flex items-center justify-center shrink-0">
+          <History className="size-4 text-muted-foreground/60" />
+        </div>
+      )}
+      <div className="flex-1 min-w-0">
+        <p className="font-medium text-body-sm truncate">{titleName}</p>
+        <div className="flex items-center gap-2 mt-0.5">
+          {item.mediaType === 'tv' && (
+            <Badge variant="secondary" className="text-[10px] py-0 h-4">S{item.season}·E{item.episode}</Badge>
+          )}
+          <p className="text-xs text-muted-foreground">{new Date(item.watchedAt).toLocaleDateString()}</p>
+        </div>
+        {item.duration > 0 ? (
+          <div className="mt-1.5 h-1 bg-muted rounded-full overflow-hidden">
+            <div className="h-full bg-gradient-to-r from-primary to-accent transition-all" style={{ width: `${Math.min(100, progress)}%` }} />
+          </div>
+        ) : (
+          <p className="text-[10px] text-muted-foreground mt-1">Just started</p>
+        )}
       </div>
+      <Play className="size-4 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
     </button>
   )
 }
@@ -850,7 +889,15 @@ function WatchlistTab() {
     <div>
       <h3 className="text-h4 font-semibold mb-4">My Watchlist</h3>
       {data?.items?.length === 0 ? (
-        <p className="text-body-sm text-muted-foreground">Your watchlist is empty. Click + on any poster to add it.</p>
+        <div className="flex flex-col items-center justify-center py-16 text-center">
+          <div className="size-16 rounded-full bg-muted/50 flex items-center justify-center mb-4">
+            <Bookmark className="size-8 text-muted-foreground/60" />
+          </div>
+          <p className="font-medium text-body mb-1">Your watchlist is empty</p>
+          <p className="text-body-sm text-muted-foreground max-w-xs">
+            Hover over any poster and click the <Plus className="size-3 inline text-primary" /> button to save it here for later.
+          </p>
+        </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {data?.items?.map((item: any) => (
@@ -864,16 +911,41 @@ function WatchlistTab() {
 
 function WatchlistItem({ item }: { item: any }) {
   const openTitleDetail = useUIStore(s => s.openTitleDetail)
-  // We don't have poster URLs cached in watchlist, so just show a button
+
+  const { data: title } = useQuery<any>({
+    queryKey: ['title', item.mediaType, item.tmdbId],
+    queryFn: async () => {
+      const res = await fetch(`/api/title/${item.mediaType}/${item.tmdbId}`)
+      if (!res.ok) return null
+      return res.json()
+    },
+    staleTime: 10 * 60_000,
+  })
+
+  const titleName = title?.title || `TMDB #${item.tmdbId}`
+  const poster = title?.posterPath
+
   return (
     <button
       onClick={() => openTitleDetail(item.mediaType, item.tmdbId)}
-      className="p-3 rounded-xl border border-border/60 bg-card/60 hover:border-primary/40 transition-colors text-left"
+      className="group p-3 rounded-xl border border-border/60 bg-card/60 hover:border-primary/40 hover:bg-card transition-all text-left flex items-center gap-3"
     >
-      <Bookmark className="size-4 text-primary mb-2" />
-      <p className="font-medium text-body-sm truncate">{item.mediaType === 'tv' ? 'TV' : 'Movie'}</p>
-      <p className="text-xs text-muted-foreground">TMDB #{item.tmdbId}</p>
-      <p className="text-[10px] text-muted-foreground mt-1">Added {new Date(item.addedAt).toLocaleDateString()}</p>
+      {poster ? (
+        <div className="w-10 h-14 rounded-md overflow-hidden bg-muted shrink-0">
+          <img src={poster} alt={titleName} className="w-full h-full object-cover" />
+        </div>
+      ) : (
+        <div className="w-10 h-14 rounded-md bg-muted flex items-center justify-center shrink-0">
+          <Bookmark className="size-4 text-muted-foreground/60" />
+        </div>
+      )}
+      <div className="flex-1 min-w-0">
+        <p className="font-medium text-body-sm truncate">{titleName}</p>
+        <Badge variant="outline" className="text-[10px] py-0 h-4 mt-1">
+          {item.mediaType === 'tv' ? 'TV' : 'Movie'}
+        </Badge>
+        <p className="text-[10px] text-muted-foreground mt-1">Added {new Date(item.addedAt).toLocaleDateString()}</p>
+      </div>
     </button>
   )
 }

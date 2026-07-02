@@ -2,9 +2,8 @@
 
 import Image from 'next/image'
 import { Play, Plus, Star, Check } from 'lucide-react'
-import { useState } from 'react'
+import { useState, useCallback } from 'react'
 import { cn } from '@/lib/utils'
-import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { useUIStore } from '@/lib/store'
 
@@ -17,6 +16,8 @@ interface PosterCardProps {
   rating?: number
   /** Show "Continue Watching" progress bar */
   progress?: number // 0-100
+  /** Episode label for continue-watching (e.g. "S1·E3") */
+  episodeLabel?: string
   /** Quality badge text */
   quality?: string
   size?: 'sm' | 'md' | 'lg'
@@ -30,12 +31,14 @@ export function PosterCard({
   year,
   rating,
   progress,
+  episodeLabel,
   quality = 'HD',
   size = 'md',
 }: PosterCardProps) {
   const [imgLoaded, setImgLoaded] = useState(false)
   const [inList, setInList] = useState(false)
   const openTitleDetail = useUIStore(s => s.openTitleDetail)
+  const openPlayer = useUIStore(s => s.openPlayer)
 
   const sizes = {
     sm: 'w-32 sm:w-36',
@@ -43,7 +46,7 @@ export function PosterCard({
     lg: 'w-48 sm:w-52 md:w-56',
   }
 
-  const toggleList = async (e: React.MouseEvent) => {
+  const toggleList = useCallback(async (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
     try {
@@ -59,16 +62,36 @@ export function PosterCard({
     } catch {
       toast.error('Failed to update watchlist')
     }
+  }, [inList, type, id])
+
+  const handleCardClick = useCallback(() => {
+    // If there's a progress bar (continue-watching), jump straight to player
+    if (progress !== undefined && progress > 0) {
+      openPlayer({ type, id })
+    } else {
+      openTitleDetail(type, id)
+    }
+  }, [progress, type, id, openPlayer, openTitleDetail])
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      handleCardClick()
+    }
   }
 
   return (
-    <button
-      type="button"
-      onClick={() => openTitleDetail(type, id)}
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={handleCardClick}
+      onKeyDown={handleKeyDown}
+      aria-label={`${title}${year ? ` ${year}` : ''}${rating ? `, rating ${rating.toFixed(1)}` : ''}`}
       className={cn(
-        'group relative shrink-0 block text-left',
+        'group relative shrink-0 block text-left cursor-pointer',
         'rounded-xl overflow-hidden bg-card border border-border/40',
         'transition-all duration-300 hover:border-primary/40 hover:shadow-gold hover:scale-[1.03]',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         sizes[size]
       )}
     >
@@ -95,19 +118,28 @@ export function PosterCard({
         )}
 
         {/* Top-left quality badge */}
-        <div className="absolute top-2 left-2 rounded-md bg-black/70 backdrop-blur-md px-2 py-0.5 text-[10px] font-semibold text-white shadow-sm uppercase tracking-wide">
+        <div className="absolute top-2 left-2 rounded-md bg-black/70 backdrop-blur-md px-2 py-0.5 text-[10px] font-semibold text-white shadow-sm uppercase tracking-wide pointer-events-none">
           {quality}
         </div>
 
-        {/* Top-right watchlist toggle */}
+        {/* Episode label for continue-watching (top-left, replaces quality) */}
+        {episodeLabel && (
+          <div className="absolute top-2 left-2 rounded-md bg-primary/90 backdrop-blur-md px-2 py-0.5 text-[10px] font-semibold text-primary-foreground shadow-sm pointer-events-none">
+            {episodeLabel}
+          </div>
+        )}
+
+        {/* Top-right watchlist toggle (real button, not nested) */}
         <button
+          type="button"
           onClick={toggleList}
           className={cn(
-            'absolute top-2 right-2 size-8 rounded-full flex items-center justify-center',
+            'absolute top-2 right-2 size-8 rounded-full flex items-center justify-center z-10',
             'bg-black/50 backdrop-blur-md hover:bg-black/80 transition-all',
-            'opacity-0 group-hover:opacity-100 hover:scale-110'
+            'opacity-0 group-hover:opacity-100 hover:scale-110',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
           )}
-          aria-label={inList ? 'Remove from watchlist' : 'Add to watchlist'}
+          aria-label={inList ? `Remove ${title} from watchlist` : `Add ${title} to watchlist`}
         >
           {inList ? (
             <Check className="size-4 text-primary" />
@@ -118,15 +150,15 @@ export function PosterCard({
 
         {/* Rating badge (bottom-right, always visible) */}
         {rating !== undefined && rating > 0 && (
-          <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-md bg-black/70 backdrop-blur-md px-1.5 py-0.5 text-[10px] font-semibold text-white">
+          <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-md bg-black/70 backdrop-blur-md px-1.5 py-0.5 text-[10px] font-semibold text-white pointer-events-none">
             <Star className="size-3 fill-primary text-primary" />
             {rating.toFixed(1)}
           </div>
         )}
 
         {/* Hover scrim + play button */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-        <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300">
+        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
+        <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none">
           <span className="size-12 rounded-full bg-primary/90 backdrop-blur-md flex items-center justify-center shadow-gold scale-75 group-hover:scale-100 transition-transform duration-300">
             <Play className="size-5 text-primary-foreground fill-primary-foreground ml-0.5" />
           </span>
@@ -134,7 +166,7 @@ export function PosterCard({
 
         {/* Continue-watching progress bar */}
         {progress !== undefined && progress > 0 && (
-          <div className="absolute bottom-0 inset-x-0 h-1 bg-black/60">
+          <div className="absolute bottom-0 inset-x-0 h-1 bg-black/60 pointer-events-none">
             <div
               className="h-full bg-gradient-to-r from-primary to-accent"
               style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
@@ -146,9 +178,13 @@ export function PosterCard({
       {/* Title strip */}
       <div className="p-2.5">
         <h3 className="text-body-sm font-medium truncate leading-tight">{title}</h3>
-        {year && <p className="text-[11px] text-muted-foreground mt-0.5">{year}</p>}
+        <div className="flex items-center gap-1.5 mt-0.5">
+          {year && <p className="text-[11px] text-muted-foreground">{year}</p>}
+          {year && episodeLabel && <span className="text-[11px] text-muted-foreground/60">·</span>}
+          {episodeLabel && <p className="text-[11px] text-primary/80 font-medium">{episodeLabel}</p>}
+        </div>
       </div>
-    </button>
+    </div>
   )
 }
 

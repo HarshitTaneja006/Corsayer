@@ -82,6 +82,11 @@ interface UIState {
   setSettingsOpen: (o: boolean) => void
   settingsTab: 'sources' | 'debrid' | 'scrapers' | 'preferences' | 'history' | 'watchlist'
   setSettingsTab: (t: UIState['settingsTab']) => void
+  /** Browse modal (genre/year/rating filters) */
+  browseOpen: boolean
+  setBrowseOpen: (o: boolean) => void
+  browseFilters: { type: 'movie' | 'tv'; genre?: number; year?: number; rating?: number; sort: string }
+  setBrowseFilters: (f: UIState['browseFilters']) => void
 }
 
 export const useUIStore = create<UIState>((set) => ({
@@ -101,4 +106,8 @@ export const useUIStore = create<UIState>((set) => ({
   setSettingsOpen: (o) => set({ settingsOpen: o }),
   settingsTab: 'sources',
   setSettingsTab: (t) => set({ settingsTab: t }),
+  browseOpen: false,
+  setBrowseOpen: (o) => set({ browseOpen: o }),
+  browseFilters: { type: 'movie', sort: 'popularity.desc' },
+  setBrowseFilters: (f) => set({ browseFilters: f }),
 }))

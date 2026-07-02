@@ -15,6 +15,9 @@ export interface CarouselItem {
   rating?: number
   progress?: number
   quality?: string
+  episodeLabel?: string
+  season?: number
+  episode?: number
 }
 
 interface CarouselRowProps {
@@ -75,7 +78,7 @@ export function CarouselRow({ title, items, loading, icon, variant = 'default', 
           ? Array.from({ length: 8 }).map((_, i) => <PosterCardSkeleton key={i} />)
           : items.map((it) => (
               <PosterCard
-                key={`${it.type}-${it.id}`}
+                key={`${it.type}-${it.id}${it.season ? `-s${it.season}e${it.episode}` : ''}`}
                 id={it.id}
                 type={it.type}
                 title={it.title}
@@ -83,6 +86,7 @@ export function CarouselRow({ title, items, loading, icon, variant = 'default', 
                 year={it.year}
                 rating={it.rating}
                 progress={variant === 'progress' ? it.progress : undefined}
+                episodeLabel={variant === 'progress' ? it.episodeLabel : undefined}
                 quality={it.quality}
               />
             ))}

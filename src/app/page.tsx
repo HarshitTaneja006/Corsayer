@@ -1,11 +1,11 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { HeroBanner, HeroSkeleton, type HeroSlide } from '@/components/hero-banner'
+import { HeroBanner, HeroSkeleton } from '@/components/hero-banner'
 import { CarouselRow, type CarouselItem } from '@/components/carousel'
-import { TrendingUp, Film, Tv, Star, Flame, ContinueWatchingIcon } from '@/components/icons'
+import { TrendingUp, Film, Tv, Star, Flame, ContinueWatchingIcon, Bookmark, Sparkles, Compass } from '@/components/icons'
 import { Button } from '@/components/ui/button'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Swords } from 'lucide-react'
 import { useUIStore } from '@/lib/store'
 
 interface HomeData {
@@ -17,10 +17,14 @@ interface HomeData {
   popularTv: CarouselItem[]
   topRatedMovies: CarouselItem[]
   topRatedTv: CarouselItem[]
+  anime: CarouselItem[]
+  continueWatching: (CarouselItem & { progress: number; episodeLabel?: string; season?: number; episode?: number })[]
+  myList: CarouselItem[]
 }
 
 export default function Home() {
   const setSettingsOpen = useUIStore(s => s.setSettingsOpen)
+  const setBrowseOpen = useUIStore(s => s.setBrowseOpen)
   const { data, isLoading, error } = useQuery<HomeData>({
     queryKey: ['home'],
     queryFn: async () => {
@@ -78,12 +82,52 @@ export default function Home() {
       <HeroBanner slides={data.hero} />
 
       <div className="space-y-12 py-10">
+        {/* Continue Watching — only show if user has history */}
+        {data.continueWatching && data.continueWatching.length > 0 && (
+          <CarouselRow
+            title="Continue Watching"
+            items={data.continueWatching}
+            icon={<ContinueWatchingIcon className="size-5 text-primary" />}
+            variant="progress"
+            sectionId="continue-watching"
+          />
+        )}
+
+        {/* My List — only show if user has watchlist */}
+        {data.myList && data.myList.length > 0 && (
+          <CarouselRow
+            title="My List"
+            items={data.myList}
+            icon={<Bookmark className="size-5 text-primary" />}
+            sectionId="my-list"
+          />
+        )}
+
         <CarouselRow
           title="Trending This Week"
           items={data.trending}
           icon={<TrendingUp className="size-5 text-primary" />}
           sectionId="trending"
         />
+
+        {/* Browse by genre CTA */}
+        <section className="px-4 sm:px-6 lg:px-8 max-w-screen-2xl mx-auto">
+          <button
+            onClick={() => setBrowseOpen(true)}
+            className="group w-full flex items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl border border-border/60 bg-card/60 hover:bg-card hover:border-primary/40 transition-all"
+          >
+            <div className="flex items-center gap-3">
+              <span className="size-10 rounded-xl bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center">
+                <Compass className="size-5 text-primary" />
+              </span>
+              <div className="text-left">
+                <p className="font-semibold">Browse by genre, year, or rating</p>
+                <p className="text-xs text-muted-foreground">Filter the full TMDB catalog — discover hidden gems</p>
+              </div>
+            </div>
+            <ChevronRight className="size-5 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all" />
+          </button>
+        </section>
 
         <CarouselRow
           title="Popular Movies"
@@ -98,6 +142,16 @@ export default function Home() {
           icon={<Tv className="size-5 text-accent" />}
           sectionId="tv"
         />
+
+        {/* Anime section */}
+        {data.anime && data.anime.length > 0 && (
+          <CarouselRow
+            title="Anime Spotlight"
+            items={data.anime}
+            icon={<Sparkles className="size-5 text-primary" />}
+            sectionId="anime"
+          />
+        )}
 
         <CarouselRow
           title="Top Rated Movies"
@@ -129,6 +183,10 @@ export default function Home() {
             <div className="absolute -top-10 -right-10 size-40 rounded-full bg-primary/10 blur-3xl" />
             <div className="absolute -bottom-10 -left-10 size-40 rounded-full bg-accent/10 blur-3xl" />
             <div className="relative max-w-2xl">
+              <div className="inline-flex items-center gap-2 mb-3 px-3 py-1 rounded-full bg-primary/10 border border-primary/20">
+                <Swords className="size-3.5 text-primary" />
+                <span className="text-caption text-primary font-semibold">PRIVATEER&apos;S ARMORY</span>
+              </div>
               <h2 className="text-h2 font-semibold tracking-tight mb-3">
                 Bring your own <span className="text-gradient-gold">debrid</span>
               </h2>

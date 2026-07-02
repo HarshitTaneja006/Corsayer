@@ -2,7 +2,7 @@
 
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { useEffect, useState } from 'react'
-import { Search, Film, Tv, TrendingUp, Sparkles, Settings, Home } from 'lucide-react'
+import { Search, Film, Tv, TrendingUp, Sparkles, Settings, Home, Compass } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useUIStore } from '@/lib/store'
 
@@ -19,6 +19,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const [q, setQ] = useState('')
   const openTitleDetail = useUIStore(s => s.openTitleDetail)
   const setSettingsOpen = useUIStore(s => s.setSettingsOpen)
+  const setBrowseOpen = useUIStore(s => s.setBrowseOpen)
 
   // Cmd+K / Ctrl+K
   useEffect(() => {
@@ -79,6 +80,12 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             </CommandItem>
             <CommandItem onSelect={() => go(() => scrollTo('trending'))}>
               <TrendingUp className="size-4" /> Trending Now
+            </CommandItem>
+            <CommandItem onSelect={() => go(() => scrollTo('anime'))}>
+              <Sparkles className="size-4" /> Anime Spotlight
+            </CommandItem>
+            <CommandItem onSelect={() => go(() => setBrowseOpen(true))}>
+              <Compass className="size-4" /> Browse Catalog (filters)
             </CommandItem>
             <CommandItem onSelect={() => go(() => setSettingsOpen(true))}>
               <Settings className="size-4" /> Open Settings

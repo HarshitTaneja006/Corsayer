@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server'
-import { trending, popularMovies, popularTv, topRatedMovies, topRatedTv, imageUrl, backdropUrl, getTitle, getYear } from '@/lib/tmdb'
+import { trending, popularMovies, popularTv, topRatedMovies, topRatedTv, discover, imageUrl, backdropUrl, getTitle, getYear, movieDetail, tvDetail } from '@/lib/tmdb'
 import { withErrors, ok } from '@/lib/api'
 import { rateLimit, getClientIp } from '@/lib/rate-limit'
+import { getOrCreateUser } from '@/lib/user'
+import { db } from '@/lib/db'
 
 export const dynamic = 'force-dynamic'
 
@@ -10,7 +12,8 @@ export const GET = withErrors(async (req: Request) => {
   const rl = rateLimit(`home:${ip}`, { limit: 30, windowMs: 60_000 })
   if (!rl.ok) return NextResponse.json({ error: 'Too many requests' }, { status: 429 })
 
-  const [trendingAll, trendingMovies, trendingTv, popMovies, popTv, topMovies, topTv] = await Promise.all([
+  // Fire all TMDB calls + user data in parallel
+  const [trendingAll, trendingMovies, trendingTv, popMovies, popTv, topMovies, topTv, animeMovies, animeTv, user] = await Promise.all([
     trending('all', 'week'),
     trending('movie', 'week'),
     trending('tv', 'week'),
@@ -18,6 +21,12 @@ export const GET = withErrors(async (req: Request) => {
     popularTv(1),
     topRatedMovies(1),
     topRatedTv(1),
+    // Anime movies: animation genre (16) + Japanese origin + sort by popularity
+    discover({ mediaType: 'movie', withGenres: [16], withOriginCountry: 'JP', sortBy: 'popularity.desc' }),
+    // Anime TV: animation genre (16) + Japanese origin
+    discover({ mediaType: 'tv', withGenres: [16], withOriginCountry: 'JP', sortBy: 'popularity.desc' }),
+    // Get or create the local user (so we have a userId cookie)
+    getOrCreateUser(),
   ])
 
   const map = (m: any, fallbackType?: 'movie' | 'tv') => ({
@@ -31,6 +40,86 @@ export const GET = withErrors(async (req: Request) => {
     overview: m.overview ?? '',
   })
 
+  // Build Continue Watching from user's watch history (top 20 unfinished),
+  // then fetch each title's metadata in parallel.
+  const history = await db.watchHistory.findMany({
+    where: { userId: user.id, finished: false },
+    orderBy: { watchedAt: 'desc' },
+    take: 20,
+  })
+
+  // Deduplicate — pick the most recent watch per (mediaType, tmdbId) for movies,
+  // or per (mediaType, tmdbId, season, episode) for TV
+  const seen = new Set<string>()
+  const uniqueHistory = history.filter(h => {
+    const key = h.mediaType === 'tv'
+      ? `${h.mediaType}-${h.tmdbId}-${h.season}-${h.episode}`
+      : `${h.mediaType}-${h.tmdbId}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  }).slice(0, 12)
+
+  // Fetch metadata for each history item in parallel (with caching, so fast)
+  const continueWatching = await Promise.all(
+    uniqueHistory.map(async (h) => {
+      try {
+        const detail = h.mediaType === 'movie' ? await movieDetail(h.tmdbId) : await tvDetail(h.tmdbId)
+        const progress = h.duration > 0 ? Math.min(100, Math.round((h.position / h.duration) * 100)) : 0
+        return {
+          id: h.tmdbId,
+          type: h.mediaType as 'movie' | 'tv',
+          title: getTitle(detail),
+          posterPath: imageUrl(detail.poster_path, 'w500'),
+          backdropPath: backdropUrl(detail.backdrop_path, 'w1280'),
+          year: getYear(detail),
+          rating: detail.vote_average ?? 0,
+          overview: detail.overview ?? '',
+          progress,
+          season: h.season ?? undefined,
+          episode: h.episode ?? undefined,
+          episodeLabel: h.mediaType === 'tv' ? `S${h.season}·E${h.episode}` : undefined,
+          position: h.position,
+          duration: h.duration,
+        }
+      } catch {
+        return null
+      }
+    })
+  ).then(items => items.filter(Boolean) as any[])
+
+  // Build My List from watchlist (top 18)
+  const watchlist = await db.watchlistItem.findMany({
+    where: { userId: user.id },
+    orderBy: { addedAt: 'desc' },
+    take: 18,
+  })
+  const myList = await Promise.all(
+    watchlist.map(async (w) => {
+      try {
+        const detail = w.mediaType === 'movie' ? await movieDetail(w.tmdbId) : await tvDetail(w.tmdbId)
+        return {
+          id: w.tmdbId,
+          type: w.mediaType as 'movie' | 'tv',
+          title: getTitle(detail),
+          posterPath: imageUrl(detail.poster_path, 'w500'),
+          backdropPath: backdropUrl(detail.backdrop_path, 'w1280'),
+          year: getYear(detail),
+          rating: detail.vote_average ?? 0,
+          overview: detail.overview ?? '',
+        }
+      } catch {
+        return null
+      }
+    })
+  ).then(items => items.filter(Boolean) as any[])
+
+  // Merge anime movies + TV into one row, movies first
+  const anime = [
+    ...animeMovies.results.slice(0, 10).map((m: any) => map(m, 'movie')),
+    ...animeTv.results.slice(0, 10).map((m: any) => map(m, 'tv')),
+  ].slice(0, 20)
+
   return ok({
     hero: trendingAll.results.slice(0, 6).map((m: any) => map(m)),
     trending: trendingAll.results.slice(0, 20).map((m: any) => map(m)),
@@ -40,5 +129,8 @@ export const GET = withErrors(async (req: Request) => {
     popularTv: popTv.results.slice(0, 20).map((m: any) => map(m, 'tv')),
     topRatedMovies: topMovies.results.slice(0, 20).map((m: any) => map(m, 'movie')),
     topRatedTv: topTv.results.slice(0, 20).map((m: any) => map(m, 'tv')),
+    anime,
+    continueWatching,
+    myList,
   })
 })
