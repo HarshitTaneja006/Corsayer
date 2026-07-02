@@ -1,12 +1,14 @@
 'use client'
 
 import Image from 'next/image'
-import { Play, Info, Star, Calendar, Volume2, VolumeX } from 'lucide-react'
+import { Play, Info, Star, Calendar, Volume2, VolumeX, Plus, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { useState, useEffect } from 'react'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/lib/store'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 
 export interface HeroSlide {
   id: number
@@ -111,6 +113,8 @@ export function HeroBanner({ slides }: HeroBannerProps) {
               <Info className="size-5 mr-2" />
               More Info
             </Button>
+            {/* Add to Watchlist */}
+            <HeroWatchlistButton slide={slide} />
           </div>
 
           {/* Slide indicators */}
@@ -212,5 +216,52 @@ export function HeroSkeleton() {
         </div>
       </div>
     </section>
+  )
+}
+
+/** Add-to-watchlist button for hero banner slides */
+function HeroWatchlistButton({ slide }: { slide: HeroSlide }) {
+  const qc = useQueryClient()
+  const { data: watchlistData } = useQuery<{ items: { mediaType: string; tmdbId: number }[] }>({
+    queryKey: ['watchlist'],
+    queryFn: async () => {
+      const res = await fetch('/api/watchlist')
+      if (!res.ok) return { items: [] }
+      return res.json()
+    },
+    staleTime: 30_000,
+  })
+
+  const inList = !!(watchlistData?.items?.some(
+    w => w.mediaType === slide.type && w.tmdbId === slide.id
+  ))
+
+  const toggle = async () => {
+    try {
+      const res = await fetch('/api/watchlist', {
+        method: inList ? 'DELETE' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mediaType: slide.type, tmdbId: slide.id }),
+      })
+      if (res.ok) {
+        toast.success(inList ? 'Removed from watchlist' : 'Added to watchlist')
+        qc.invalidateQueries({ queryKey: ['watchlist'] })
+        qc.invalidateQueries({ queryKey: ['home'] })
+      }
+    } catch {
+      toast.error('Failed to update watchlist')
+    }
+  }
+
+  return (
+    <Button
+      size="lg"
+      variant="secondary"
+      className="rounded-full h-12 w-12 p-0 bg-black/60 backdrop-blur-md text-white border border-white/20 hover:bg-black/80 active:scale-95 transition-transform duration-100"
+      onClick={toggle}
+      aria-label={inList ? 'Remove from watchlist' : 'Add to watchlist'}
+    >
+      {inList ? <Check className="size-5 text-primary" /> : <Plus className="size-5" />}
+    </Button>
   )
 }

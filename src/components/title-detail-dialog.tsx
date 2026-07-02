@@ -446,6 +446,33 @@ export function TitleDetailDialog() {
                   </div>
                 )}
 
+                {/* Where to Watch — streaming providers */}
+                {data.watchProviders && data.watchProviders.length > 0 && (
+                  <div>
+                    <h3 className="text-h4 font-semibold mb-4">Where to Watch (Official)</h3>
+                    <div className="flex flex-wrap items-center gap-3">
+                      {data.watchProviders.slice(0, 8).map((p: any) => (
+                        <div key={p.provider_id} className="flex items-center gap-2 px-3 py-2 rounded-xl bg-muted/40 border border-border/40">
+                          {p.logo_path && (
+                            <Image
+                              src={`https://image.tmdb.org/t/p/w92${p.logo_path}`}
+                              alt={p.provider_name}
+                              width={24}
+                              height={24}
+                              className="size-6 rounded object-contain"
+                              unoptimized
+                            />
+                          )}
+                          <span className="text-body-sm font-medium">{p.provider_name}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-2">
+                      Or use Corsayer&apos;s embed sources and debrid integration for free playback.
+                    </p>
+                  </div>
+                )}
+
                 {/* Production companies */}
                 {data.productionCompanies.length > 0 && (
                   <div>

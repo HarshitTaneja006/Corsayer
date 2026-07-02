@@ -3,7 +3,7 @@
 import { useUIStore } from '@/lib/store'
 import { useQuery } from '@tanstack/react-query'
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
-import { X, Server, Shield, Loader2, AlertTriangle, SkipForward, ListVideo, ChevronDown, KeyRound, ExternalLink, Clock, Play, Sparkles, Keyboard } from 'lucide-react'
+import { X, Server, Shield, Loader2, AlertTriangle, SkipForward, ListVideo, ChevronDown, KeyRound, ExternalLink, Clock, Play, Sparkles, Keyboard, RotateCcw, RotateCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -592,7 +592,7 @@ function DebridPlayer({
 
   // State 5: playing
   return (
-    <div className="relative w-full h-full">
+    <div className="relative w-full h-full group/player">
       <video
         ref={videoRef}
         controls
@@ -600,7 +600,38 @@ function DebridPlayer({
         className="w-full h-full"
         playsInline
         onEnded={onEnded}
+        onDoubleClick={() => {
+          const v = videoRef.current
+          if (!v) return
+          if (document.fullscreenElement) document.exitFullscreen()
+          else v.requestFullscreen?.().catch(() => {})
+        }}
       />
+      {/* Skip Intro / Skip Credits buttons — appear on hover, bottom-right above controls */}
+      <div className="absolute bottom-20 right-4 flex gap-2 opacity-0 group-hover/player:opacity-100 transition-opacity duration-150 pointer-events-none">
+        <button
+          onClick={() => {
+            const v = videoRef.current
+            if (v) v.currentTime = Math.max(0, v.currentTime - 30)
+          }}
+          className="px-3 py-1.5 rounded-lg bg-black/70 backdrop-blur-md text-white text-xs font-medium hover:bg-black/90 border border-white/20 transition-colors pointer-events-auto flex items-center gap-1"
+          aria-label="Skip back 30s"
+        >
+          <RotateCcw className="size-3" />
+          -30s
+        </button>
+        <button
+          onClick={() => {
+            const v = videoRef.current
+            if (v) v.currentTime = Math.min(v.duration || 0, v.currentTime + 30)
+          }}
+          className="px-3 py-1.5 rounded-lg bg-black/70 backdrop-blur-md text-white text-xs font-medium hover:bg-black/90 border border-white/20 transition-colors pointer-events-auto flex items-center gap-1"
+          aria-label="Skip forward 30s"
+        >
+          +30s
+          <RotateCw className="size-3" />
+        </button>
+      </div>
       {/* Up Next overlay — shown when the current episode ends */}
       {showUpNext && nextEpisode && (
         <div className="absolute inset-0 bg-background/90 backdrop-blur-md flex items-center justify-center animate-fade-in-up">
