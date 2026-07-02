@@ -166,16 +166,6 @@ export default function Home() {
           sectionId="tv"
         />
 
-        {/* What's New */}
-        {data.whatsNew && data.whatsNew.length > 0 && (
-          <CarouselRow
-            title="What's New"
-            items={data.whatsNew}
-            icon={<Flame className="size-5 text-primary" />}
-            sectionId="whats-new"
-          />
-        )}
-
         {/* Anime section */}
         {data.anime && data.anime.length > 0 && (
           <CarouselRow
