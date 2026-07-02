@@ -8,6 +8,7 @@ import { TrendingUp, Film, Tv, Star, Flame, ContinueWatchingIcon, Bookmark, Spar
 import { Button } from '@/components/ui/button'
 import { ChevronRight, Swords, Calendar } from 'lucide-react'
 import { useUIStore } from '@/lib/store'
+import { GenreChipsRow } from '@/components/genre-chips-row'
 
 interface HomeData {
   hero: (CarouselItem & { overview: string; backdropPath: string })[]
@@ -29,6 +30,7 @@ interface HomeData {
 export default function Home() {
   const setSettingsOpen = useUIStore(s => s.setSettingsOpen)
   const setBrowseOpen = useUIStore(s => s.setBrowseOpen)
+  const openTitleDetail = useUIStore(s => s.openTitleDetail)
   const { data, isLoading, error } = useQuery<HomeData>({
     queryKey: ['home'],
     queryFn: async () => {
@@ -114,24 +116,14 @@ export default function Home() {
           sectionId="trending"
         />
 
-        {/* Browse by genre CTA */}
-        <section className="px-4 sm:px-6 lg:px-8 max-w-screen-2xl mx-auto">
-          <button
-            onClick={() => setBrowseOpen(true)}
-            className="group w-full flex items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl border border-border/60 bg-card/60 hover:bg-card hover:border-primary/40 transition-all"
-          >
-            <div className="flex items-center gap-3">
-              <span className="size-10 rounded-xl bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center">
-                <Compass className="size-5 text-primary" />
-              </span>
-              <div className="text-left">
-                <p className="font-semibold">Browse by genre, year, or rating</p>
-                <p className="text-xs text-muted-foreground">Filter the full TMDB catalog — discover hidden gems</p>
-              </div>
-            </div>
-            <ChevronRight className="size-5 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all" />
-          </button>
-        </section>
+        {/* Genre quick-access chips + I'm Feeling Lucky */}
+        <GenreChipsRow onBrowse={setBrowseOpen} onLucky={() => {
+          // Pick a random title from trending and open its detail
+          if (data.trending.length > 0) {
+            const random = data.trending[Math.floor(Math.random() * data.trending.length)]
+            openTitleDetail(random.type, random.id)
+          }
+        }} />
 
         <CarouselRow
           title="Popular Movies"

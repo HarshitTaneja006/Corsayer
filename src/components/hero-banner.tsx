@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { Play, Info, Star, Calendar } from 'lucide-react'
+import { Play, Info, Star, Calendar, Volume2, VolumeX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { useState, useEffect } from 'react'
@@ -18,6 +18,7 @@ export interface HeroSlide {
   year: string
   rating: number
   genres?: string[]
+  trailerKey?: string | null
 }
 
 interface HeroBannerProps {
@@ -29,10 +30,10 @@ export function HeroBanner({ slides }: HeroBannerProps) {
   const openPlayer = useUIStore(s => s.openPlayer)
   const openTitleDetail = useUIStore(s => s.openTitleDetail)
 
-  // Auto-advance every 8s
+  // Auto-advance every 10s
   useEffect(() => {
     if (slides.length <= 1) return
-    const t = setInterval(() => setIdx(i => (i + 1) % slides.length), 8000)
+    const t = setInterval(() => setIdx(i => (i + 1) % slides.length), 10000)
     return () => clearInterval(t)
   }, [slides.length])
 
@@ -47,17 +48,17 @@ export function HeroBanner({ slides }: HeroBannerProps) {
       id="home"
       className="relative h-[72vh] min-h-[440px] w-full overflow-hidden scroll-mt-[68px]"
     >
-      {/* Backdrop — child component remounts per-idx via key, owns its loaded state */}
-      <BackdropImage key={idx} src={slide.backdropPath} alt={slide.title} />
+      {/* Video + backdrop — child component owns video display state, remounts per slide */}
+      <HeroBackdrop key={idx} slide={slide} />
 
       {/* Scrim gradients for readability */}
       <div className="absolute inset-0 scrim-left pointer-events-none" />
       <div className="absolute inset-0 scrim-bottom pointer-events-none" />
-      <div className="absolute inset-0 scrim-radial opacity-60 pointer-events-none" />
+      <div className="absolute inset-0 bg-black/20 pointer-events-none" />
 
       {/* Content */}
       <div className="relative h-full flex items-end pb-12 sm:pb-16 lg:pb-20 px-4 sm:px-6 lg:px-12 max-w-screen-2xl mx-auto">
-        <div className="max-w-2xl animate-fade-in-up">
+        <div className="max-w-2xl">
           {/* Badges */}
           <div className="flex items-center gap-2 mb-4">
             <Badge className="bg-primary/90 text-primary-foreground border-0 hover:bg-primary">
@@ -95,7 +96,7 @@ export function HeroBanner({ slides }: HeroBannerProps) {
           <div className="flex flex-wrap items-center gap-3">
             <Button
               size="lg"
-              className="rounded-full px-6 h-12 bg-primary text-primary-foreground hover:bg-primary/90 shadow-gold hover:scale-105 active:scale-95 transition-all"
+              className="rounded-full px-6 h-12 bg-primary text-primary-foreground hover:bg-primary/90 shadow-gold active:scale-95 transition-transform duration-100"
               onClick={() => openPlayer({ type: slide.type, id: slide.id })}
             >
               <Play className="size-5 fill-primary-foreground mr-2" />
@@ -104,7 +105,7 @@ export function HeroBanner({ slides }: HeroBannerProps) {
             <Button
               size="lg"
               variant="secondary"
-              className="rounded-full px-6 h-12 bg-black/60 backdrop-blur-md text-white border border-white/20 hover:bg-black/80 hover:scale-105 active:scale-95 transition-all"
+              className="rounded-full px-6 h-12 bg-black/60 backdrop-blur-md text-white border border-white/20 hover:bg-black/80 active:scale-95 transition-transform duration-100"
               onClick={() => openTitleDetail(slide.type, slide.id)}
             >
               <Info className="size-5 mr-2" />
@@ -134,6 +135,67 @@ export function HeroBanner({ slides }: HeroBannerProps) {
   )
 }
 
+/**
+ * Hero backdrop with optional video trailer. Owns its own showVideo + muted state.
+ * Remounts via key when the slide changes, so state resets cleanly.
+ */
+function HeroBackdrop({ slide }: { slide: HeroSlide }) {
+  const [loaded, setLoaded] = useState(false)
+  const [showVideo, setShowVideo] = useState(false)
+  const [muted, setMuted] = useState(true)
+
+  // Show video after 3s if trailer is available
+  useEffect(() => {
+    if (!slide.trailerKey) return
+    const t = setTimeout(() => setShowVideo(true), 3000)
+    return () => clearTimeout(t)
+  }, [slide.trailerKey])
+
+  return (
+    <>
+      {/* Backdrop image */}
+      <div className={cn('absolute inset-0 transition-opacity duration-700', showVideo && 'opacity-0')}>
+        {slide.backdropPath ? (
+          <Image
+            src={slide.backdropPath}
+            alt={slide.title}
+            fill
+            priority
+            sizes="100vw"
+            className={cn('object-cover transition-opacity duration-200', loaded ? 'opacity-100' : 'opacity-0')}
+            onLoad={() => setLoaded(true)}
+            unoptimized
+          />
+        ) : (
+          <div className="absolute inset-0 bg-gradient-to-br from-card to-muted" />
+        )}
+        {!loaded && <div className="absolute inset-0 shimmer" />}
+      </div>
+
+      {/* Video backdrop */}
+      {showVideo && slide.trailerKey && (
+        <div className="absolute inset-0 overflow-hidden">
+          <iframe
+            key={slide.trailerKey}
+            src={`https://www.youtube.com/embed/${slide.trailerKey}?autoplay=1&mute=${muted ? 1 : 0}&controls=0&modestbranding=1&loop=1&playlist=${slide.trailerKey}&rel=0&playsinline=1&iv_load_policy=3&disablekb=1`}
+            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[177.78vh] h-[100vh] min-w-full min-h-full pointer-events-none"
+            allow="autoplay; encrypted-media"
+            title={slide.title}
+          />
+          {/* Mute toggle */}
+          <button
+            onClick={() => setMuted(!muted)}
+            className="absolute bottom-32 right-4 sm:right-6 lg:right-12 size-10 rounded-full bg-black/60 backdrop-blur-md text-white border border-white/20 hover:bg-black/80 flex items-center justify-center transition-colors"
+            aria-label={muted ? 'Unmute trailer' : 'Mute trailer'}
+          >
+            {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
+          </button>
+        </div>
+      )}
+    </>
+  )
+}
+
 export function HeroSkeleton() {
   return (
     <section className="relative h-[72vh] min-h-[440px] w-full overflow-hidden bg-card">
@@ -150,35 +212,5 @@ export function HeroSkeleton() {
         </div>
       </div>
     </section>
-  )
-}
-
-/**
- * Backdrop image with its own loaded state. Remounts when the parent passes
- * a new `key`, so the loaded state resets cleanly without setState-in-effect.
- */
-function BackdropImage({ src, alt }: { src: string | null; alt: string }) {
-  const [loaded, setLoaded] = useState(false)
-  return (
-    <div className="absolute inset-0">
-      {src ? (
-        <Image
-          src={src}
-          alt={alt}
-          fill
-          priority
-          sizes="100vw"
-          className={cn(
-            'object-cover transition-opacity duration-200',
-            loaded ? 'opacity-100' : 'opacity-0'
-          )}
-          onLoad={() => setLoaded(true)}
-          unoptimized
-        />
-      ) : (
-        <div className="absolute inset-0 bg-gradient-to-br from-card to-muted" />
-      )}
-      {!loaded && <div className="absolute inset-0 shimmer" />}
-    </div>
   )
 }

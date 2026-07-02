@@ -154,8 +154,26 @@ export const GET = withErrors(async (req: Request) => {
     .slice(0, 20)
     .map((m: any) => map(m, 'movie'))
 
+  // Fetch trailer keys for hero items (for Netflix-style video backdrop)
+  const heroItems = trendingAll.results.slice(0, 6)
+  const heroWithTrailers = await Promise.all(
+    heroItems.map(async (m: any) => {
+      const item = map(m)
+      try {
+        const detail = item.type === 'movie' ? await movieDetail(item.id) : await tvDetail(item.id)
+        const trailer = (detail.videos?.results ?? [])
+          .filter((v: any) => v.site === 'YouTube' && (v.type === 'Trailer' || v.type === 'Teaser'))
+          .sort((a: any, b: any) => (a.type === 'Trailer' ? -1 : 1) - (b.type === 'Trailer' ? -1 : 1))
+          [0]
+        return { ...item, trailerKey: trailer?.key ?? null }
+      } catch {
+        return { ...item, trailerKey: null }
+      }
+    })
+  )
+
   return ok({
-    hero: trendingAll.results.slice(0, 6).map((m: any) => map(m)),
+    hero: heroWithTrailers,
     trending: trendingAll.results.slice(0, 20).map((m: any) => map(m)),
     trendingMovies: trendingMovies.results.slice(0, 20).map((m: any) => map(m, 'movie')),
     trendingTv: trendingTv.results.slice(0, 20).map((m: any) => map(m, 'tv')),
