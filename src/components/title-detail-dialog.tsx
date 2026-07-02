@@ -105,6 +105,18 @@ export function TitleDetailDialog() {
     if (!open) closeTitleDetail()
   }
 
+  // Keyboard navigation for gallery lightbox
+  useEffect(() => {
+    if (galleryIndex === null) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); setGalleryIndex(null) }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); setGalleryIndex(i => Math.max(0, (i ?? 0) - 1)) }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); setGalleryIndex(i => Math.min((data?.images.backdrops.length ?? 1) - 1, (i ?? 0) + 1)) }
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [galleryIndex, data?.images.backdrops.length])
+
   return (
     <Dialog open={!!titleDetail} onOpenChange={handleOpenChange}>
       <DialogContent showCloseButton={false} className="max-w-5xl w-[95vw] h-[90vh] p-0 gap-0 overflow-hidden bg-card border-border rounded-3xl">
@@ -452,6 +464,27 @@ export function TitleDetailDialog() {
                       {data.recommendations.slice(0, 12).map(r => (
                         <PosterCard
                           key={`${r.type}-${r.id}`}
+                          id={r.id}
+                          type={r.type}
+                          title={r.title}
+                          posterPath={r.posterPath}
+                          year={r.year}
+                          rating={r.rating}
+                          size="sm"
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Similar Titles */}
+                {data.similar && data.similar.length > 0 && (
+                  <div>
+                    <h3 className="text-h4 font-semibold mb-4">Similar Titles</h3>
+                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3">
+                      {data.similar.slice(0, 12).map(r => (
+                        <PosterCard
+                          key={`similar-${r.type}-${r.id}`}
                           id={r.id}
                           type={r.type}
                           title={r.title}

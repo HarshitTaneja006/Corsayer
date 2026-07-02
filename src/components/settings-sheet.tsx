@@ -888,6 +888,7 @@ function HistoryTab() {
 
 function HistoryRow({ item }: { item: any }) {
   const openPlayer = useUIStore(s => s.openPlayer)
+  const qc = useQueryClient()
   const progress = item.duration > 0 ? (item.position / item.duration) * 100 : 0
 
   // Fetch title metadata for richer display
@@ -904,10 +905,46 @@ function HistoryRow({ item }: { item: any }) {
   const titleName = title?.title || `TMDB #${item.tmdbId}`
   const poster = title?.posterPath
 
+  const removeItem = async (e: React.MouseEvent) => {
+    e.stopPropagation()
+    try {
+      await fetch(`/api/history?id=${item.id}`, { method: 'DELETE' })
+      toast.success('Removed from history')
+      qc.invalidateQueries({ queryKey: ['history'] })
+      qc.invalidateQueries({ queryKey: ['home'] })
+    } catch {
+      toast.error('Failed to remove')
+    }
+  }
+
+  const markWatched = async (e: React.MouseEvent) => {
+    e.stopPropagation()
+    try {
+      await fetch('/api/history', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mediaType: item.mediaType,
+          tmdbId: item.tmdbId,
+          season: item.season,
+          episode: item.episode,
+          position: item.duration || 1,
+          duration: item.duration || 1,
+          finished: true,
+        }),
+      })
+      toast.success('Marked as watched')
+      qc.invalidateQueries({ queryKey: ['history'] })
+      qc.invalidateQueries({ queryKey: ['home'] })
+    } catch {
+      toast.error('Failed to update')
+    }
+  }
+
   return (
-    <button
+    <div
       onClick={() => openPlayer({ type: item.mediaType, id: item.tmdbId, season: item.season ?? undefined, episode: item.episode ?? undefined })}
-      className="group w-full p-3 rounded-xl border border-border/60 bg-card/60 hover:border-primary/40 hover:bg-card transition-all text-left flex items-center gap-3"
+      className="group w-full p-3 rounded-xl border border-border/60 bg-card/60 hover:border-primary/40 hover:bg-card transition-all text-left flex items-center gap-3 cursor-pointer"
     >
       {poster ? (
         <div className="w-10 h-14 rounded-md overflow-hidden bg-muted shrink-0">
@@ -934,8 +971,29 @@ function HistoryRow({ item }: { item: any }) {
           <p className="text-[10px] text-muted-foreground mt-1">Just started</p>
         )}
       </div>
+      {/* Action buttons — appear on hover */}
+      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+        {!item.finished && (
+          <button
+            onClick={markWatched}
+            className="size-8 rounded-full hover:bg-primary/10 flex items-center justify-center text-muted-foreground hover:text-primary"
+            aria-label="Mark as watched"
+            title="Mark as watched"
+          >
+            <CheckCircle2 className="size-4" />
+          </button>
+        )}
+        <button
+          onClick={removeItem}
+          className="size-8 rounded-full hover:bg-destructive/10 flex items-center justify-center text-muted-foreground hover:text-destructive"
+          aria-label="Remove from history"
+          title="Remove from history"
+        >
+          <Trash2 className="size-4" />
+        </button>
+      </div>
       <Play className="size-4 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
-    </button>
+    </div>
   )
 }
 
