@@ -90,7 +90,7 @@ export function PosterCard({
       className={cn(
         'group relative shrink-0 block text-left cursor-pointer',
         'rounded-xl overflow-hidden bg-card border border-border/40',
-        'transition-all duration-300 hover:border-primary/40 hover:shadow-gold hover:scale-[1.03]',
+        'transition-all duration-150 hover:border-primary/40 hover:shadow-gold hover:scale-[1.03]',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         sizes[size]
       )}
@@ -104,7 +104,7 @@ export function PosterCard({
             fill
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 200px"
             className={cn(
-              'object-cover transition-all duration-500',
+              'object-cover transition-transform duration-150',
               'group-hover:scale-110',
               imgLoaded ? 'opacity-100' : 'opacity-0'
             )}

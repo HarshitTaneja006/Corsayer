@@ -7,7 +7,6 @@ import { X, Server, Shield, Loader2, AlertTriangle, SkipForward, ListVideo, Chev
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { toast } from 'sonner'
@@ -247,7 +246,7 @@ export function PlayerOverlay() {
   if (!player) return null
 
   return (
-    <div className="fixed inset-0 z-[100] bg-background flex flex-col animate-fade-in-up">
+    <div className="fixed inset-0 z-[100] bg-background flex flex-col">
       {/* Top bar */}
       <div className="h-[60px] border-b border-border/60 flex items-center justify-between px-4 sm:px-6 bg-card/40 backdrop-blur-lg shrink-0">
         <div className="flex items-center gap-3 min-w-0">
@@ -365,7 +364,7 @@ export function PlayerOverlay() {
                 {data?.sources.length ?? 0}
               </Badge>
             </div>
-            <ScrollArea className="flex-1">
+            <div className="flex-1 overflow-y-auto">
               <div className="p-3 space-y-2">
                 {data?.sources.map((source, idx) => (
                   <SourceCard
@@ -384,7 +383,7 @@ export function PlayerOverlay() {
                   />
                 ))}
               </div>
-            </ScrollArea>
+            </div>
           </div>
         )}
       </div>
@@ -396,8 +395,9 @@ function EmbedPlayer({ url, sandboxMode }: { url: string; sandboxMode?: 'full' |
   const sandbox = getSandboxAttribute(sandboxMode)
   return (
     <iframe
+      key={url}
       src={url}
-      className="w-full h-full"
+      className="w-full h-full border-0"
       {...(sandbox ? { sandbox } : {})}
       allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
       allowFullScreen
@@ -678,7 +678,7 @@ function SourceCard({
     <button
       onClick={onSelect}
       className={cn(
-        'w-full p-3 rounded-xl border text-left transition-all group/card',
+        'w-full p-3 rounded-xl border text-left transition-colors duration-100 group/card',
         active
           ? 'bg-primary/10 border-primary/40 shadow-gold'
           : 'bg-card/60 border-border/40 hover:border-primary/30 hover:bg-card'

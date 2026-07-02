@@ -6,7 +6,7 @@ import { CarouselRow, type CarouselItem } from '@/components/carousel'
 import { PeopleRow, type PeopleItem } from '@/components/people-row'
 import { TrendingUp, Film, Tv, Star, Flame, ContinueWatchingIcon, Bookmark, Sparkles, Compass } from '@/components/icons'
 import { Button } from '@/components/ui/button'
-import { ChevronRight, Swords } from 'lucide-react'
+import { ChevronRight, Swords, Calendar } from 'lucide-react'
 import { useUIStore } from '@/lib/store'
 
 interface HomeData {
@@ -22,6 +22,8 @@ interface HomeData {
   continueWatching: (CarouselItem & { progress: number; episodeLabel?: string; season?: number; episode?: number })[]
   myList: CarouselItem[]
   trendingPeople: PeopleItem[]
+  whatsNew: CarouselItem[]
+  comingSoon: CarouselItem[]
 }
 
 export default function Home() {
@@ -145,6 +147,16 @@ export default function Home() {
           sectionId="tv"
         />
 
+        {/* What's New */}
+        {data.whatsNew && data.whatsNew.length > 0 && (
+          <CarouselRow
+            title="What's New"
+            items={data.whatsNew}
+            icon={<Flame className="size-5 text-primary" />}
+            sectionId="whats-new"
+          />
+        )}
+
         {/* Anime section */}
         {data.anime && data.anime.length > 0 && (
           <CarouselRow
@@ -183,6 +195,16 @@ export default function Home() {
           items={data.trendingTv}
           icon={<Tv className="size-5 text-accent" />}
         />
+
+        {/* Coming Soon */}
+        {data.comingSoon && data.comingSoon.length > 0 && (
+          <CarouselRow
+            title="Coming Soon"
+            items={data.comingSoon}
+            icon={<Calendar className="size-5 text-accent" />}
+            sectionId="coming-soon"
+          />
+        )}
 
         {/* CTA strip */}
         <section className="px-4 sm:px-6 lg:px-8 max-w-screen-2xl mx-auto">

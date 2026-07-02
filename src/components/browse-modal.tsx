@@ -5,7 +5,6 @@ import { useUIStore } from '@/lib/store'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Slider } from '@/components/ui/slider'
 import { PosterGrid } from '@/components/carousel'
@@ -132,7 +131,7 @@ export function BrowseModal() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="max-w-7xl w-[95vw] h-[90vh] p-0 gap-0 overflow-hidden bg-card border-border rounded-3xl flex flex-col">
+      <DialogContent showCloseButton={false} className="max-w-7xl w-[95vw] h-[90vh] p-0 gap-0 overflow-hidden bg-card border-border rounded-3xl flex flex-col">
         <DialogTitle className="sr-only">Browse catalog</DialogTitle>
 
         {/* Header */}
@@ -243,7 +242,7 @@ export function BrowseModal() {
         </div>
 
         {/* Results grid */}
-        <ScrollArea className="flex-1">
+        <div className="flex-1 overflow-y-auto">
           <div className="p-6">
             {isLoading ? (
               <PosterGrid items={[]} loading emptyMessage="" />
@@ -285,7 +284,7 @@ export function BrowseModal() {
               </>
             )}
           </div>
-        </ScrollArea>
+        </div>
       </DialogContent>
     </Dialog>
   )

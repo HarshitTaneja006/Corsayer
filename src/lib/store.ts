@@ -91,6 +91,9 @@ interface UIState {
   personDetail: { id: number } | null
   openPersonDetail: (id: number) => void
   closePersonDetail: () => void
+  /** Keyboard shortcuts dialog */
+  shortcutsOpen: boolean
+  setShortcutsOpen: (o: boolean) => void
 }
 
 export const useUIStore = create<UIState>((set) => ({
@@ -117,4 +120,6 @@ export const useUIStore = create<UIState>((set) => ({
   personDetail: null,
   openPersonDetail: (id) => set({ personDetail: { id } }),
   closePersonDetail: () => set({ personDetail: null }),
+  shortcutsOpen: false,
+  setShortcutsOpen: (o) => set({ shortcutsOpen: o }),
 }))

@@ -169,7 +169,7 @@ function BackdropImage({ src, alt }: { src: string | null; alt: string }) {
           priority
           sizes="100vw"
           className={cn(
-            'object-cover transition-opacity duration-700',
+            'object-cover transition-opacity duration-200',
             loaded ? 'opacity-100' : 'opacity-0'
           )}
           onLoad={() => setLoaded(true)}

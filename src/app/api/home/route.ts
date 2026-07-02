@@ -13,7 +13,7 @@ export const GET = withErrors(async (req: Request) => {
   if (!rl.ok) return NextResponse.json({ error: 'Too many requests' }, { status: 429 })
 
   // Fire all TMDB calls + user data in parallel
-  const [trendingAll, trendingMovies, trendingTv, popMovies, popTv, topMovies, topTv, animeMovies, animeTv, people, user] = await Promise.all([
+  const [trendingAll, trendingMovies, trendingTv, popMovies, popTv, topMovies, topTv, animeMovies, animeTv, people, nowPlaying, upcoming, airingToday, user] = await Promise.all([
     trending('all', 'week'),
     trending('movie', 'week'),
     trending('tv', 'week'),
@@ -27,6 +27,12 @@ export const GET = withErrors(async (req: Request) => {
     discover({ mediaType: 'tv', withGenres: [16], withOriginCountry: 'JP', sortBy: 'popularity.desc' }),
     // Trending people (actors/directors)
     popularPeople(1),
+    // Now playing in theaters
+    discover({ mediaType: 'movie', sortBy: 'primary_release_date.desc' }),
+    // Upcoming movies
+    discover({ mediaType: 'movie', sortBy: 'popularity.desc' }),
+    // TV airing today
+    discover({ mediaType: 'tv', sortBy: 'first_air_date.desc' }),
     // Get or create the local user (so we have a userId cookie)
     getOrCreateUser(),
   ])
@@ -136,6 +142,18 @@ export const GET = withErrors(async (req: Request) => {
     knownForDepartment: p.known_for_department,
   }))
 
+  // What's New: recently released movies + recently aired TV
+  const whatsNew = [
+    ...nowPlaying.results.slice(0, 10).map((m: any) => map(m, 'movie')),
+    ...airingToday.results.slice(0, 10).map((m: any) => map(m, 'tv')),
+  ].slice(0, 20)
+
+  // Coming Soon: upcoming movies
+  const comingSoon = upcoming.results
+    .filter((m: any) => m.release_date && new Date(m.release_date) > new Date())
+    .slice(0, 20)
+    .map((m: any) => map(m, 'movie'))
+
   return ok({
     hero: trendingAll.results.slice(0, 6).map((m: any) => map(m)),
     trending: trendingAll.results.slice(0, 20).map((m: any) => map(m)),
@@ -149,5 +167,7 @@ export const GET = withErrors(async (req: Request) => {
     continueWatching,
     myList,
     trendingPeople,
+    whatsNew,
+    comingSoon,
   })
 })

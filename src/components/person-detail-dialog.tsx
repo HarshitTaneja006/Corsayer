@@ -7,7 +7,6 @@ import Image from 'next/image'
 import { X, MapPin, Calendar, Globe, Film, Award, ExternalLink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { PosterCard } from '@/components/poster-card'
 
 interface PersonDetail {
@@ -52,11 +51,11 @@ export function PersonDetailDialog() {
 
   return (
     <Dialog open={!!personDetail} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-w-5xl w-[95vw] h-[90vh] p-0 gap-0 overflow-hidden bg-card border-border rounded-3xl">
+      <DialogContent showCloseButton={false} className="max-w-5xl w-[95vw] h-[90vh] p-0 gap-0 overflow-hidden bg-card border-border rounded-3xl">
         <DialogTitle className="sr-only">
           {data?.name ?? 'Person details'}
         </DialogTitle>
-        <ScrollArea className="h-full">
+        <div className="h-full overflow-y-auto">
           {isLoading && <PersonSkeleton />}
           {error && (
             <div className="p-12 text-center">
@@ -240,7 +239,7 @@ export function PersonDetailDialog() {
               </div>
             </div>
           )}
-        </ScrollArea>
+        </div>
       </DialogContent>
     </Dialog>
   )

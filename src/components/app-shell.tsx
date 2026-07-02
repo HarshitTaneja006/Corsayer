@@ -8,11 +8,16 @@ import { PlayerOverlay } from '@/components/player-overlay'
 import { SettingsSheet } from '@/components/settings-sheet'
 import { BrowseModal } from '@/components/browse-modal'
 import { PersonDetailDialog } from '@/components/person-detail-dialog'
+import { ShortcutsDialog } from '@/components/shortcuts-dialog'
 import { useUIStore } from '@/lib/store'
+import { useGlobalKeyboard } from '@/lib/use-global-keyboard'
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const cmdkOpen = useUIStore(s => s.cmdkOpen)
   const setCmdkOpen = useUIStore(s => s.setCmdkOpen)
+
+  // Wire up global keyboard shortcuts (G+H, B, /, ?, ,)
+  useGlobalKeyboard()
 
   return (
     <>
@@ -27,6 +32,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <SettingsSheet />
       <BrowseModal />
       <PersonDetailDialog />
+      <ShortcutsDialog />
     </>
   )
 }

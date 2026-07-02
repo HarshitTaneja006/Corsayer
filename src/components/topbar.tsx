@@ -1,10 +1,10 @@
 'use client'
 
 import Link from 'next/link'
-import { Compass, Film, Tv, Search, Settings, Menu, X, Skull, SlidersHorizontal } from 'lucide-react'
+import { Compass, Film, Tv, Search, Settings, Menu, X, Skull, Keyboard } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useUIStore } from '@/lib/store'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 
 const NAV = [
@@ -17,7 +17,7 @@ const NAV = [
 export function Topbar() {
   const setCmdkOpen = useUIStore(s => s.setCmdkOpen)
   const setSettingsOpen = useUIStore(s => s.setSettingsOpen)
-  const setBrowseOpen = useUIStore(s => s.setBrowseOpen)
+  const setShortcutsOpen = useUIStore(s => s.setShortcutsOpen)
   const mobileNavOpen = useUIStore(s => s.mobileNavOpen)
   const setMobileNavOpen = useUIStore(s => s.setMobileNavOpen)
   const [scrolled, setScrolled] = useState(false)
@@ -32,7 +32,7 @@ export function Topbar() {
   return (
     <header
       className={cn(
-        'fixed top-0 inset-x-0 h-[68px] z-50 transition-all duration-300',
+        'fixed top-0 inset-x-0 h-[68px] z-50',
         'bg-background/85 backdrop-blur-lg border-b border-border/60',
         scrolled && 'shadow-lg shadow-black/20'
       )}
@@ -80,29 +80,18 @@ export function Topbar() {
         {/* Spacer */}
         <div className="flex-1" />
 
-        {/* Browse trigger */}
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setBrowseOpen(true)}
-          className="rounded-full px-4 text-body-sm hover:bg-white/5 gap-2 hidden sm:flex"
-        >
-          <SlidersHorizontal className="size-4" />
-          <span className="hidden md:inline">Browse</span>
-        </Button>
+        {/* Large search bar with filter trigger */}
+        <SearchBar onOpenCmdk={() => setCmdkOpen(true)} />
 
-        {/* Search trigger */}
+        {/* Keyboard shortcuts */}
         <Button
           variant="ghost"
-          size="sm"
-          onClick={() => setCmdkOpen(true)}
-          className="rounded-full px-4 text-body-sm text-muted-foreground hover:text-foreground hover:bg-white/5 gap-2"
+          size="icon"
+          className="rounded-full hover:bg-white/5"
+          aria-label="Keyboard shortcuts"
+          onClick={() => setShortcutsOpen(true)}
         >
-          <Search className="size-4" />
-          <span className="hidden sm:inline">Search titles…</span>
-          <kbd className="hidden md:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-muted text-[10px] font-mono text-muted-foreground border border-border">
-            ⌘K
-          </kbd>
+          <Keyboard className="size-5" />
         </Button>
 
         {/* Settings */}
@@ -140,19 +129,19 @@ export function Topbar() {
               variant="ghost"
               size="lg"
               className="justify-start rounded-xl px-4"
-              onClick={() => { setMobileNavOpen(false); setBrowseOpen(true) }}
+              onClick={() => { setMobileNavOpen(false); setCmdkOpen(true) }}
             >
-              <SlidersHorizontal className="size-5 mr-3" />
-              Browse Catalog
+              <Search className="size-5 mr-3" />
+              Search
             </Button>
             <Button
               variant="ghost"
               size="lg"
               className="justify-start rounded-xl px-4"
-              onClick={() => { setMobileNavOpen(false); setCmdkOpen(true) }}
+              onClick={() => { setMobileNavOpen(false); setShortcutsOpen(true) }}
             >
-              <Search className="size-5 mr-3" />
-              Search
+              <Keyboard className="size-5 mr-3" />
+              Shortcuts
             </Button>
             <Button
               variant="ghost"
@@ -167,5 +156,29 @@ export function Topbar() {
         </div>
       )}
     </header>
+  )
+}
+
+/** Large inline search bar that opens the command palette on click */
+function SearchBar({ onOpenCmdk }: { onOpenCmdk: () => void }) {
+  return (
+    <button
+      onClick={onOpenCmdk}
+      className={cn(
+        'flex items-center gap-2 h-10 px-4 rounded-full',
+        'bg-muted/50 border border-border/60 hover:border-primary/30 hover:bg-muted',
+        'text-muted-foreground hover:text-foreground',
+        'transition-colors duration-150',
+        'w-40 sm:w-56 md:w-72 lg:w-80',
+      )}
+      aria-label="Search titles"
+    >
+      <Search className="size-4 shrink-0" />
+      <span className="text-body-sm flex-1 text-left truncate hidden sm:inline">Search titles, people…</span>
+      <span className="text-body-sm flex-1 text-left sm:hidden">Search…</span>
+      <kbd className="hidden md:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-background text-[10px] font-mono text-muted-foreground border border-border shrink-0">
+        ⌘K
+      </kbd>
+    </button>
   )
 }

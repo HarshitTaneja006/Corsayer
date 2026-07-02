@@ -1,16 +1,14 @@
 'use client'
 
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
-import { VisuallyHidden } from '@/components/ui/visually-hidden'
 import { useUIStore } from '@/lib/store'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import Image from 'next/image'
 import { Play, Plus, Check, Star, Clock, Calendar, X, Film } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { PosterCard } from '@/components/poster-card'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
@@ -53,7 +51,8 @@ export function TitleDetailDialog() {
   const closeTitleDetail = useUIStore(s => s.closeTitleDetail)
   const openPlayer = useUIStore(s => s.openPlayer)
   const openTitleDetail = useUIStore(s => s.openTitleDetail)
-  const [inList, setInList] = useState(false)
+  const openPersonDetail = useUIStore(s => s.openPersonDetail)
+  const qc = useQueryClient()
   const [selectedSeason, setSelectedSeason] = useState(1)
   const [showTrailer, setShowTrailer] = useState(false)
 
@@ -68,6 +67,21 @@ export function TitleDetailDialog() {
     staleTime: 10 * 60_000,
   })
 
+  // Fetch watchlist to sync inList state — so reopening a title shows the correct button
+  const { data: watchlistData } = useQuery<{ items: { mediaType: string; tmdbId: number }[] }>({
+    queryKey: ['watchlist'],
+    queryFn: async () => {
+      const res = await fetch('/api/watchlist')
+      if (!res.ok) return { items: [] }
+      return res.json()
+    },
+    staleTime: 30_000,
+  })
+
+  const inList = !!(data && watchlistData?.items?.some(
+    w => w.mediaType === data.type && w.tmdbId === data.id
+  ))
+
   const toggleList = async () => {
     if (!data) return
     try {
@@ -77,8 +91,9 @@ export function TitleDetailDialog() {
         body: JSON.stringify({ mediaType: data.type, tmdbId: data.id }),
       })
       if (res.ok) {
-        setInList(!inList)
         toast.success(inList ? 'Removed from watchlist' : 'Added to watchlist')
+        qc.invalidateQueries({ queryKey: ['watchlist'] })
+        qc.invalidateQueries({ queryKey: ['home'] })
       }
     } catch {
       toast.error('Failed')
@@ -91,11 +106,11 @@ export function TitleDetailDialog() {
 
   return (
     <Dialog open={!!titleDetail} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-w-5xl w-[95vw] h-[90vh] p-0 gap-0 overflow-hidden bg-card border-border rounded-3xl">
+      <DialogContent showCloseButton={false} className="max-w-5xl w-[95vw] h-[90vh] p-0 gap-0 overflow-hidden bg-card border-border rounded-3xl">
         <DialogTitle className="sr-only">
           {data?.title ?? 'Title details'}
         </DialogTitle>
-        <ScrollArea className="h-full">
+        <div className="h-full overflow-y-auto">
           {isLoading && <DetailSkeleton />}
           {error && (
             <div className="p-12 text-center">
@@ -193,8 +208,9 @@ export function TitleDetailDialog() {
                 <div className="flex flex-wrap items-center gap-3">
                   <Button
                     size="lg"
-                    className="rounded-full px-8 h-12 bg-primary text-primary-foreground hover:bg-primary/90 shadow-gold hover:scale-105 active:scale-95 transition-all"
+                    className="rounded-full px-8 h-12 bg-primary text-primary-foreground hover:bg-primary/90 shadow-gold active:scale-95 transition-transform duration-100"
                     onClick={() => {
+                      closeTitleDetail()
                       if (data.type === 'tv' && data.seasons?.length) {
                         openPlayer({ type: 'tv', id: data.id, season: 1, episode: 1 })
                       } else {
@@ -369,7 +385,7 @@ export function TitleDetailDialog() {
                     episodes={data.episodes || []}
                     selectedSeason={selectedSeason}
                     onSelectSeason={setSelectedSeason}
-                    onPlay={(s, e) => openPlayer({ type: 'tv', id: data.id, season: s, episode: e })}
+                    onPlay={(s, e) => { closeTitleDetail(); openPlayer({ type: 'tv', id: data.id, season: s, episode: e }) }}
                     tvId={data.id}
                   />
                 )}
@@ -380,7 +396,11 @@ export function TitleDetailDialog() {
                     <h3 className="text-h4 font-semibold mb-4">Cast</h3>
                     <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-4">
                       {data.cast.slice(0, 12).map(c => (
-                        <div key={c.id} className="text-center group">
+                        <button
+                          key={c.id}
+                          onClick={() => openPersonDetail(c.id)}
+                          className="text-center group cursor-pointer"
+                        >
                           <div className="w-full aspect-square rounded-full overflow-hidden bg-muted mb-2 ring-2 ring-transparent group-hover:ring-primary/40 transition-all">
                             {c.profilePath ? (
                               <Image
@@ -397,9 +417,9 @@ export function TitleDetailDialog() {
                               </div>
                             )}
                           </div>
-                          <p className="text-body-sm font-medium truncate">{c.name}</p>
+                          <p className="text-body-sm font-medium truncate group-hover:text-primary transition-colors">{c.name}</p>
                           <p className="text-[11px] text-muted-foreground truncate">{c.character}</p>
-                        </div>
+                        </button>
                       ))}
                     </div>
                   </div>
@@ -445,7 +465,7 @@ export function TitleDetailDialog() {
               </div>
             </div>
           )}
-        </ScrollArea>
+        </div>
       </DialogContent>
     </Dialog>
   )

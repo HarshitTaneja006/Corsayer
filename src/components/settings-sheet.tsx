@@ -2,7 +2,6 @@
 
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useUIStore } from '@/lib/store'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -62,7 +61,7 @@ export function SettingsSheet() {
           ))}
         </div>
 
-        <ScrollArea className="flex-1">
+        <div className="flex-1 overflow-y-auto">
           <div className="p-6">
             {tab === 'sources' && <SourcesTab />}
             {tab === 'debrid' && <DebridTab />}
@@ -71,7 +70,7 @@ export function SettingsSheet() {
             {tab === 'history' && <HistoryTab />}
             {tab === 'watchlist' && <WatchlistTab />}
           </div>
-        </ScrollArea>
+        </div>
       </SheetContent>
     </Sheet>
   )
