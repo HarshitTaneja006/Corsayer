@@ -122,6 +122,50 @@ export const GET = withErrors(async (req: Request) => {
     })
   ).then(items => items.filter(Boolean) as any[])
 
+  // Build "Top Picks for You" — analyze genres from watched titles + watchlist,
+  // then discover titles in the user's top genres that they haven't seen yet.
+  const allUserTitles = [
+    ...uniqueHistory.map(h => ({ tmdbId: h.tmdbId, mediaType: h.mediaType })),
+    ...watchlist.map(w => ({ tmdbId: w.tmdbId, mediaType: w.mediaType })),
+  ]
+
+  let topPicks: any[] = []
+  if (allUserTitles.length > 0) {
+    // Fetch genre IDs from all watched/watchlisted titles
+    const userGenres = await Promise.all(
+      allUserTitles.slice(0, 15).map(async (t) => {
+        try {
+          const detail = t.mediaType === 'movie' ? await movieDetail(t.tmdbId) : await tvDetail(t.tmdbId)
+          return (detail.genres ?? []).map((g: any) => g.id)
+        } catch { return [] }
+      })
+    )
+    // Count genre frequency
+    const genreCounts: Record<number, number> = {}
+    userGenres.flat().forEach(gid => { genreCounts[gid] = (genreCounts[gid] ?? 0) + 1 })
+    // Top 2 genres
+    const topGenreIds = Object.entries(genreCounts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 2)
+      .map(([id]) => parseInt(id, 10))
+      .filter(Boolean)
+
+    if (topGenreIds.length > 0) {
+      const seenIds = new Set(allUserTitles.map(t => t.tmdbId))
+      try {
+        const recs = await discover({
+          mediaType: 'movie',
+          withGenres: topGenreIds,
+          sortBy: 'vote_average.desc',
+        })
+        topPicks = recs.results
+          .filter((m: any) => m.poster_path && !seenIds.has(m.id) && (m.vote_average ?? 0) >= 6)
+          .slice(0, 20)
+          .map((m: any) => map(m, 'movie'))
+      } catch { /* ignore */ }
+    }
+  }
+
   // Merge anime movies + TV into one row, movies first
   const anime = [
     ...animeMovies.results.slice(0, 10).map((m: any) => map(m, 'movie')),
@@ -184,6 +228,7 @@ export const GET = withErrors(async (req: Request) => {
     anime,
     continueWatching,
     myList,
+    topPicks,
     trendingPeople,
     whatsNew,
     comingSoon,

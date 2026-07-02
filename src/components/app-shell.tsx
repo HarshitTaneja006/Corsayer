@@ -9,6 +9,7 @@ import { SettingsSheet } from '@/components/settings-sheet'
 import { BrowseModal } from '@/components/browse-modal'
 import { PersonDetailDialog } from '@/components/person-detail-dialog'
 import { ShortcutsDialog } from '@/components/shortcuts-dialog'
+import { LoadingBar } from '@/components/loading-bar'
 import { useUIStore } from '@/lib/store'
 import { useGlobalKeyboard } from '@/lib/use-global-keyboard'
 
@@ -21,6 +22,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
+      <LoadingBar />
       <Topbar />
       <main className="flex-1 pt-[68px] min-h-screen flex flex-col">
         {children}

@@ -22,6 +22,7 @@ interface HomeData {
   anime: CarouselItem[]
   continueWatching: (CarouselItem & { progress: number; episodeLabel?: string; season?: number; episode?: number })[]
   myList: CarouselItem[]
+  topPicks: CarouselItem[]
   trendingPeople: PeopleItem[]
   whatsNew: CarouselItem[]
   comingSoon: CarouselItem[]
@@ -106,6 +107,16 @@ export default function Home() {
             items={data.myList}
             icon={<Bookmark className="size-5 text-primary" />}
             sectionId="my-list"
+          />
+        )}
+
+        {/* Top Picks for You — personalized based on watch history genres */}
+        {data.topPicks && data.topPicks.length > 0 && (
+          <CarouselRow
+            title="Top Picks for You"
+            items={data.topPicks}
+            icon={<Sparkles className="size-5 text-accent" />}
+            sectionId="top-picks"
           />
         )}
 

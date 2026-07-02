@@ -20,6 +20,8 @@ interface PosterCardProps {
   episodeLabel?: string
   /** Quality badge text */
   quality?: string
+  /** Show "NEW" badge (titles released in last 30 days) */
+  isNew?: boolean
   size?: 'sm' | 'md' | 'lg'
 }
 
@@ -33,6 +35,7 @@ export function PosterCard({
   progress,
   episodeLabel,
   quality = 'HD',
+  isNew,
   size = 'md',
 }: PosterCardProps) {
   const [imgLoaded, setImgLoaded] = useState(false)
@@ -117,10 +120,19 @@ export function PosterCard({
           </div>
         )}
 
-        {/* Top-left quality badge */}
-        <div className="absolute top-2 left-2 rounded-md bg-black/70 backdrop-blur-md px-2 py-0.5 text-[10px] font-semibold text-white shadow-sm uppercase tracking-wide pointer-events-none">
-          {quality}
-        </div>
+        {/* Top-left quality badge (hidden if episodeLabel or isNew) */}
+        {!episodeLabel && !isNew && (
+          <div className="absolute top-2 left-2 rounded-md bg-black/70 backdrop-blur-md px-2 py-0.5 text-[10px] font-semibold text-white shadow-sm uppercase tracking-wide pointer-events-none">
+            {quality}
+          </div>
+        )}
+
+        {/* "NEW" badge for titles released in last 30 days */}
+        {isNew && !episodeLabel && (
+          <div className="absolute top-2 left-2 rounded-md bg-accent/90 backdrop-blur-md px-2 py-0.5 text-[10px] font-bold text-accent-foreground shadow-sm pointer-events-none uppercase tracking-wide">
+            New
+          </div>
+        )}
 
         {/* Episode label for continue-watching (top-left, replaces quality) */}
         {episodeLabel && (

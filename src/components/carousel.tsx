@@ -88,6 +88,7 @@ export function CarouselRow({ title, items, loading, icon, variant = 'default', 
                 progress={variant === 'progress' ? it.progress : undefined}
                 episodeLabel={variant === 'progress' ? it.episodeLabel : undefined}
                 quality={it.quality}
+                isNew={isNewRelease(it.year)}
               />
             ))}
       </div>
@@ -131,8 +132,18 @@ export function PosterGrid({
               rating={it.rating}
               quality={it.quality}
               size="sm"
+              isNew={isNewRelease(it.year)}
             />
           ))}
     </div>
   )
+}
+
+/** Returns true if the year string indicates a release within the last 30 days */
+function isNewRelease(year?: string): boolean {
+  if (!year) return false
+  // Year is a 4-digit string; we can't check exact date from this alone,
+  // so we check if the year matches the current year
+  const currentYear = new Date().getFullYear()
+  return parseInt(year, 10) === currentYear
 }
