@@ -21,8 +21,17 @@ function getMasterKey(): Buffer {
       const b = Buffer.from(envKey, 'base64')
       if (b.length === KEY_LEN) return b
     } catch { /* fall through */ }
-    // Otherwise derive via scrypt
-    return scryptSync(envKey, 'corsayer-salt', KEY_LEN)
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error(
+        'ENCRYPTION_KEY must be a 32-byte key (64 hex chars or base64) in production'
+      )
+    }
+    // Dev only: derive via scrypt with a per-install random salt
+    return scryptSync(envKey, getDevSalt(), KEY_LEN)
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('ENCRYPTION_KEY is required in production')
   }
 
   // Dev fallback: persist a random key in .corsayer-key
@@ -35,6 +44,17 @@ function getMasterKey(): Buffer {
   const key = randomBytes(KEY_LEN)
   writeFileSync(keyPath, key.toString('hex'), { mode: 0o600 })
   return key
+}
+
+/** Dev-only scrypt salt: persist a per-install random salt in .corsayer-salt */
+function getDevSalt(): Buffer {
+  const saltPath = join(process.cwd(), '.corsayer-salt')
+  if (existsSync(saltPath)) {
+    return Buffer.from(readFileSync(saltPath, 'utf8').trim(), 'hex')
+  }
+  const salt = randomBytes(16)
+  writeFileSync(saltPath, salt.toString('hex'), { mode: 0o600 })
+  return salt
 }
 
 let _key: Buffer | null = null

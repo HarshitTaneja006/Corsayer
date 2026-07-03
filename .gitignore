@@ -40,6 +40,7 @@ db/*.db-journal
 db/.corsayer-key
 db/.corsayer-salt
 .corsayer-key
+.corsayer-salt
 
 # vercel
 .vercel
@@ -71,4 +72,3 @@ skills-lock.json
 
 # internal security audit notes (not for publishing)
 SECURITY_REVIEW.md
-SECURITY_REVIEW.md.bak

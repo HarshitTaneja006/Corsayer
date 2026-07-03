@@ -11,7 +11,9 @@ export const dynamic = 'force-dynamic'
 
 const BodySchema = z.object({
   name: z.string().min(1).max(80),
-  baseUrl: z.string().url().max(500),
+  baseUrl: z.string().url().max(500).refine(u => {
+    try { const p = new URL(u).protocol; return p === 'http:' || p === 'https:' } catch { return false }
+  }, 'URL must be http(s)'),
   type: z.enum(SCRAPER_TYPES.map(s => s.key) as [string, ...string[]]),
   apiKey: z.string().optional(),
   enabled: z.boolean().default(true),

@@ -40,9 +40,9 @@ export interface EmbedSource {
   /** Whether this source is enabled by default */
   defaultEnabled: boolean
   /** Sandbox mode for the iframe:
-   *  - 'full': all sandbox flags (most secure, but some providers block it)
-   *  - 'minimal': only allow-scripts + allow-presentation (works with VidLink)
-   *  - 'none': no sandbox attribute (most compatible, least secure)
+   *  - 'full': allow-scripts + allow-same-origin + allow-presentation (default, most secure)
+   *  - 'minimal': allow-scripts + allow-presentation + allow-popups (works with VidLink)
+   *  - 'none': no sandbox attribute (most compatible, least secure — opt-in only)
    */
   sandboxMode?: 'full' | 'minimal' | 'none'
 }
@@ -71,7 +71,7 @@ export const EMBED_SOURCES: EmbedSource[] = [
     supportsTv: true,
     qualities: ['HD', 'FHD'],
     defaultEnabled: true,
-    sandboxMode: 'none',
+    sandboxMode: 'full',
     description: 'Clean embed with multi-quality. Good uptime, minimal popups.',
     buildUrl: (p) => {
       const base = 'https://vidlink.pro'
@@ -87,7 +87,7 @@ export const EMBED_SOURCES: EmbedSource[] = [
     supportsTv: true,
     qualities: ['HD', 'FHD', '4K'],
     defaultEnabled: true,
-    sandboxMode: 'none',
+    sandboxMode: 'full',
     description: 'Multi-quality embed with 4K support. Fast loading, minimal ads.',
     buildUrl: (p) => {
       const base = 'https://vidking.net'
@@ -103,7 +103,7 @@ export const EMBED_SOURCES: EmbedSource[] = [
     supportsTv: true,
     qualities: ['HD', 'CAM'],
     defaultEnabled: true,
-    sandboxMode: 'none',
+    sandboxMode: 'full',
     description: 'Classic multi-server embed. Has popup ads; use an ad blocker.',
     buildUrl: (p) => {
       const base = 'https://vidsrc.net'
@@ -119,7 +119,7 @@ export const EMBED_SOURCES: EmbedSource[] = [
     supportsTv: true,
     qualities: ['HD', 'TS', 'CAM'],
     defaultEnabled: true,
-    sandboxMode: 'none',
+    sandboxMode: 'full',
     description: 'Alternative VidSrc endpoint with different hosting. Episodes via dropdown.',
     buildUrl: (p) => {
       const base = 'https://vidsrc.xyz/embed'
@@ -135,7 +135,7 @@ export const EMBED_SOURCES: EmbedSource[] = [
     supportsTv: true,
     qualities: ['HD', 'FHD'],
     defaultEnabled: true,
-    sandboxMode: 'none',
+    sandboxMode: 'full',
     description: 'Reliable VidSrc mirror. Good uptime, fast loading.',
     buildUrl: (p) => {
       const base = 'https://vidsrc.icu/embed'
@@ -151,7 +151,7 @@ export const EMBED_SOURCES: EmbedSource[] = [
     supportsTv: true,
     qualities: ['HD', 'FHD'],
     defaultEnabled: true,
-    sandboxMode: 'none',
+    sandboxMode: 'full',
     description: 'Multi-server with good quality. Minimal ads.',
     buildUrl: (p) => {
       const base = 'https://embed.smashystream.com/playere.php'
@@ -167,7 +167,7 @@ export const EMBED_SOURCES: EmbedSource[] = [
     supportsTv: true,
     qualities: ['HD', '4K', 'CAM'],
     defaultEnabled: false,
-    sandboxMode: 'none',
+    sandboxMode: 'full',
     description: 'Multi-server with 4K option on popular titles. Heavier ads.',
     buildUrl: (p) => {
       const base = 'https://embed.su/embed'
@@ -183,7 +183,7 @@ export const EMBED_SOURCES: EmbedSource[] = [
     supportsTv: true,
     qualities: ['HD'],
     defaultEnabled: false,
-    sandboxMode: 'none',
+    sandboxMode: 'full',
     description: 'Aggregates several sources. Falls back gracefully.',
     buildUrl: (p) => {
       const base = 'https://multiembed.mov'
@@ -199,7 +199,7 @@ export const EMBED_SOURCES: EmbedSource[] = [
     supportsTv: true,
     qualities: ['HD', 'CAM'],
     defaultEnabled: false,
-    sandboxMode: 'none',
+    sandboxMode: 'full',
     description: 'Backup embed with subtitle support.',
     buildUrl: (p) => {
       const base = 'https://www.2embed.cc'
@@ -317,21 +317,22 @@ export function getEmbedSource(key: string): EmbedSource | undefined {
 
 /**
  * CSP-friendly iframe sandbox attributes. We intentionally DO NOT include
- * allow-top-navigation — embeds cannot redirect our page.
+ * allow-top-navigation or allow-popups-to-escape-sandbox — embeds cannot
+ * redirect our page or spawn unsandboxed popups.
  *
  * Note: Many embed providers (VidLink, VidSrc, etc.) detect `allow-same-origin`
  * in the sandbox and block playback with a "Please Disable Sandbox" message.
  * Use `getSandboxAttribute()` per-source instead of this constant.
  */
-export const IFRAME_SANDBOX = 'allow-scripts allow-same-origin allow-presentation allow-forms allow-popups allow-popups-to-escape-sandbox'
+export const IFRAME_SANDBOX = 'allow-scripts allow-same-origin allow-presentation'
 
 /**
- * Minimal sandbox: only allow-scripts + allow-presentation.
+ * Minimal sandbox: only allow-scripts + allow-presentation + allow-popups.
  * This is the mode that works with most embed providers (VidLink, VidSrc, etc.)
  * which detect `allow-same-origin` and block playback.
- * Still prevents top-navigation, form submission, etc.
+ * Still prevents top-navigation, form submission, and sandbox-escaping popups.
  */
-export const IFRAME_SANDBOX_MINIMAL = 'allow-scripts allow-presentation allow-popups allow-popups-to-escape-sandbox'
+export const IFRAME_SANDBOX_MINIMAL = 'allow-scripts allow-presentation allow-popups'
 
 /**
  * Get the sandbox attribute for a given source's sandbox mode.

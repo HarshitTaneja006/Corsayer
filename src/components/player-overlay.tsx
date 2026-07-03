@@ -72,6 +72,7 @@ export function PlayerOverlay() {
     setSelectedSourceKey(null)
     setResolvedStream(null)
     setResolveError(null)
+    setTorrentResults(null)
     setSeason(player?.season ?? 1)
     setEpisode(player?.episode ?? 1)
   }, [player?.type, player?.id])
@@ -176,13 +177,13 @@ export function PlayerOverlay() {
 
   // Auto-resolve when a debrid source is selected
   useEffect(() => {
-    if (selectedSource?.tier === 'debrid' && !resolvedStream && !resolving && !resolveError) {
+    if (selectedSource?.tier === 'debrid' && !resolvedStream && !resolving && !resolveError && !torrentResults) {
       resolveSource(selectedSource)
     }
     if (selectedSource?.tier === 'embed' && selectedSource.url) {
       setResolvedStream(null) // embeds play in iframe
     }
-  }, [selectedSource, resolvedStream, resolving, resolveError, resolveSource])
+  }, [selectedSource, resolvedStream, resolving, resolveError, torrentResults, resolveSource])
 
   // Progress tracking — record to watch history for "Continue Watching"
   // Use safe defaults when player is null so hook order is stable.
@@ -235,6 +236,7 @@ export function PlayerOverlay() {
     setSelectedSourceKey(null)
     setResolvedStream(null)
     setResolveError(null)
+    setTorrentResults(null)
     setShowUpNext(false)
   }, [nextEpisode, setSeason, setEpisode, setSelectedSourceKey, setResolvedStream, setResolveError])
 
@@ -376,9 +378,7 @@ export function PlayerOverlay() {
                       setSelectedSourceKey(source.key)
                       setResolvedStream(null)
                       setResolveError(null)
-                      if (source.tier === 'debrid') {
-                        resolveSource(source)
-                      }
+                      setTorrentResults(null)
                     }}
                   />
                 ))}

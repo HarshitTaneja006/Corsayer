@@ -11,7 +11,7 @@ import { NextRequest, NextResponse } from 'next/server'
  * This is a coarse whole-app gate, deliberately simple. Multi-user auth should
  * replace it with a real session (next-auth) — see src/lib/user.ts.
  */
-export function middleware(req: NextRequest) {
+export async function middleware(req: NextRequest) {
   const password = process.env.APP_PASSWORD
   if (!password) return NextResponse.next()
 
@@ -28,7 +28,8 @@ export function middleware(req: NextRequest) {
     const idx = decoded.indexOf(':')
     const u = idx >= 0 ? decoded.slice(0, idx) : ''
     const p = idx >= 0 ? decoded.slice(idx + 1) : ''
-    if (safeEqual(u, username) && safeEqual(p, password)) {
+    const [uOk, pOk] = await Promise.all([safeEqual(u, username), safeEqual(p, password)])
+    if (uOk && pOk) {
       return NextResponse.next()
     }
   }
@@ -39,11 +40,21 @@ export function middleware(req: NextRequest) {
   })
 }
 
-/** Length-independent constant-time-ish string compare. */
-function safeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false
+/**
+ * Constant-time string compare. Both inputs are hashed to fixed-length
+ * SHA-256 digests first, so the comparison neither branches on nor leaks
+ * the length of the secret.
+ */
+async function safeEqual(a: string, b: string): Promise<boolean> {
+  const enc = new TextEncoder()
+  const [da, db] = await Promise.all([
+    crypto.subtle.digest('SHA-256', enc.encode(a)),
+    crypto.subtle.digest('SHA-256', enc.encode(b)),
+  ])
+  const va = new Uint8Array(da)
+  const vb = new Uint8Array(db)
   let diff = 0
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  for (let i = 0; i < va.length; i++) diff |= va[i] ^ vb[i]
   return diff === 0
 }
 

@@ -11,7 +11,9 @@ export const dynamic = 'force-dynamic'
 const BodySchema = z.object({
   sourceKey: z.string().min(1).max(40),
   name: z.string().min(1).max(80),
-  urlTemplate: z.string().url().max(500),
+  urlTemplate: z.string().url().max(500).refine(u => {
+    try { const p = new URL(u).protocol; return p === 'http:' || p === 'https:' } catch { return false }
+  }, 'URL must be http(s)'),
   enabled: z.boolean().default(true),
   priority: z.number().int().min(0).max(1000).default(100),
   supportsTv: z.boolean().default(true),

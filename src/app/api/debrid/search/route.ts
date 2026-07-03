@@ -10,6 +10,7 @@ import { rateLimit, getClientIp } from '@/lib/rate-limit'
 import { getOrCreateUser } from '@/lib/user'
 import { db } from '@/lib/db'
 import { decrypt } from '@/lib/crypto'
+import { assertSafeFetchUrl, SsrfError } from '@/lib/ssrf'
 import { z } from 'zod'
 
 export const dynamic = 'force-dynamic'
@@ -48,11 +49,17 @@ export const POST = withErrors(async (req: Request) => {
 
   // Determine API path based on scraper type
   const baseUrl = scraper.baseUrl.replace(/\/$/, '')
+  try {
+    await assertSafeFetchUrl(scraper.baseUrl)
+  } catch (e) {
+    if (e instanceof SsrfError) return fail(`Scraper URL rejected: ${e.message}`, 400)
+    throw e
+  }
   let url: string
   if (scraper.type === 'jackett') {
-    url = `${baseUrl}/api/v2.0/indexers/all/results?apikey=${apiKey}&Query=${encodeURIComponent(query)}`
+    url = `${baseUrl}/api/v2.0/indexers/all/results?apikey=${encodeURIComponent(apiKey ?? '')}&Query=${encodeURIComponent(query)}`
   } else if (scraper.type === 'prowlarr') {
-    url = `${baseUrl}/api/v1/search?query=${encodeURIComponent(query)}&apikey=${apiKey}`
+    url = `${baseUrl}/api/v1/search?query=${encodeURIComponent(query)}&apikey=${encodeURIComponent(apiKey ?? '')}`
   } else {
     return fail('Unsupported scraper type for torrent search', 400)
   }
@@ -63,7 +70,8 @@ export const POST = withErrors(async (req: Request) => {
     const res = await fetch(url, { signal: controller.signal, headers: { 'Accept': 'application/json' } })
     if (!res.ok) {
       const txt = await res.text().catch(() => '')
-      return fail(`Scraper error ${res.status}: ${txt.slice(0, 200)}`, 502)
+      console.error('[debrid-search] scraper error', res.status, txt.slice(0, 500))
+      return fail(`Scraper error (status ${res.status})`, 502)
     }
     const data = await res.json()
 

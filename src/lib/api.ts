@@ -34,7 +34,7 @@ export function validate<T>(schema: ZodSchema<T>, value: unknown):
     if (e instanceof ZodError) {
       return {
         ok: false,
-        response: fail('Validation error', 422, e.errors.map(err => ({
+        response: fail('Validation error', 422, e.issues.map(err => ({
           path: err.path.join('.'),
           message: err.message,
         }))),
@@ -50,9 +50,9 @@ export function withErrors<T extends (...args: any[]) => Promise<any>>(fn: T): T
     try {
       return await fn(...args)
     } catch (e: any) {
-      console.error('[api]', e)
-      const msg = e?.message || 'Internal server error'
-      return fail(msg, 500)
+      const errorId = Math.random().toString(36).slice(2, 10)
+      console.error(`[api] [${errorId}]`, e)
+      return fail(`Internal server error (ref: ${errorId})`, 500)
     }
   }) as T
 }

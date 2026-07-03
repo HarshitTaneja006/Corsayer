@@ -55,6 +55,10 @@ export const PATCH = withErrors(async (req: Request) => {
 
 export const PUT = withErrors(async (req: Request) => {
   // Update profile name
+  const ip = getClientIp(req)
+  const rl = rateLimit(`settings:${ip}`, { limit: 30, windowMs: 60_000 })
+  if (!rl.ok) return NextResponse.json({ error: 'Too many requests' }, { status: 429 })
+
   const user = await getOrCreateUser()
   const body = await req.json().catch(() => null)
   const schema = z.object({ name: z.string().min(1).max(40) })

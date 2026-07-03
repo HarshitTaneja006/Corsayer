@@ -10,7 +10,6 @@ export const dynamic = 'force-dynamic'
 const Schema = z.object({
   provider: z.string(),
   infoHash: z.string().regex(/^[a-fA-F0-9]{40}$/, 'Invalid info hash'),
-  magnet: z.string().optional(),
 })
 
 export const POST = withErrors(async (req: Request) => {
@@ -23,8 +22,8 @@ export const POST = withErrors(async (req: Request) => {
   const parsed = validate(Schema, body)
   if (!parsed.ok) return parsed.response
 
-  const { provider, infoHash, magnet } = parsed.data
+  const { provider, infoHash } = parsed.data
 
-  const stream = await resolveDebridStream(user.id, provider, infoHash, magnet)
+  const stream = await resolveDebridStream(user.id, provider, infoHash, `magnet:?xt=urn:btih:${infoHash.toLowerCase()}`)
   return ok({ stream })
 })
