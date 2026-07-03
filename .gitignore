@@ -68,7 +68,25 @@ package-lock.json
 # AI-platform / session scaffold
 tool-results/
 .agents
+AGENTS.md
 skills-lock.json
 
 # internal security audit notes (not for publishing)
 SECURITY_REVIEW.md
+
+# Codex local configuration
+.codex/
+
+# Claude Flow runtime data
+.claude-flow
+.claude-flow/data/
+.claude-flow/logs/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Claude Code local config
+CLAUDE.local.md
+CLAUDE.md
