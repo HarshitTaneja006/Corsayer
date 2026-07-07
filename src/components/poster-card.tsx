@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import { useUIStore } from '@/lib/store'
 import { TitleHover } from '@/components/title-hover'
+import { useTilt } from '@/hooks/use-tilt'
 
 interface PosterCardProps {
   id: number
@@ -41,6 +42,7 @@ export function PosterCard({
   size = 'md',
 }: PosterCardProps) {
   const [imgLoaded, setImgLoaded] = useState(false)
+  const tiltRef = useTilt<HTMLDivElement>(6)
   const qc = useQueryClient()
   const openTitleDetail = useUIStore(s => s.openTitleDetail)
   const openPlayer = useUIStore(s => s.openPlayer)
@@ -105,15 +107,16 @@ export function PosterCard({
 
   return (
     <div
+      ref={tiltRef}
       role="button"
       tabIndex={0}
       onClick={handleCardClick}
       onKeyDown={handleKeyDown}
       aria-label={`${title}${year ? ` ${year}` : ''}${rating ? `, rating ${rating.toFixed(1)}` : ''}`}
       className={cn(
-        'group relative block text-left cursor-pointer min-w-0 w-full',
+        'group relative block text-left cursor-pointer min-w-0 w-full tilt-card',
         'rounded-xl overflow-hidden bg-card border border-border/40',
-        'transition-all duration-150 hover:border-primary/40 hover:shadow-gold hover:scale-[1.03]',
+        'transition-all duration-200 hover:border-primary/40 hover:shadow-gold hover:scale-[1.02]',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
       )}
     >
@@ -126,8 +129,8 @@ export function PosterCard({
             fill
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 200px"
             className={cn(
-              'object-cover transition-transform duration-150',
-              'group-hover:scale-110',
+              'object-cover transition-transform duration-500',
+              'group-hover:scale-105',
               imgLoaded ? 'opacity-100' : 'opacity-0'
             )}
             onLoad={() => setImgLoaded(true)}
@@ -218,12 +221,15 @@ export function PosterCard({
             />
           </div>
         )}
+
+        {/* Lantern glint — warm light that follows the pointer */}
+        <div aria-hidden className="tilt-glare rounded-xl" />
       </div>
 
       {/* Title strip */}
       <div className="p-2.5">
-        <TitleHover text={title} className="text-body-sm font-medium leading-tight">
-          <h3 className="text-body-sm font-medium truncate leading-tight">{title}</h3>
+        <TitleHover text={title} className="text-body-sm font-medium leading-snug">
+          <h3 className="text-body-sm font-medium truncate leading-snug">{title}</h3>
         </TitleHover>
         <div className="flex items-center gap-1.5 mt-0.5">
           {year && <p className="text-[11px] text-muted-foreground">{year}</p>}
