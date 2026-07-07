@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { Compass, Film, Tv, Search, Settings, Menu, X, Bookmark, History } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useUIStore } from '@/lib/store'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 
 const NAV = [
@@ -22,20 +22,28 @@ export function Topbar() {
   const mobileNavOpen = useUIStore(s => s.mobileNavOpen)
   const setMobileNavOpen = useUIStore(s => s.setMobileNavOpen)
   const [scrolled, setScrolled] = useState(false)
+  const sentinelRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 4)
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
+    // Sentinel injected at the very top of <body>; when it leaves the viewport
+    // the page has scrolled. Replaces the banned window scroll listener.
+    const sentinel = document.createElement('div')
+    sentinel.setAttribute('aria-hidden', 'true')
+    sentinel.style.cssText = 'position:absolute;top:0;left:0;height:1px;width:1px;pointer-events:none;'
+    document.body.prepend(sentinel)
+    sentinelRef.current = sentinel
+    const io = new IntersectionObserver(([entry]) => setScrolled(!entry.isIntersecting))
+    io.observe(sentinel)
+    return () => { io.disconnect(); sentinel.remove() }
   }, [])
 
   return (
     <header
       className={cn(
-        'fixed top-0 inset-x-0 h-[68px] z-50',
-        'bg-background/85 backdrop-blur-lg border-b border-border/60',
-        scrolled && 'shadow-lg shadow-black/20'
+        'fixed top-0 inset-x-0 h-[68px] z-50 transition-colors duration-300',
+        scrolled
+          ? 'bg-background/85 backdrop-blur-lg border-b border-border/60 shadow-lg shadow-black/20'
+          : 'bg-transparent border-b border-transparent',
       )}
     >
       <div className="h-full px-3 sm:px-4 lg:px-6 flex items-center gap-1.5 sm:gap-2 max-w-screen-2xl mx-auto">
@@ -55,7 +63,7 @@ export function Topbar() {
           <span className="relative flex size-9 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-accent shadow-gold">
             <Compass className="size-5 text-primary-foreground" strokeWidth={2.2} />
           </span>
-          <span className="font-display text-h4 font-semibold tracking-tight hidden sm:inline">
+          <span className="font-display text-h4 font-semibold tracking-tight hidden sm:inline lantern-sweep lantern-sweep-run">
             <span className="text-gradient-gold">Corsayer</span>
           </span>
         </Link>
@@ -68,11 +76,15 @@ export function Topbar() {
               variant="ghost"
               size="sm"
               asChild
-              className="rounded-full px-3 text-body-sm font-medium hover:bg-white/5"
+              className="group relative rounded-full px-3 text-body-sm font-medium hover:bg-white/5"
             >
               <Link href={item.href}>
                 <item.icon className="size-4 mr-1.5" />
                 {item.label}
+                <span
+                  aria-hidden
+                  className="absolute -bottom-px left-3 right-3 h-px bg-primary origin-left scale-x-0 group-hover:scale-x-100 group-focus-visible:scale-x-100 transition-transform duration-300"
+                />
               </Link>
             </Button>
           ))}
