@@ -35,7 +35,6 @@ export function useReveal<T extends HTMLElement>(
     )
     io.observe(el)
     return () => io.disconnect()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   return ref

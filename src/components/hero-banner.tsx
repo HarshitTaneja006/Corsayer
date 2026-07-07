@@ -1,14 +1,18 @@
 'use client'
 
 import Image from 'next/image'
+import dynamic from 'next/dynamic'
 import { Play, Info, Star, Calendar, Volume2, VolumeX, Plus, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/lib/store'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { revealChildren, crossfadeIn } from '@/lib/motion'
+
+const GoldDust = dynamic(() => import('@/components/three/gold-dust'), { ssr: false })
 
 export interface HeroSlide {
   id: number
@@ -31,6 +35,7 @@ export function HeroBanner({ slides }: HeroBannerProps) {
   const [idx, setIdx] = useState(0)
   const openPlayer = useUIStore(s => s.openPlayer)
   const openTitleDetail = useUIStore(s => s.openTitleDetail)
+  const contentRef = useRef<HTMLDivElement>(null)
 
   // Auto-advance every 10s
   useEffect(() => {
@@ -38,6 +43,11 @@ export function HeroBanner({ slides }: HeroBannerProps) {
     const t = setInterval(() => setIdx(i => (i + 1) % slides.length), 10000)
     return () => clearInterval(t)
   }, [slides.length])
+
+  // Entrance + per-slide re-entrance choreography
+  useEffect(() => {
+    if (contentRef.current) revealChildren(contentRef.current, { y: 24, staggerMs: 90 })
+  }, [idx])
 
   if (slides.length === 0) {
     return <div className="h-[60vh] min-h-[400px] bg-card animate-pulse" />
@@ -48,7 +58,7 @@ export function HeroBanner({ slides }: HeroBannerProps) {
   return (
     <section
       id="home"
-      className="relative h-[72vh] min-h-[440px] w-full overflow-hidden scroll-mt-[68px]"
+      className="relative h-[78vh] min-h-[480px] max-h-[900px] w-full overflow-hidden scroll-mt-[68px]"
     >
       {/* Video + backdrop — child component owns video display state, remounts per slide */}
       <HeroBackdrop key={idx} slide={slide} />
@@ -56,11 +66,13 @@ export function HeroBanner({ slides }: HeroBannerProps) {
       {/* Scrim gradients for readability */}
       <div className="absolute inset-0 scrim-left pointer-events-none" />
       <div className="absolute inset-0 scrim-bottom pointer-events-none" />
-      <div className="absolute inset-0 bg-black/20 pointer-events-none" />
+
+      {/* Signature: lantern dust drifting in the dark, behind the copy */}
+      <GoldDust />
 
       {/* Content */}
       <div className="relative h-full flex items-end pb-12 sm:pb-16 lg:pb-20 px-4 sm:px-6 lg:px-12 max-w-screen-2xl mx-auto">
-        <div className="max-w-2xl">
+        <div ref={contentRef} key={idx} className="max-w-3xl">
           {/* Badges */}
           <div className="flex items-center gap-2 mb-4">
             <Badge className="bg-primary/90 text-primary-foreground border-0 hover:bg-primary">
@@ -85,7 +97,7 @@ export function HeroBanner({ slides }: HeroBannerProps) {
           </div>
 
           {/* Title */}
-          <h1 className="text-display font-bold tracking-tight text-white mb-4 drop-shadow-2xl">
+          <h1 className="font-display text-display font-bold tracking-tight text-white mb-4 drop-shadow-2xl line-clamp-2 max-w-3xl">
             {slide.title}
           </h1>
 
@@ -117,19 +129,20 @@ export function HeroBanner({ slides }: HeroBannerProps) {
             <HeroWatchlistButton slide={slide} />
           </div>
 
-          {/* Slide indicators */}
+          {/* Slide indicators — timed progress bars that fill over each slide's life */}
           {slides.length > 1 && (
             <div className="flex items-center gap-1.5 mt-8">
               {slides.map((_, i) => (
                 <button
                   key={i}
                   onClick={() => setIdx(i)}
-                  className={cn(
-                    'h-1 rounded-full transition-all',
-                    i === idx ? 'w-8 bg-primary' : 'w-2 bg-white/40 hover:bg-white/60'
-                  )}
+                  className="relative h-0.5 w-8 rounded-full bg-white/20 overflow-hidden"
                   aria-label={`Go to slide ${i + 1}`}
-                />
+                >
+                  {i === idx && (
+                    <span key={idx} className="absolute inset-0 origin-left bg-primary animate-slide-progress" />
+                  )}
+                </button>
               ))}
             </div>
           )}
@@ -147,6 +160,12 @@ function HeroBackdrop({ slide }: { slide: HeroSlide }) {
   const [loaded, setLoaded] = useState(false)
   const [showVideo, setShowVideo] = useState(false)
   const [muted, setMuted] = useState(true)
+  const wrapRef = useRef<HTMLDivElement>(null)
+
+  // Crossfade the whole backdrop in on mount (remounts per slide via key)
+  useEffect(() => {
+    if (wrapRef.current) crossfadeIn(wrapRef.current)
+  }, [])
 
   // Show video after 3s if trailer is available
   useEffect(() => {
@@ -156,7 +175,7 @@ function HeroBackdrop({ slide }: { slide: HeroSlide }) {
   }, [slide.trailerKey])
 
   return (
-    <>
+    <div ref={wrapRef} className="absolute inset-0">
       {/* Backdrop image */}
       <div className={cn('absolute inset-0 transition-opacity duration-700', showVideo && 'opacity-0')}>
         {slide.backdropPath ? (
@@ -166,7 +185,10 @@ function HeroBackdrop({ slide }: { slide: HeroSlide }) {
             fill
             priority
             sizes="100vw"
-            className={cn('object-cover transition-opacity duration-200', loaded ? 'opacity-100' : 'opacity-0')}
+            className={cn(
+              'object-cover animate-ken-burns transition-opacity duration-200',
+              loaded ? 'opacity-100' : 'opacity-0'
+            )}
             onLoad={() => setLoaded(true)}
             unoptimized
           />
@@ -196,13 +218,13 @@ function HeroBackdrop({ slide }: { slide: HeroSlide }) {
           </button>
         </div>
       )}
-    </>
+    </div>
   )
 }
 
 export function HeroSkeleton() {
   return (
-    <section className="relative h-[72vh] min-h-[440px] w-full overflow-hidden bg-card">
+    <section className="relative h-[78vh] min-h-[480px] max-h-[900px] w-full overflow-hidden bg-card">
       <div className="absolute inset-0 shimmer" />
       <div className="relative h-full flex items-end pb-16 px-4 sm:px-6 lg:px-12">
         <div className="max-w-2xl w-full space-y-4">

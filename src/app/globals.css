@@ -257,6 +257,25 @@
   .fade-x {
     mask-image: linear-gradient(to right, transparent, black 3%, black 97%, transparent);
   }
+  /* Hero ken-burns - slow push-in over a slide's 10s life */
+  @keyframes ken-burns {
+    from { transform: scale(1); }
+    to { transform: scale(1.06); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .animate-ken-burns { animation: ken-burns 10s linear both; }
+  }
+  /* Hero slide progress fill */
+  @keyframes slide-progress {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .animate-slide-progress {
+      animation: slide-progress 10s linear both;
+      transform-origin: left;
+    }
+  }
   /* Lantern glow shadow on gold elements */
   .shadow-gold {
     box-shadow: 0 4px 24px -4px var(--gold-glow), 0 0 0 1px var(--primary) inset;
