@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { PosterCard, PosterCardSkeleton } from '@/components/poster-card'
+import { useReveal } from '@/hooks/use-reveal'
 
 export interface CarouselItem {
   id: number
@@ -33,6 +34,7 @@ interface CarouselRowProps {
 
 export function CarouselRow({ title, items, loading, icon, variant = 'default', sectionId }: CarouselRowProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
+  const trackRef = useReveal<HTMLDivElement>({ y: 16, staggerMs: 40 })
 
   const scrollBy = (dir: -1 | 1) => {
     if (!scrollRef.current) return
@@ -41,13 +43,14 @@ export function CarouselRow({ title, items, loading, icon, variant = 'default', 
   }
 
   return (
-    <section id={sectionId} className="relative scroll-mt-[88px]">
+    <section id={sectionId} className="group/row relative scroll-mt-[88px]">
       <div className="flex items-center justify-between mb-3 px-4 sm:px-6 lg:px-8 max-w-screen-2xl mx-auto">
-        <div className="flex items-center gap-2">
+        <div className="flex items-baseline gap-2.5">
           {icon}
-          <h2 className="text-h3 font-semibold tracking-tight">{title}</h2>
+          <h2 className="font-display text-h3 font-semibold tracking-tight">{title}</h2>
+          <span className="text-caption text-muted-foreground font-mono">{items.length}</span>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 opacity-0 group-hover/row:opacity-100 focus-within:opacity-100 transition-opacity duration-200">
           <Button
             variant="ghost"
             size="icon"
@@ -70,14 +73,14 @@ export function CarouselRow({ title, items, loading, icon, variant = 'default', 
       </div>
 
       <div
-        ref={scrollRef}
-        className="flex gap-3 sm:gap-4 overflow-x-auto scrollbar-hide px-4 sm:px-6 lg:px-8 max-w-screen-2xl mx-auto pb-2"
+        ref={loading ? undefined : trackRef}
+        className="fade-x flex gap-3 sm:gap-4 overflow-x-auto scrollbar-hide px-4 sm:px-6 lg:px-8 max-w-screen-2xl mx-auto pb-2"
         style={{ scrollSnapType: 'x proximity' }}
       >
         {loading
           ? Array.from({ length: 8 }).map((_, i) => <PosterCardSkeleton key={i} />)
           : items.map((it) => (
-              <div key={`${it.type}-${it.id}${it.season ? `-s${it.season}e${it.episode}` : ''}`} className="shrink-0 w-36 sm:w-40 md:w-44">
+              <div key={`${it.type}-${it.id}${it.season ? `-s${it.season}e${it.episode}` : ''}`} className="shrink-0 w-36 sm:w-40 md:w-44 snap-start">
                 <PosterCard
                   id={it.id}
                   type={it.type}
