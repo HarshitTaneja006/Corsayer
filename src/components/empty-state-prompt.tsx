@@ -1,5 +1,6 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import { Button } from '@/components/ui/button'
 import { ChevronRight } from 'lucide-react'
 
@@ -11,16 +12,16 @@ interface EmptyStatePromptProps {
   onAction: () => void
 }
 
+const CompassLoader = dynamic(() => import('@/components/three/compass-loader'), { ssr: false })
+
 /** Compact empty-state prompt with icon, title, description, and CTA button */
 export function EmptyStatePrompt({ icon, title, description, actionLabel, onAction }: EmptyStatePromptProps) {
   return (
     <section className="px-4 sm:px-6 lg:px-8 max-w-screen-2xl mx-auto">
-      <div className="flex items-center gap-4 p-5 rounded-2xl border border-dashed border-border/60 bg-card/30">
-        <div className="size-12 rounded-xl bg-muted/50 flex items-center justify-center shrink-0">
-          {icon}
-        </div>
-        <div className="flex-1 min-w-0">
-          <h3 className="font-semibold text-body-sm mb-0.5">{title}</h3>
+      <div className="flex flex-col items-center gap-4 p-5 rounded-2xl border border-dashed border-border/60 bg-card/30 text-center">
+        <CompassLoader size={72} />
+        <div className="flex flex-col items-center gap-1 max-w-md">
+          <h3 className="font-semibold text-body-sm">{title}</h3>
           <p className="text-xs text-muted-foreground line-clamp-2">{description}</p>
         </div>
         <Button

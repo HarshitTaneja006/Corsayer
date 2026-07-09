@@ -1,5 +1,6 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import { useQuery } from '@tanstack/react-query'
 import { HeroBanner, HeroSkeleton } from '@/components/hero-banner'
 import { CarouselRow, type CarouselItem } from '@/components/carousel'
@@ -10,6 +11,8 @@ import { ChevronRight, Swords, Calendar } from 'lucide-react'
 import { useUIStore } from '@/lib/store'
 import { GenreChipsRow } from '@/components/genre-chips-row'
 import { EmptyStatePrompt } from '@/components/empty-state-prompt'
+
+const CompassLoader = dynamic(() => import('@/components/three/compass-loader'), { ssr: false })
 
 interface HomeData {
   hero: (CarouselItem & { overview: string; backdropPath: string })[]
@@ -45,7 +48,12 @@ export default function Home() {
   if (isLoading) {
     return (
       <div className="flex-1">
-        <HeroSkeleton />
+        <div className="relative">
+          <HeroSkeleton />
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-4">
+            <CompassLoader size={110} label="Charting your course" />
+          </div>
+        </div>
         <div className="space-y-10 py-10">
           {[1, 2, 3].map(i => (
             <div key={i}>
@@ -71,14 +79,17 @@ export default function Home() {
   if (error || !data) {
     return (
       <div className="flex-1 flex items-center justify-center p-8">
-        <div className="text-center max-w-md">
-          <h2 className="text-h3 font-semibold mb-2">Couldn&apos;t load the deck</h2>
-          <p className="text-muted-foreground mb-4">
-            We couldn&apos;t reach TMDB. Check your network and try again.
-          </p>
-          <Button onClick={() => window.location.reload()} className="rounded-full">
-            Reload
-          </Button>
+        <div className="text-center max-w-md flex flex-col items-center gap-4">
+          <CompassLoader />
+          <div>
+            <h2 className="text-h3 font-display font-semibold mb-2">Couldn&apos;t load the deck</h2>
+            <p className="text-muted-foreground mb-4">
+              We couldn&apos;t reach TMDB. Check your network and try again.
+            </p>
+            <Button onClick={() => window.location.reload()} className="rounded-full">
+              Reload
+            </Button>
+          </div>
         </div>
       </div>
     )
