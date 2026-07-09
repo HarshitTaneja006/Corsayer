@@ -99,7 +99,7 @@ export default function Home() {
     <div className="flex-1">
       <HeroBanner slides={data.hero} />
 
-      <div className="space-y-12 py-10">
+      <div className="space-y-14 py-10">
         {/* Continue Watching — show if user has history, otherwise show empty-state prompt */}
         {data.continueWatching && data.continueWatching.length > 0 ? (
           <CarouselRow
@@ -227,7 +227,7 @@ export default function Home() {
         )}
 
         {/* CTA strip */}
-        <section className="px-4 sm:px-6 lg:px-8 max-w-screen-2xl mx-auto">
+        <section className="px-4 sm:px-6 lg:px-8 max-w-screen-2xl mx-auto py-4">
           <div className="grid gap-8 overflow-hidden rounded-3xl border border-primary/15 bg-card p-8 sm:p-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(14rem,0.9fr)] lg:items-center lg:p-12">
             <div className="max-w-2xl">
               <div className="inline-flex items-center gap-2 mb-3 px-3 py-1 rounded-full bg-primary/10 border border-primary/20">

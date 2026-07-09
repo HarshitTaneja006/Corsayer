@@ -35,7 +35,7 @@ export function GenreChipsRow({ onLucky }: GenreChipsRowProps) {
         <div className="flex items-center justify-between gap-3 mb-3">
           <div className="flex items-center gap-2">
             <Compass className="size-5 text-primary" />
-            <h3 className="font-semibold text-body-sm">Explore</h3>
+            <h3 className="font-display text-h3 font-semibold tracking-tight">Explore</h3>
           </div>
           <Button
             size="sm"
@@ -54,7 +54,7 @@ export function GenreChipsRow({ onLucky }: GenreChipsRowProps) {
               key={g.id}
               onClick={() => scrollTo(g.section)}
               className={cn(
-                'px-3 py-1.5 rounded-full text-xs font-medium',
+                'px-3.5 py-1.5 rounded-full text-body-sm font-medium',
                 'bg-background border border-border text-muted-foreground',
                 'hover:text-primary hover:border-primary/40 hover:bg-primary/5',
                 'transition-colors duration-100'

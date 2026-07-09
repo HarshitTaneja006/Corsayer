@@ -23,10 +23,10 @@ export function PeopleRow({ items, loading }: PeopleRowProps) {
   if (!loading && items.length === 0) return null
 
   return (
-    <section className="relative">
+    <section className="relative py-4">
       <div className="flex items-center gap-2 mb-3 px-4 sm:px-6 lg:px-8 max-w-screen-2xl mx-auto">
         <Users className="size-5 text-accent" />
-        <h2 className="text-h3 font-semibold tracking-tight">Trending People</h2>
+        <h2 className="font-display text-h3 font-semibold tracking-tight">Trending People</h2>
       </div>
       <div className="flex gap-3 sm:gap-4 overflow-x-auto scrollbar-hide px-4 sm:px-6 lg:px-8 max-w-screen-2xl mx-auto pb-2">
         {loading
