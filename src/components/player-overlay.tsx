@@ -140,7 +140,7 @@ export function PlayerOverlay() {
       }
     } else if (source.tier === 'scraper') {
       setResolveError('Scraper endpoints require manual configuration. Coming soon.')
-      toast.info('Scraper integration coming soon — use embed or debrid sources for now.')
+      toast.info('Scraper integration coming soon - use embed or debrid sources for now.')
     }
   }, [data])
 
@@ -185,7 +185,7 @@ export function PlayerOverlay() {
     }
   }, [selectedSource, resolvedStream, resolving, resolveError, torrentResults, resolveSource])
 
-  // Progress tracking — record to watch history for "Continue Watching"
+  // Progress tracking - record to watch history for "Continue Watching"
   // Use safe defaults when player is null so hook order is stable.
   const pType = player?.type ?? 'movie'
   const pId = player?.id ?? 0
@@ -198,7 +198,7 @@ export function PlayerOverlay() {
     enabled: !!player && !!selectedSource,
   })
 
-  // "Up Next" — for TV shows, fetch season data to determine the next episode
+  // "Up Next" - for TV shows, fetch season data to determine the next episode
   const [showUpNext, setShowUpNext] = useState(false)
   const { data: tvSeasonData } = useQuery<any>({
     queryKey: ['title', 'tv', pId],
@@ -298,7 +298,7 @@ export function PlayerOverlay() {
                       ['M', 'Mute'],
                       ['← / →', 'Seek ±10s'],
                       ['↑ / ↓', 'Volume ±10%'],
-                      ['0–9', 'Jump to 0%–90%'],
+                      ['0-9', 'Jump to 0% to 90%'],
                     ].map(([key, label]) => (
                       <div key={key} className="flex items-center justify-between">
                         <span className="text-muted-foreground">{label}</span>
@@ -510,7 +510,7 @@ function DebridPlayer({
         <Loader2 className="size-10 animate-spin text-primary" />
         <p className="text-body">Searching torrents via {provider}…</p>
         <p className="text-xs text-muted-foreground max-w-sm text-center">
-          Querying your configured scraper for cached torrents. This usually takes 2–5 seconds.
+          Querying your configured scraper for cached torrents. This usually takes 2-5 seconds.
         </p>
       </div>
     )
@@ -580,7 +580,7 @@ function DebridPlayer({
     )
   }
 
-  // State 4: no stream yet, no torrents, no error — prompt
+  // State 4: no stream yet, no torrents, no error - prompt
   if (!streamUrl) {
     return (
       <div className="flex flex-col items-center gap-3 text-muted-foreground p-8">
@@ -607,7 +607,7 @@ function DebridPlayer({
           else v.requestFullscreen?.().catch(() => {})
         }}
       />
-      {/* Skip Intro / Skip Credits buttons — appear on hover, bottom-right above controls */}
+      {/* Skip Intro / Skip Credits buttons - appear on hover, bottom-right above controls */}
       <div className="absolute bottom-20 right-4 flex gap-2 opacity-0 group-hover/player:opacity-100 transition-opacity duration-150 pointer-events-none">
         <button
           onClick={() => {
@@ -632,7 +632,7 @@ function DebridPlayer({
           <RotateCw className="size-3" />
         </button>
       </div>
-      {/* Up Next overlay — shown when the current episode ends */}
+      {/* Up Next overlay - shown when the current episode ends */}
       {showUpNext && nextEpisode && (
         <div className="absolute inset-0 bg-background/90 backdrop-blur-md flex items-center justify-center animate-fade-in-up">
           <div className="max-w-md w-full mx-4 p-6 rounded-2xl bg-card border border-border shadow-2xl">

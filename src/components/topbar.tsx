@@ -90,7 +90,7 @@ export function Topbar() {
           ))}
         </nav>
 
-        {/* Search bar — takes remaining space */}
+        {/* Search bar - takes remaining space */}
         <button
           onClick={() => setCmdkOpen(true)}
           className={cn(

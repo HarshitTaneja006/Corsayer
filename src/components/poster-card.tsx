@@ -190,7 +190,7 @@ export function PosterCard({
           </div>
         </button>
 
-        {/* Rating badge (bottom-right, always visible) — color-coded by score */}
+        {/* Rating badge (bottom-right, always visible) - color-coded by score */}
         {rating !== undefined && rating > 0 && (
           <div className={cn(
             'absolute bottom-2 right-2 flex items-center gap-1 rounded-md backdrop-blur-md px-1.5 py-0.5 text-[10px] font-semibold text-white pointer-events-none',
@@ -222,7 +222,7 @@ export function PosterCard({
           </div>
         )}
 
-        {/* Lantern glint — warm light that follows the pointer */}
+        {/* Lantern glint - warm light that follows the pointer */}
         <div aria-hidden className="tilt-glare rounded-xl" />
       </div>
 

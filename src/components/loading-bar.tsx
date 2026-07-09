@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
 
 /**
- * Top loading progress bar — shows when any TanStack Query is fetching.
+ * Top loading progress bar - shows when any TanStack Query is fetching.
  * Slim gold bar at the very top of the viewport.
  */
 export function LoadingBar() {

@@ -100,7 +100,7 @@ export default function Home() {
       <HeroBanner slides={data.hero} />
 
       <div className="space-y-14 py-10">
-        {/* Continue Watching — show if user has history, otherwise show empty-state prompt */}
+        {/* Continue Watching - show if user has history, otherwise show empty-state prompt */}
         {data.continueWatching && data.continueWatching.length > 0 ? (
           <CarouselRow
             title="Continue Watching"
@@ -119,7 +119,7 @@ export default function Home() {
           />
         )}
 
-        {/* My List — show if user has watchlist, otherwise show empty-state prompt */}
+        {/* My List - show if user has watchlist, otherwise show empty-state prompt */}
         {data.myList && data.myList.length > 0 ? (
           <CarouselRow
             title="My List"
@@ -137,7 +137,7 @@ export default function Home() {
           />
         )}
 
-        {/* Top Picks for You — personalized based on watch history genres */}
+        {/* Top Picks for You - personalized based on watch history genres */}
         {data.topPicks && data.topPicks.length > 0 && (
           <CarouselRow
             title="Top Picks for You"

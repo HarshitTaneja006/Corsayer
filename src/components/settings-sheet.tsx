@@ -986,7 +986,7 @@ function HistoryRow({ item }: { item: any }) {
           <p className="text-[10px] text-muted-foreground mt-1">Just started</p>
         )}
       </div>
-      {/* Action buttons — appear on hover */}
+      {/* Action buttons - appear on hover */}
       <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
         {!item.finished && (
             <button

@@ -60,7 +60,7 @@ export function HeroBanner({ slides }: HeroBannerProps) {
       id="home"
       className="relative h-[78vh] min-h-[480px] max-h-[900px] w-full overflow-hidden scroll-mt-[68px]"
     >
-      {/* Video + backdrop — child component owns video display state, remounts per slide */}
+      {/* Video + backdrop - child component owns video display state, remounts per slide */}
       <HeroBackdrop key={idx} slide={slide} />
 
       {/* Scrim gradients for readability */}
@@ -129,7 +129,7 @@ export function HeroBanner({ slides }: HeroBannerProps) {
             <HeroWatchlistButton slide={slide} />
           </div>
 
-          {/* Slide indicators — timed progress bars that fill over each slide's life */}
+      {/* Slide indicators - timed progress bars that fill over each slide's life */}
           {slides.length > 1 && (
             <div className="flex items-center gap-1.5 mt-8">
               {slides.map((_, i) => (

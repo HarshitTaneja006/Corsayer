@@ -28,7 +28,7 @@ const SHORTCUTS = [
       { keys: ['→'], label: 'Seek forward 10s' },
       { keys: ['↑'], label: 'Volume up 10%' },
       { keys: ['↓'], label: 'Volume down 10%' },
-      { keys: ['0–9'], label: 'Jump to 0%–90% of duration' },
+      { keys: ['0-9'], label: 'Jump to 0% to 90% of duration' },
     ],
   },
   {

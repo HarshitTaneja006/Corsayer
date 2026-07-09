@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * GoldDust — ambient lantern-light particle drift for the hero.
+ * GoldDust - ambient lantern-light particle drift for the hero.
  * ~350 additive gold points slowly rising and swaying. Deliberately quiet:
  * opacity is low, motion is slow, and the layer is decorative only.
  * Renders nothing under reduced motion or on coarse pointers.

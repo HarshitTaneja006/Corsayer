@@ -26,7 +26,7 @@ interface CarouselRowProps {
   items: CarouselItem[]
   loading?: boolean
   icon?: React.ReactNode
-  /** 'Continue Watching' etc — shows progress bar + episode label */
+  /** 'Continue Watching' etc - shows progress bar + episode label */
   variant?: 'default' | 'progress'
   /** anchor id for in-page navigation */
   sectionId?: string

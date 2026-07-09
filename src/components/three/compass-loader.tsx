@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * CompassLoader — a small wireframe compass rose (ring + needle) that wobbles
+ * CompassLoader - a small wireframe compass rose (ring + needle) that wobbles
  * toward "north" like a real compass settling. Used on the initial home load
  * and inside empty states. Falls back to a CSS ring spinner under reduced
  * motion or if WebGL is unavailable.

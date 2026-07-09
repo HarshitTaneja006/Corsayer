@@ -62,7 +62,7 @@ export function PersonDetailDialog() {
         <DialogTitle className="sr-only">
           {data?.name ?? 'Person details'}
         </DialogTitle>
-        {/* Close button — fixed position relative to dialog */}
+        {/* Close button - fixed position relative to dialog */}
         <Button
           variant="ghost"
           size="icon"
@@ -160,7 +160,7 @@ export function PersonDetailDialog() {
                   </div>
                 )}
 
-                {/* Known For — filmography grid */}
+                {/* Known For - filmography grid */}
                 {data.filmography.length > 0 && (
                   <div>
                     <h3 className="text-h4 font-semibold mb-4 flex items-center gap-2">

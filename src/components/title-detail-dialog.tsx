@@ -111,7 +111,7 @@ export function TitleDetailDialog() {
     if (!open) closeTitleDetail()
   }
 
-  // Entrance choreography — staggered reveal of the body sections once data lands
+  // Entrance choreography - staggered reveal of the body sections once data lands
   const bodyRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (data && bodyRef.current) revealChildren(bodyRef.current, { y: 12, staggerMs: 50 })
@@ -135,7 +135,7 @@ export function TitleDetailDialog() {
         <DialogTitle className="sr-only">
           {data?.title ?? 'Title details'}
         </DialogTitle>
-                {/* Close button — sticky at top of scrollable content */}
+                {/* Close button - sticky at top of scrollable content */}
                 <Button
                   variant="ghost"
                   size="icon"
@@ -567,7 +567,7 @@ export function TitleDetailDialog() {
                   </div>
                 )}
 
-                {/* Where to Watch — streaming providers */}
+                {/* Where to Watch - streaming providers */}
                 {data.watchProviders && data.watchProviders.length > 0 && (
                   <div>
                     <h3 className="text-h4 font-semibold mb-4">Where to Watch (Official)</h3>
