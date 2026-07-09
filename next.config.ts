@@ -31,6 +31,9 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: true,
   },
   reactStrictMode: false,
+  turbopack: {
+    root: process.cwd(),
+  },
   // Allow remote images from TMDB CDN
   images: {
     remotePatterns: [
