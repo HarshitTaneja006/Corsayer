@@ -17,8 +17,9 @@ export function FooterLinks({ section, settings, label }: { section?: string; se
   return (
     <li>
       <button
+        type="button"
         onClick={handleClick}
-        className="text-muted-foreground hover:text-primary transition-colors text-left"
+        className="text-left text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
       >
         {label}
       </button>

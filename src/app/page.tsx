@@ -217,10 +217,8 @@ export default function Home() {
 
         {/* CTA strip */}
         <section className="px-4 sm:px-6 lg:px-8 max-w-screen-2xl mx-auto">
-          <div className="rounded-3xl border border-border/60 bg-gradient-to-br from-card via-card to-accent/10 p-8 sm:p-10 relative overflow-hidden">
-            <div className="absolute -top-10 -right-10 size-40 rounded-full bg-primary/10 blur-3xl" />
-            <div className="absolute -bottom-10 -left-10 size-40 rounded-full bg-accent/10 blur-3xl" />
-            <div className="relative max-w-2xl">
+          <div className="grid gap-8 overflow-hidden rounded-3xl border border-primary/15 bg-card p-8 sm:p-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(14rem,0.9fr)] lg:items-center lg:p-12">
+            <div className="max-w-2xl">
               <div className="inline-flex items-center gap-2 mb-3 px-3 py-1 rounded-full bg-primary/10 border border-primary/20">
                 <Swords className="size-3.5 text-primary" />
                 <span className="text-caption text-primary font-semibold">EXTEND YOUR SETUP</span>
@@ -241,6 +239,13 @@ export default function Home() {
                 Configure sources
                 <ChevronRight className="size-4 ml-1" />
               </Button>
+            </div>
+
+            <div className="flex min-h-48 items-center justify-center lg:min-h-72 lg:justify-end">
+              <Compass
+                aria-hidden="true"
+                className="size-40 text-primary/10 motion-reduce:animate-none animate-[spin_60s_linear_infinite]"
+              />
             </div>
           </div>
         </section>
