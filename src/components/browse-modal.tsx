@@ -9,8 +9,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Slider } from '@/components/ui/slider'
 import { PosterGrid } from '@/components/carousel'
 import { X, Compass, Film, Tv, ChevronDown, RotateCcw } from 'lucide-react'
-import { useState, useMemo } from 'react'
+import { useEffect, useRef, useState, useMemo } from 'react'
 import { cn } from '@/lib/utils'
+import { revealChildren } from '@/lib/motion'
 
 interface DiscoverResult {
   id: number
@@ -128,10 +129,15 @@ export function BrowseModal() {
     filters.year,
     filters.rating,
   ].filter(Boolean).length
+  const contentRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (open && contentRef.current) revealChildren(contentRef.current, { y: 12, staggerMs: 50 })
+  }, [open, filters.type, filters.genre, filters.year, filters.rating, page])
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent showCloseButton={false} className="max-w-7xl w-[95vw] h-[90vh] p-0 gap-0 overflow-hidden bg-card border-border rounded-3xl flex flex-col">
+      <DialogContent showCloseButton={false} className="max-w-7xl w-[95vw] h-[90vh] p-0 gap-0 overflow-hidden glass-strong border border-border/60 rounded-3xl flex flex-col">
         <DialogTitle className="sr-only">Browse catalog</DialogTitle>
 
         {/* Header */}
@@ -145,7 +151,7 @@ export function BrowseModal() {
               </Badge>
             )}
           </div>
-          <Button variant="ghost" size="icon" className="rounded-full" onClick={() => setOpen(false)}>
+          <Button variant="ghost" size="icon" className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setOpen(false)}>
             <X className="size-5" />
           </Button>
         </div>
@@ -158,7 +164,7 @@ export function BrowseModal() {
               <Button
                 size="sm"
                 variant={filters.type === 'movie' ? 'default' : 'ghost'}
-                className={cn('rounded-full h-8 px-4 gap-1.5', filters.type === 'movie' && 'bg-primary text-primary-foreground')}
+                className={cn('rounded-full h-8 px-4 gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', filters.type === 'movie' && 'bg-primary text-primary-foreground')}
                 onClick={() => handleTypeChange('movie')}
               >
                 <Film className="size-3.5" /> Movies
@@ -166,7 +172,7 @@ export function BrowseModal() {
               <Button
                 size="sm"
                 variant={filters.type === 'tv' ? 'default' : 'ghost'}
-                className={cn('rounded-full h-8 px-4 gap-1.5', filters.type === 'tv' && 'bg-primary text-primary-foreground')}
+                className={cn('rounded-full h-8 px-4 gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', filters.type === 'tv' && 'bg-primary text-primary-foreground')}
                 onClick={() => handleTypeChange('tv')}
               >
                 <Tv className="size-3.5" /> TV
@@ -178,7 +184,7 @@ export function BrowseModal() {
               value={filters.year ? String(filters.year) : 'all'}
               onValueChange={(v) => handleYearChange(v === 'all' ? undefined : parseInt(v, 10))}
             >
-              <SelectTrigger className="w-[120px] h-9 rounded-full">
+              <SelectTrigger className="w-[120px] h-9 rounded-full focus-visible:ring-2 focus-visible:ring-ring">
                 <SelectValue placeholder="Year" />
               </SelectTrigger>
               <SelectContent>
@@ -203,7 +209,7 @@ export function BrowseModal() {
 
             {/* Sort */}
             <Select value={filters.sort} onValueChange={handleSortChange}>
-              <SelectTrigger className="w-[160px] h-9 rounded-full">
+              <SelectTrigger className="w-[160px] h-9 rounded-full focus-visible:ring-2 focus-visible:ring-ring">
                 <SelectValue placeholder="Sort by" />
               </SelectTrigger>
               <SelectContent>
@@ -213,7 +219,7 @@ export function BrowseModal() {
 
             {/* Reset */}
             {activeFilterCount > 0 && (
-              <Button size="sm" variant="ghost" className="rounded-full h-9 gap-1.5 text-muted-foreground" onClick={handleReset}>
+              <Button size="sm" variant="ghost" className="rounded-full h-9 gap-1.5 text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={handleReset}>
                 <RotateCcw className="size-3.5" />
                 Reset ({activeFilterCount})
               </Button>
@@ -228,7 +234,7 @@ export function BrowseModal() {
                   key={g.id}
                   onClick={() => handleGenreToggle(g.id)}
                   className={cn(
-                    'px-3 py-1 rounded-full text-xs font-medium transition-all',
+                    'px-3 py-1 rounded-full text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     filters.genre === g.id
                       ? 'bg-primary text-primary-foreground shadow-gold'
                       : 'bg-background border border-border text-muted-foreground hover:text-foreground hover:border-primary/40'
@@ -243,14 +249,14 @@ export function BrowseModal() {
 
         {/* Results grid */}
         <div className="flex-1 overflow-y-auto">
-          <div className="p-6">
+          <div ref={contentRef} className="p-6">
             {isLoading ? (
               <PosterGrid items={[]} loading emptyMessage="" />
             ) : !data || data.results.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20 text-center">
                 <Compass className="size-12 text-muted-foreground/40 mb-4" />
                 <p className="text-muted-foreground">No titles match these filters.</p>
-                <Button variant="outline" className="rounded-full mt-4" onClick={handleReset}>
+                <Button variant="outline" className="rounded-full mt-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={handleReset}>
                   Clear filters
                 </Button>
               </div>
@@ -262,7 +268,7 @@ export function BrowseModal() {
                   <Button
                     variant="outline"
                     size="sm"
-                    className="rounded-full"
+                    className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     disabled={page === 1 || isFetching}
                     onClick={() => setPage(p => Math.max(1, p - 1))}
                   >
@@ -274,7 +280,7 @@ export function BrowseModal() {
                   <Button
                     variant="outline"
                     size="sm"
-                    className="rounded-full"
+                    className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     disabled={page >= data.totalPages || page >= 500 || isFetching}
                     onClick={() => setPage(p => p + 1)}
                   >

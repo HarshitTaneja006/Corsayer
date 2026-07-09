@@ -8,6 +8,8 @@ import { X, MapPin, Calendar, Globe, Film, Award, ExternalLink } from 'lucide-re
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { PosterCard } from '@/components/poster-card'
+import { useEffect, useRef } from 'react'
+import { revealChildren } from '@/lib/motion'
 
 interface PersonDetail {
   id: number
@@ -48,10 +50,15 @@ export function PersonDetailDialog() {
   const age = data?.birthday
     ? calcAge(data.birthday, data.deathday)
     : null
+  const bodyRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (data && bodyRef.current) revealChildren(bodyRef.current, { y: 12, staggerMs: 50 })
+  }, [data])
 
   return (
     <Dialog open={!!personDetail} onOpenChange={handleOpenChange}>
-      <DialogContent showCloseButton={false} className="max-w-5xl w-[95vw] h-[90vh] p-0 gap-0 overflow-hidden bg-card border-border rounded-3xl">
+      <DialogContent showCloseButton={false} className="max-w-5xl w-[95vw] h-[90vh] p-0 gap-0 overflow-hidden glass-strong border border-border/60 rounded-3xl">
         <DialogTitle className="sr-only">
           {data?.name ?? 'Person details'}
         </DialogTitle>
@@ -59,7 +66,7 @@ export function PersonDetailDialog() {
         <Button
           variant="ghost"
           size="icon"
-          className="absolute top-4 right-4 z-30 rounded-full bg-black/50 backdrop-blur-md hover:bg-black/80 text-white"
+          className="absolute top-4 right-4 z-30 rounded-full bg-black/50 backdrop-blur-md hover:bg-black/80 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onClick={closePersonDetail}
         >
           <X className="size-5" />
@@ -77,7 +84,7 @@ export function PersonDetailDialog() {
               <div className="relative bg-gradient-to-br from-card via-card to-accent/10 p-6 sm:p-8 border-b border-border/60">
                 <div className="flex flex-col sm:flex-row gap-6">
                   {/* Profile photo */}
-                  <div className="w-32 h-48 sm:w-40 sm:h-60 rounded-2xl overflow-hidden bg-muted shrink-0 mx-auto sm:mx-0 shadow-2xl border-2 border-card">
+                  <div className="w-32 h-48 sm:w-40 sm:h-60 rounded-xl overflow-hidden bg-muted shrink-0 mx-auto sm:mx-0 shadow-2xl border-2 border-card">
                     {data.profilePath ? (
                       <Image
                         src={data.profilePath}
@@ -95,7 +102,7 @@ export function PersonDetailDialog() {
                   </div>
                   {/* Info */}
                   <div className="flex-1 min-w-0 text-center sm:text-left">
-                    <h1 className="text-h1 font-semibold tracking-tight mb-2">{data.name}</h1>
+                    <h1 className="font-display text-h1 font-semibold tracking-tight mb-2">{data.name}</h1>
                     {data.knownForDepartment && (
                       <Badge className="bg-primary/90 text-primary-foreground border-0 mb-4">
                         <Award className="size-3 mr-1" />
@@ -108,8 +115,8 @@ export function PersonDetailDialog() {
                           <Calendar className="size-3.5" />
                           <span>
                             {new Date(data.birthday).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}
-                            {age !== null && <span className="text-muted-foreground/70"> · {age} yrs</span>}
-                            {data.deathday && <span className="text-muted-foreground/70"> — {new Date(data.deathday).getFullYear()}</span>}
+                            {age !== null && <span className="text-muted-foreground/70"> age {age} yrs</span>}
+                            {data.deathday && <span className="text-muted-foreground/70"> to {new Date(data.deathday).getFullYear()}</span>}
                           </span>
                         </div>
                       )}
@@ -123,14 +130,14 @@ export function PersonDetailDialog() {
                     {/* External links */}
                     <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                       {data.imdbId && (
-                        <Button variant="outline" size="sm" asChild className="rounded-full">
+                        <Button variant="outline" size="sm" asChild className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                           <a href={`https://www.imdb.com/name/${data.imdbId}`} target="_blank" rel="noopener noreferrer">
                             <ExternalLink className="size-3.5 mr-1" /> IMDB
                           </a>
                         </Button>
                       )}
                       {data.homepage && (
-                        <Button variant="outline" size="sm" asChild className="rounded-full">
+                        <Button variant="outline" size="sm" asChild className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                           <a href={data.homepage} target="_blank" rel="noopener noreferrer">
                             <Globe className="size-3.5 mr-1" /> Website
                           </a>
@@ -142,7 +149,7 @@ export function PersonDetailDialog() {
               </div>
 
               {/* Body */}
-              <div className="p-6 sm:p-8 space-y-8">
+              <div ref={bodyRef} className="p-6 sm:p-8 space-y-8">
                 {/* Biography */}
                 {data.biography && (
                   <div>
@@ -186,7 +193,7 @@ export function PersonDetailDialog() {
                         <button
                           key={`${item.type}-${item.id}-${i}`}
                           onClick={() => openTitleDetail(item.type, item.id)}
-                          className="w-full flex items-center gap-3 p-2 rounded-lg hover:bg-muted/60 transition-colors text-left group"
+                          className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-muted/60 transition-colors text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <div className="w-10 h-14 rounded-md overflow-hidden bg-muted shrink-0">
                             {item.posterPath ? (
@@ -207,7 +214,7 @@ export function PersonDetailDialog() {
                           <div className="flex-1 min-w-0">
                             <p className="font-medium text-body-sm truncate group-hover:text-primary transition-colors">{item.title}</p>
                             <p className="text-xs text-muted-foreground truncate">
-                              {item.year || '—'} {item.character && `· as ${item.character}`}
+                            {item.year || 'n/a'} {item.character && `as ${item.character}`}
                             </p>
                           </div>
                           <Badge variant="outline" className="text-[10px] py-0 h-4 shrink-0">
@@ -228,10 +235,10 @@ export function PersonDetailDialog() {
                         <button
                           key={`${item.type}-${item.id}-${i}`}
                           onClick={() => openTitleDetail(item.type, item.id)}
-                          className="p-3 rounded-xl border border-border/60 bg-card/60 hover:border-primary/40 hover:bg-card transition-all text-left group"
+                          className="p-3 rounded-xl border border-border/60 bg-card/60 hover:border-primary/40 hover:bg-card transition-all text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <p className="font-medium text-body-sm truncate group-hover:text-primary transition-colors">{item.title}</p>
-                          <p className="text-xs text-muted-foreground">{item.year || '—'} · {item.job}</p>
+                          <p className="text-xs text-muted-foreground">{item.year || 'n/a'} {item.job}</p>
                         </button>
                       ))}
                     </div>
@@ -260,7 +267,7 @@ function PersonSkeleton() {
   return (
     <div className="p-8 space-y-6">
       <div className="flex gap-6">
-        <div className="w-40 h-60 rounded-2xl shimmer shrink-0" />
+        <div className="w-40 h-60 rounded-xl shimmer shrink-0" />
         <div className="flex-1 space-y-3">
           <div className="h-10 w-2/3 rounded shimmer" />
           <div className="h-6 w-32 rounded shimmer" />

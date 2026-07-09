@@ -9,9 +9,10 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { PosterCard } from '@/components/poster-card'
 import { TitleHover } from '@/components/title-hover'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { revealChildren } from '@/lib/motion'
 
 interface TitleDetail {
   id: number
@@ -110,6 +111,12 @@ export function TitleDetailDialog() {
     if (!open) closeTitleDetail()
   }
 
+  // Entrance choreography — staggered reveal of the body sections once data lands
+  const bodyRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (data && bodyRef.current) revealChildren(bodyRef.current, { y: 12, staggerMs: 50 })
+  }, [data])
+
   // Keyboard navigation for gallery lightbox
   useEffect(() => {
     if (galleryIndex === null) return
@@ -124,19 +131,19 @@ export function TitleDetailDialog() {
 
   return (
     <Dialog open={!!titleDetail} onOpenChange={handleOpenChange}>
-      <DialogContent showCloseButton={false} className="max-w-5xl w-[95vw] h-[90vh] p-0 gap-0 overflow-hidden bg-card border-border rounded-3xl">
+      <DialogContent showCloseButton={false} className="max-w-5xl w-[95vw] h-[90vh] p-0 gap-0 overflow-hidden glass-strong border border-border/60 rounded-3xl">
         <DialogTitle className="sr-only">
           {data?.title ?? 'Title details'}
         </DialogTitle>
-        {/* Close button — sticky at top of scrollable content */}
-        <Button
-          variant="ghost"
-          size="icon"
-          className="absolute top-4 right-4 z-30 rounded-full bg-black/50 backdrop-blur-md hover:bg-black/80 text-white"
-          onClick={closeTitleDetail}
-        >
-          <X className="size-5" />
-        </Button>
+                {/* Close button — sticky at top of scrollable content */}
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="absolute top-4 right-4 z-30 rounded-full bg-black/50 backdrop-blur-md hover:bg-black/80 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={closeTitleDetail}
+                >
+                  <X className="size-5" />
+                </Button>
         <div className="h-full overflow-y-auto overflow-x-hidden">
           {isLoading && <DetailSkeleton />}
           {error && (
@@ -161,7 +168,7 @@ export function TitleDetailDialog() {
                 ) : (
                   <div className="absolute inset-0 bg-gradient-to-br from-card to-muted" />
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-card via-card/70 to-transparent" />
+                <div className="absolute inset-0 scrim-bottom pointer-events-none" />
                 <div className="absolute inset-0 bg-gradient-to-r from-card/80 via-transparent to-transparent" />
 
                 {/* Title + poster overlap */}
@@ -209,7 +216,7 @@ export function TitleDetailDialog() {
                         </Badge>
                       )}
                     </div>
-                    <h1 className="text-h1 font-semibold tracking-tight text-white drop-shadow-2xl mb-2 line-clamp-2">
+                    <h1 className="font-display text-h1 font-semibold tracking-tight text-white drop-shadow-2xl mb-2 line-clamp-2">
                       {data.title}
                     </h1>
                     {data.tagline && (
@@ -220,12 +227,12 @@ export function TitleDetailDialog() {
               </div>
 
               {/* Body */}
-              <div className="p-6 sm:p-8 space-y-10 min-w-0">
+              <div ref={bodyRef} className="p-6 sm:p-8 space-y-10 min-w-0">
                 {/* Action bar */}
                 <div className="flex flex-wrap items-center gap-3">
                   <Button
                     size="lg"
-                    className="rounded-full px-8 h-12 bg-primary text-primary-foreground hover:bg-primary/90 shadow-gold active:scale-95 transition-transform duration-100"
+                    className="rounded-full px-8 h-12 bg-primary text-primary-foreground hover:bg-primary/90 shadow-gold active:scale-95 transition-transform duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     onClick={() => {
                       closeTitleDetail()
                       if (data.type === 'tv' && data.seasons?.length) {
@@ -242,7 +249,7 @@ export function TitleDetailDialog() {
                     <Button
                       size="lg"
                       variant="secondary"
-                      className="rounded-full h-12 px-6 bg-secondary hover:bg-secondary/80"
+                      className="rounded-full h-12 px-6 bg-secondary hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       onClick={() => setShowTrailer(!showTrailer)}
                     >
                       <Film className="size-5 mr-2" />
@@ -253,7 +260,7 @@ export function TitleDetailDialog() {
                     size="lg"
                     variant="secondary"
                     className={cn(
-                      'rounded-full h-12 px-6 transition-all duration-200',
+                      'rounded-full h-12 px-6 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       inList ? 'bg-primary/15 border border-primary/30 text-primary hover:bg-primary/20' : 'bg-secondary hover:bg-secondary/80'
                     )}
                     onClick={toggleList}
@@ -269,7 +276,7 @@ export function TitleDetailDialog() {
                       size="lg"
                       variant="ghost"
                       asChild
-                      className="rounded-full h-12 px-6 hover:bg-white/5"
+                      className="rounded-full h-12 px-6 hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <a href={`https://www.imdb.com/title/${data.imdbId}`} target="_blank" rel="noopener noreferrer">
                         IMDB
@@ -280,7 +287,7 @@ export function TitleDetailDialog() {
                   <Button
                     size="lg"
                     variant="ghost"
-                    className="rounded-full h-12 px-6 hover:bg-white/5"
+                    className="rounded-full h-12 px-6 hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     onClick={() => {
                       const url = `${window.location.origin}/?title=${data.type}:${data.id}`
                       navigator.clipboard?.writeText(url).then(() => {
@@ -298,7 +305,7 @@ export function TitleDetailDialog() {
 
                 {/* Trailer player */}
                 {showTrailer && data.videos && data.videos.length > 0 && (
-                  <div className="relative aspect-video rounded-2xl overflow-hidden bg-black animate-fade-in-up">
+                  <div className="relative aspect-video rounded-xl overflow-hidden bg-black animate-fade-in-up">
                     <iframe
                       src={`https://www.youtube.com/embed/${data.videos[0].key}?autoplay=1&rel=0&modestbranding=1`}
                       title={data.videos[0].name}
@@ -440,7 +447,7 @@ export function TitleDetailDialog() {
                         <button
                           key={c.id}
                           onClick={() => openPersonDetail(c.id)}
-                          className="text-center group cursor-pointer"
+                          className="text-center group cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <div className="w-full aspect-square rounded-full overflow-hidden bg-muted mb-2 ring-2 ring-transparent group-hover:ring-primary/40 transition-all">
                             {c.profilePath ? (
@@ -498,7 +505,7 @@ export function TitleDetailDialog() {
                         <button
                           key={i}
                           onClick={() => setGalleryIndex(i)}
-                          className="relative w-48 h-28 rounded-lg overflow-hidden shrink-0 border border-border/40 hover:border-primary/40 transition-colors group"
+                          className="relative w-48 h-28 rounded-xl overflow-hidden shrink-0 border border-border/40 hover:border-primary/40 transition-colors group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <Image
                             src={img}
@@ -522,14 +529,14 @@ export function TitleDetailDialog() {
                     onClick={() => setGalleryIndex(null)}
                   >
                     <button
-                      className="absolute top-4 right-4 size-10 rounded-full bg-white/10 backdrop-blur-md text-white hover:bg-white/20 flex items-center justify-center"
+                      className="absolute top-4 right-4 size-10 rounded-full bg-white/10 backdrop-blur-md text-white hover:bg-white/20 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       onClick={(e) => { e.stopPropagation(); setGalleryIndex(null) }}
                       aria-label="Close gallery"
                     >
                       <X className="size-5" />
                     </button>
                     <button
-                      className="absolute left-4 size-12 rounded-full bg-white/10 backdrop-blur-md text-white hover:bg-white/20 flex items-center justify-center disabled:opacity-30"
+                      className="absolute left-4 size-12 rounded-full bg-white/10 backdrop-blur-md text-white hover:bg-white/20 flex items-center justify-center disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       onClick={(e) => { e.stopPropagation(); setGalleryIndex(Math.max(0, galleryIndex - 1)) }}
                       disabled={galleryIndex === 0}
                       aria-label="Previous image"
@@ -547,7 +554,7 @@ export function TitleDetailDialog() {
                       />
                     </div>
                     <button
-                      className="absolute right-4 size-12 rounded-full bg-white/10 backdrop-blur-md text-white hover:bg-white/20 flex items-center justify-center disabled:opacity-30"
+                      className="absolute right-4 size-12 rounded-full bg-white/10 backdrop-blur-md text-white hover:bg-white/20 flex items-center justify-center disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       onClick={(e) => { e.stopPropagation(); setGalleryIndex(Math.min(data.images.backdrops.length - 1, galleryIndex + 1)) }}
                       disabled={galleryIndex === data.images.backdrops.length - 1}
                       aria-label="Next image"
@@ -664,7 +671,7 @@ function SeasonEpisodes({
               size="sm"
               variant={selectedSeason === s.seasonNumber ? 'default' : 'outline'}
               className={cn(
-                'rounded-full px-3 h-8 text-xs',
+                'rounded-full px-3 h-8 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 selectedSeason === s.seasonNumber && 'bg-primary text-primary-foreground'
               )}
               onClick={() => onSelectSeason(s.seasonNumber)}
@@ -687,7 +694,7 @@ function SeasonEpisodes({
             <button
               key={e.id}
               onClick={() => onPlay(e.seasonNumber, e.episodeNumber)}
-              className="group w-full flex items-center gap-4 p-3 rounded-xl hover:bg-muted/60 transition-colors text-left"
+              className="group w-full flex items-center gap-4 p-3 rounded-xl hover:bg-muted/60 transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <div className="relative w-32 sm:w-40 aspect-video rounded-lg overflow-hidden bg-muted shrink-0">
                 {e.stillPath ? (

@@ -9,12 +9,15 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { useEffect, useRef } from 'react'
+import { revealChildren } from '@/lib/motion'
 
 export function HistoryModal() {
   const open = useUIStore(s => s.historyOpen)
   const setOpen = useUIStore(s => s.setHistoryOpen)
   const openPlayer = useUIStore(s => s.openPlayer)
   const qc = useQueryClient()
+  const contentRef = useRef<HTMLDivElement>(null)
 
   const { data, isLoading } = useQuery<{ items: any[] }>({
     queryKey: ['history'],
@@ -28,6 +31,10 @@ export function HistoryModal() {
   })
 
   const items = data?.items ?? []
+
+  useEffect(() => {
+    if (open && contentRef.current) revealChildren(contentRef.current, { y: 12, staggerMs: 50 })
+  }, [open, items.length])
 
   const clearAll = async () => {
     await fetch('/api/history', { method: 'DELETE' })
@@ -66,7 +73,7 @@ export function HistoryModal() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent showCloseButton={false} className="max-w-3xl w-[95vw] h-[85vh] p-0 gap-0 overflow-hidden bg-card border-border rounded-3xl flex flex-col">
+      <DialogContent showCloseButton={false} className="max-w-3xl w-[95vw] h-[85vh] p-0 gap-0 overflow-hidden glass-strong border border-border/60 rounded-3xl flex flex-col">
         <DialogTitle className="sr-only">Watch History</DialogTitle>
         {/* Header */}
         <div className="px-6 py-4 border-b border-border/60 flex items-center justify-between shrink-0">
@@ -77,17 +84,17 @@ export function HistoryModal() {
           </div>
           <div className="flex items-center gap-2">
             {items.length > 0 && (
-              <Button size="sm" variant="ghost" className="rounded-full text-muted-foreground" onClick={clearAll}>
+              <Button size="sm" variant="ghost" className="rounded-full text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={clearAll}>
                 Clear All
               </Button>
             )}
-            <Button variant="ghost" size="icon" className="rounded-full" onClick={() => setOpen(false)}>
+            <Button variant="ghost" size="icon" className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setOpen(false)}>
               <X className="size-5" />
             </Button>
           </div>
         </div>
         {/* Content */}
-        <div className="flex-1 overflow-y-auto overflow-x-hidden p-4">
+        <div ref={contentRef} className="flex-1 overflow-y-auto overflow-x-hidden p-4">
           {isLoading ? (
             <div className="space-y-2">
               {Array.from({ length: 6 }).map((_, i) => (
@@ -145,12 +152,21 @@ function HistoryCard({ item, onPlay, onRemove, onMarkWatched }: {
 
   return (
     <div
+      tabIndex={0}
+      role="button"
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onPlay()
+        }
+      }}
       onClick={onPlay}
       className={cn(
         'group w-full p-3 rounded-xl border bg-card/60 hover:bg-card cursor-pointer flex items-center gap-3 transition-colors',
         item.finished
           ? 'border-emerald-500/30 opacity-75 hover:opacity-100'
-          : 'border-border/60 hover:border-primary/40'
+          : 'border-border/60 hover:border-primary/40',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
       )}
     >
       {poster ? (
@@ -178,7 +194,7 @@ function HistoryCard({ item, onPlay, onRemove, onMarkWatched }: {
         </div>
         <div className="flex items-center gap-2 mt-0.5">
           {item.mediaType === 'tv' && (
-            <Badge variant="secondary" className="text-[10px] py-0 h-4">S{item.season}·E{item.episode}</Badge>
+            <Badge variant="secondary" className="text-[10px] py-0 h-4">S{item.season} E{item.episode}</Badge>
           )}
           <p className="text-xs text-muted-foreground">{new Date(item.watchedAt).toLocaleDateString()}</p>
         </div>
@@ -198,7 +214,7 @@ function HistoryCard({ item, onPlay, onRemove, onMarkWatched }: {
         {!item.finished ? (
           <button
             onClick={onMarkWatched}
-            className="size-8 rounded-full hover:bg-emerald-500/10 flex items-center justify-center text-muted-foreground hover:text-emerald-400"
+            className="size-8 rounded-full hover:bg-emerald-500/10 flex items-center justify-center text-muted-foreground hover:text-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="Mark as watched"
             title="Mark as watched"
           >
@@ -207,7 +223,7 @@ function HistoryCard({ item, onPlay, onRemove, onMarkWatched }: {
         ) : (
           <button
             onClick={(e) => { e.stopPropagation(); onPlay() }}
-            className="size-8 rounded-full hover:bg-primary/10 flex items-center justify-center text-muted-foreground hover:text-primary"
+            className="size-8 rounded-full hover:bg-primary/10 flex items-center justify-center text-muted-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="Rewatch"
             title="Rewatch"
           >
@@ -216,7 +232,7 @@ function HistoryCard({ item, onPlay, onRemove, onMarkWatched }: {
         )}
         <button
           onClick={onRemove}
-          className="size-8 rounded-full hover:bg-destructive/10 flex items-center justify-center text-muted-foreground hover:text-destructive"
+          className="size-8 rounded-full hover:bg-destructive/10 flex items-center justify-center text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label="Remove"
           title="Remove from history"
         >

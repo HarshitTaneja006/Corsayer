@@ -10,10 +10,11 @@ import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Server, KeyRound, Shield, Sliders, History, Bookmark, Plus, Trash2, CheckCircle2, XCircle, Loader2, ExternalLink, AlertTriangle, Play, ChevronDown, Database, AlertTriangle as Alert } from 'lucide-react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { DEBRID_PROVIDERS, SCRAPER_TYPES, EMBED_SOURCES } from '@/lib/sources'
+import { revealChildren } from '@/lib/motion'
 
 type Tab = 'sources' | 'debrid' | 'scrapers' | 'preferences' | 'data'
 
@@ -24,16 +25,22 @@ const TABS: { key: Tab; label: string; icon: any }[] = [
   { key: 'preferences', label: 'Preferences', icon: Sliders },
   { key: 'data', label: 'Data', icon: Database },
 ]
+const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 export function SettingsSheet() {
   const open = useUIStore(s => s.settingsOpen)
   const setOpen = useUIStore(s => s.setSettingsOpen)
   const tab = useUIStore(s => s.settingsTab)
   const setTab = useUIStore(s => s.setSettingsTab)
+  const contentRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (open && contentRef.current) revealChildren(contentRef.current, { y: 12, staggerMs: 50 })
+  }, [open, tab])
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetContent side="right" className="w-full sm:max-w-2xl p-0 flex flex-col">
+      <SheetContent side="right" className="w-full sm:max-w-2xl p-0 flex flex-col glass-strong border border-border/60 rounded-l-3xl">
         <SheetHeader className="px-6 py-4 border-b border-border/60 shrink-0">
           <SheetTitle className="flex items-center gap-2">
             <Sliders className="size-5 text-primary" />
@@ -49,7 +56,7 @@ export function SettingsSheet() {
               variant="ghost"
               size="sm"
               className={cn(
-                'rounded-full px-3 h-8 text-body-sm gap-1.5 shrink-0',
+                `rounded-full px-3 h-8 text-body-sm gap-1.5 shrink-0 ${focusRing}`,
                 tab === t.key ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:text-foreground'
               )}
               onClick={() => setTab(t.key)}
@@ -61,7 +68,7 @@ export function SettingsSheet() {
         </div>
 
         <div className="flex-1 overflow-y-auto">
-          <div className="p-6">
+          <div ref={contentRef} className="p-6">
             {tab === 'sources' && <SourcesTab />}
             {tab === 'debrid' && <DebridTab />}
             {tab === 'scrapers' && <ScrapersTab />}
@@ -179,7 +186,7 @@ function SourceRow({ source }: { source: any }) {
     <div className="p-4 rounded-xl border border-border/60 bg-card/60">
       <div className="flex items-center justify-between gap-3">
         <button
-          className="flex-1 min-w-0 text-left"
+          className={`flex-1 min-w-0 text-left ${focusRing}`}
           onClick={() => setExpanded(!expanded)}
         >
           <div className="flex items-center gap-2 mb-1">
@@ -196,6 +203,7 @@ function SourceRow({ source }: { source: any }) {
           checked={enabled}
           onCheckedChange={(v) => saveSource.mutate({ enabled: v })}
           disabled={saveSource.isPending}
+          className={focusRing}
         />
       </div>
       {expanded && (
@@ -214,7 +222,7 @@ function SourceRow({ source }: { source: any }) {
                   key={mode}
                   onClick={() => saveSource.mutate({ sandboxMode: mode })}
                   className={cn(
-                    'px-2 py-1.5 rounded-lg text-xs font-medium transition-all border',
+                    `px-2 py-1.5 rounded-lg text-xs font-medium transition-all border ${focusRing}`,
                     sandboxMode === mode
                       ? 'bg-primary/10 border-primary/40 text-primary'
                       : 'bg-background border-border text-muted-foreground hover:text-foreground hover:border-primary/30'
@@ -270,7 +278,7 @@ function CustomSourceForm() {
     <div className="p-4 rounded-xl border border-border/60 bg-card/60 space-y-3">
       <div>
         <Label className="text-xs">Name</Label>
-        <Input value={name} onChange={e => setName(e.target.value)} placeholder="My Custom Source" className="mt-1" />
+        <Input value={name} onChange={e => setName(e.target.value)} placeholder="My Custom Source" className={`mt-1 ${focusRing}`} />
       </div>
       <div>
         <Label className="text-xs">URL Template</Label>
@@ -278,10 +286,10 @@ function CustomSourceForm() {
           value={url}
           onChange={e => setUrl(e.target.value)}
           placeholder="https://example.com/embed/{type}/{tmdb_id}"
-          className="mt-1 font-mono text-xs"
+          className={`mt-1 font-mono text-xs ${focusRing}`}
         />
       </div>
-      <Button size="sm" className="rounded-full" disabled={!name || !url || create.isPending} onClick={() => create.mutate()}>
+      <Button size="sm" className={`rounded-full ${focusRing}`} disabled={!name || !url || create.isPending} onClick={() => create.mutate()}>
         <Plus className="size-4 mr-1" />
         Add Source
       </Button>
@@ -307,7 +315,7 @@ function CustomSourceRow({ source }: { source: any }) {
         <p className="font-medium text-body-sm truncate">{source.name}</p>
         <p className="text-xs text-muted-foreground truncate font-mono">{source.urlTemplate}</p>
       </div>
-      <Button variant="ghost" size="icon" className="size-8 rounded-full hover:bg-destructive/10 hover:text-destructive" onClick={() => del.mutate()}>
+      <Button variant="ghost" size="icon" className={`size-8 rounded-full hover:bg-destructive/10 hover:text-destructive ${focusRing}`} onClick={() => del.mutate()}>
         <Trash2 className="size-4" />
       </Button>
     </div>
@@ -430,15 +438,16 @@ function DebridConfigRow({ config }: { config: any }) {
           {statusIcon}
         </div>
         <div className="flex items-center gap-2">
-          <Button size="sm" variant="outline" className="h-8 rounded-full" onClick={test} disabled={testing}>
-            {testing ? <Loader2 className="size-3 animate-spin" /> : 'Test'}
-          </Button>
+      <Button size="sm" variant="outline" className={`h-8 rounded-full ${focusRing}`} onClick={test} disabled={testing}>
+        {testing ? <Loader2 className="size-3 animate-spin" /> : 'Test'}
+      </Button>
           <Switch
             checked={config.enabled}
             onCheckedChange={(v) => toggle.mutate(v)}
             disabled={toggle.isPending}
+            className={focusRing}
           />
-          <Button size="icon" variant="ghost" className="size-8 rounded-full hover:bg-destructive/10 hover:text-destructive" onClick={() => del.mutate()}>
+          <Button size="icon" variant="ghost" className={`size-8 rounded-full hover:bg-destructive/10 hover:text-destructive ${focusRing}`} onClick={() => del.mutate()}>
             <Trash2 className="size-4" />
           </Button>
         </div>
@@ -446,7 +455,7 @@ function DebridConfigRow({ config }: { config: any }) {
       <div className="flex items-center gap-3 text-xs text-muted-foreground">
         <span className="font-mono">{config.maskedKey}</span>
         {config.lastChecked && (
-          <span>· checked {new Date(config.lastChecked).toLocaleDateString()}</span>
+          <span>checked {new Date(config.lastChecked).toLocaleDateString()}</span>
         )}
       </div>
       {config.label && <p className="text-xs text-muted-foreground mt-1">{config.label}</p>}
@@ -492,13 +501,13 @@ function DebridProviderRow({ provider }: { provider: any }) {
             href={provider.signupUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+            className={`inline-flex items-center gap-1 text-xs text-primary hover:underline ${focusRing}`}
           >
             Sign up <ExternalLink className="size-3" />
           </a>
         </div>
         {!adding ? (
-          <Button size="sm" variant="outline" className="rounded-full" onClick={() => setAdding(true)}>
+          <Button size="sm" variant="outline" className={`rounded-full ${focusRing}`} onClick={() => setAdding(true)}>
             <Plus className="size-4 mr-1" />
             Add
           </Button>
@@ -513,18 +522,18 @@ function DebridProviderRow({ provider }: { provider: any }) {
               value={apiKey}
               onChange={e => setApiKey(e.target.value)}
               placeholder="Paste your API key"
-              className="mt-1 font-mono text-xs"
+              className={`mt-1 font-mono text-xs ${focusRing}`}
             />
           </div>
           <div>
             <Label className="text-xs">Label (optional)</Label>
-            <Input value={label} onChange={e => setLabel(e.target.value)} placeholder="My account" className="mt-1" />
+            <Input value={label} onChange={e => setLabel(e.target.value)} placeholder="My account" className={`mt-1 ${focusRing}`} />
           </div>
           <div className="flex gap-2">
-            <Button size="sm" className="rounded-full" disabled={!apiKey || add.isPending} onClick={() => add.mutate()}>
+            <Button size="sm" className={`rounded-full ${focusRing}`} disabled={!apiKey || add.isPending} onClick={() => add.mutate()}>
               {add.isPending ? <Loader2 className="size-3 animate-spin" /> : 'Save'}
             </Button>
-            <Button size="sm" variant="ghost" className="rounded-full" onClick={() => setAdding(false)}>Cancel</Button>
+            <Button size="sm" variant="ghost" className={`rounded-full ${focusRing}`} onClick={() => setAdding(false)}>Cancel</Button>
           </div>
         </div>
       )}
@@ -565,7 +574,7 @@ function ScrapersTab() {
             </div>
             <p className="text-xs text-muted-foreground mb-2">{t.description}</p>
             {t.repo && (
-              <a href={t.repo} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
+              <a href={t.repo} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-1 text-xs text-primary hover:underline ${focusRing}`}>
                 Source <ExternalLink className="size-3" />
               </a>
             )}
@@ -619,8 +628,8 @@ function ScraperRow({ endpoint }: { endpoint: any }) {
         </div>
         <p className="text-xs text-muted-foreground truncate font-mono">{endpoint.baseUrl}</p>
       </div>
-      <Switch checked={endpoint.enabled} onCheckedChange={v => toggle.mutate(v)} />
-      <Button size="icon" variant="ghost" className="size-8 rounded-full hover:bg-destructive/10 hover:text-destructive" onClick={() => del.mutate()}>
+      <Switch checked={endpoint.enabled} onCheckedChange={v => toggle.mutate(v)} className={focusRing} />
+      <Button size="icon" variant="ghost" className={`size-8 rounded-full hover:bg-destructive/10 hover:text-destructive ${focusRing}`} onClick={() => del.mutate()}>
         <Trash2 className="size-4" />
       </Button>
     </div>
@@ -658,16 +667,16 @@ function ScraperForm() {
       </h4>
       <div>
         <Label className="text-xs">Name</Label>
-        <Input value={name} onChange={e => setName(e.target.value)} placeholder="My Jackett" className="mt-1" />
+        <Input value={name} onChange={e => setName(e.target.value)} placeholder="My Jackett" className={`mt-1 ${focusRing}`} />
       </div>
       <div>
         <Label className="text-xs">Base URL</Label>
-        <Input value={baseUrl} onChange={e => setBaseUrl(e.target.value)} placeholder="http://localhost:9117" className="mt-1 font-mono text-xs" />
+        <Input value={baseUrl} onChange={e => setBaseUrl(e.target.value)} placeholder="http://localhost:9117" className={`mt-1 font-mono text-xs ${focusRing}`} />
       </div>
       <div>
         <Label className="text-xs">Type</Label>
         <Select value={type} onValueChange={setType}>
-          <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+          <SelectTrigger className={`mt-1 ${focusRing}`}><SelectValue /></SelectTrigger>
           <SelectContent>
             {SCRAPER_TYPES.map(t => <SelectItem key={t.key} value={t.key}>{t.name}</SelectItem>)}
           </SelectContent>
@@ -675,9 +684,9 @@ function ScraperForm() {
       </div>
       <div>
         <Label className="text-xs">API Key (if required)</Label>
-        <Input type="password" value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder="For Jackett/Prowlarr" className="mt-1 font-mono text-xs" />
+        <Input type="password" value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder="For Jackett/Prowlarr" className={`mt-1 font-mono text-xs ${focusRing}`} />
       </div>
-      <Button size="sm" className="rounded-full" disabled={!name || !baseUrl || create.isPending} onClick={() => create.mutate()}>
+      <Button size="sm" className={`rounded-full ${focusRing}`} disabled={!name || !baseUrl || create.isPending} onClick={() => create.mutate()}>
         <Plus className="size-4 mr-1" />
         Add Endpoint
       </Button>
@@ -715,14 +724,14 @@ function PreferencesTab() {
         <h3 className="text-h4 font-semibold mb-4">Playback</h3>
         <div className="space-y-3">
           <PrefRow label="Auto-play next episode" desc="Automatically play the next episode when one ends.">
-            <Switch checked={settings.autoNext} onCheckedChange={v => update.mutate({ autoNext: v })} />
+            <Switch checked={settings.autoNext} onCheckedChange={v => update.mutate({ autoNext: v })} className={focusRing} />
           </PrefRow>
           <PrefRow label="Skip intros" desc="Skip detected intro sequences when available.">
-            <Switch checked={settings.skipIntro} onCheckedChange={v => update.mutate({ skipIntro: v })} />
+            <Switch checked={settings.skipIntro} onCheckedChange={v => update.mutate({ skipIntro: v })} className={focusRing} />
           </PrefRow>
           <PrefRow label="Default quality" desc="Preferred video quality for sources that support it.">
             <Select value={settings.defaultQuality} onValueChange={v => update.mutate({ defaultQuality: v })}>
-              <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+              <SelectTrigger className={`w-32 ${focusRing}`}><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="auto">Auto</SelectItem>
                 <SelectItem value="360">360p</SelectItem>
@@ -740,12 +749,12 @@ function PreferencesTab() {
               max={100}
               value={settings.volume}
               onChange={e => update.mutate({ volume: parseInt(e.target.value) })}
-              className="w-32 accent-primary"
+              className={`w-32 accent-primary ${focusRing}`}
             />
           </PrefRow>
           <PrefRow label="Playback speed" desc={`${settings.playbackSpeed}× speed`}>
             <Select value={String(settings.playbackSpeed)} onValueChange={v => update.mutate({ playbackSpeed: parseFloat(v) })}>
-              <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+              <SelectTrigger className={`w-32 ${focusRing}`}><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="0.5">0.5×</SelectItem>
                 <SelectItem value="0.75">0.75×</SelectItem>
@@ -764,7 +773,7 @@ function PreferencesTab() {
         <div className="space-y-3">
           <PrefRow label="Theme" desc="Default color scheme.">
             <Select value={settings.theme} onValueChange={v => update.mutate({ theme: v })}>
-              <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+              <SelectTrigger className={`w-32 ${focusRing}`}><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="dark">Dark</SelectItem>
                 <SelectItem value="light">Light</SelectItem>
@@ -774,7 +783,7 @@ function PreferencesTab() {
           </PrefRow>
           <PrefRow label="Region" desc="TMDB content region for availability.">
             <Select value={settings.region} onValueChange={v => update.mutate({ region: v })}>
-              <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+              <SelectTrigger className={`w-32 ${focusRing}`}><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="US">United States</SelectItem>
                 <SelectItem value="IN">India</SelectItem>
@@ -826,8 +835,8 @@ function ProfileNameInput({ initial }: { initial?: string }) {
   })
   return (
     <div className="flex gap-2">
-      <Input value={name} onChange={e => setName(e.target.value)} className="w-32" />
-      <Button size="sm" className="rounded-full" disabled={save.isPending} onClick={() => save.mutate()}>Save</Button>
+      <Input value={name} onChange={e => setName(e.target.value)} className={`w-32 ${focusRing}`} />
+      <Button size="sm" className={`rounded-full ${focusRing}`} disabled={save.isPending} onClick={() => save.mutate()}>Save</Button>
     </div>
   )
 }
@@ -860,7 +869,7 @@ function HistoryTab() {
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-h4 font-semibold">Continue Watching</h3>
         {data?.items?.length > 0 && (
-          <Button size="sm" variant="outline" className="rounded-full" onClick={() => clearAll.mutate()}>
+        <Button size="sm" variant="outline" className={`rounded-full ${focusRing}`} onClick={() => clearAll.mutate()}>
             <Trash2 className="size-4 mr-1" /> Clear
           </Button>
         )}
@@ -941,8 +950,16 @@ function HistoryRow({ item }: { item: any }) {
 
   return (
     <div
+      tabIndex={0}
+      role="button"
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          openPlayer({ type: item.mediaType, id: item.tmdbId, season: item.season ?? undefined, episode: item.episode ?? undefined })
+        }
+      }}
       onClick={() => openPlayer({ type: item.mediaType, id: item.tmdbId, season: item.season ?? undefined, episode: item.episode ?? undefined })}
-      className="group w-full p-3 rounded-xl border border-border/60 bg-card/60 hover:border-primary/40 hover:bg-card transition-all text-left flex items-center gap-3 cursor-pointer"
+      className={`group w-full p-3 rounded-xl border border-border/60 bg-card/60 hover:border-primary/40 hover:bg-card transition-all text-left flex items-center gap-3 cursor-pointer ${focusRing}`}
     >
       {poster ? (
         <div className="w-10 h-14 rounded-md overflow-hidden bg-muted shrink-0">
@@ -957,7 +974,7 @@ function HistoryRow({ item }: { item: any }) {
         <p className="font-medium text-body-sm truncate">{titleName}</p>
         <div className="flex items-center gap-2 mt-0.5">
           {item.mediaType === 'tv' && (
-            <Badge variant="secondary" className="text-[10px] py-0 h-4">S{item.season}·E{item.episode}</Badge>
+            <Badge variant="secondary" className="text-[10px] py-0 h-4">S{item.season} E{item.episode}</Badge>
           )}
           <p className="text-xs text-muted-foreground">{new Date(item.watchedAt).toLocaleDateString()}</p>
         </div>
@@ -972,9 +989,9 @@ function HistoryRow({ item }: { item: any }) {
       {/* Action buttons — appear on hover */}
       <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
         {!item.finished && (
-          <button
+            <button
             onClick={markWatched}
-            className="size-8 rounded-full hover:bg-primary/10 flex items-center justify-center text-muted-foreground hover:text-primary"
+            className={`size-8 rounded-full hover:bg-primary/10 flex items-center justify-center text-muted-foreground hover:text-primary ${focusRing}`}
             aria-label="Mark as watched"
             title="Mark as watched"
           >
@@ -983,7 +1000,7 @@ function HistoryRow({ item }: { item: any }) {
         )}
         <button
           onClick={removeItem}
-          className="size-8 rounded-full hover:bg-destructive/10 flex items-center justify-center text-muted-foreground hover:text-destructive"
+          className={`size-8 rounded-full hover:bg-destructive/10 flex items-center justify-center text-muted-foreground hover:text-destructive ${focusRing}`}
           aria-label="Remove from history"
           title="Remove from history"
         >
@@ -1052,7 +1069,7 @@ function WatchlistItem({ item }: { item: any }) {
   return (
     <button
       onClick={() => openTitleDetail(item.mediaType, item.tmdbId)}
-      className="group p-3 rounded-xl border border-border/60 bg-card/60 hover:border-primary/40 hover:bg-card transition-all text-left flex items-center gap-3"
+      className={`group p-3 rounded-xl border border-border/60 bg-card/60 hover:border-primary/40 hover:bg-card transition-all text-left flex items-center gap-3 ${focusRing}`}
     >
       {poster ? (
         <div className="w-10 h-14 rounded-md overflow-hidden bg-muted shrink-0">
@@ -1158,7 +1175,7 @@ function DataTab() {
             <Database className="size-4 text-primary" />
             <span className="font-medium text-body-sm">Browser Storage</span>
           </div>
-          <Badge variant="secondary" className="rounded-full">{storageKeys.length} keys · {storageSize} bytes</Badge>
+          <Badge variant="secondary" className="rounded-full">{storageKeys.length} keys {storageSize} bytes</Badge>
         </div>
         {storageKeys.length > 0 ? (
           <div className="space-y-1.5 max-h-40 overflow-y-auto">
@@ -1180,7 +1197,7 @@ function DataTab() {
 
         <button
           onClick={clearWatchlist}
-          className="w-full flex items-center justify-between p-3 rounded-xl border border-border/60 bg-card/60 hover:bg-card text-left"
+          className={`w-full flex items-center justify-between p-3 rounded-xl border border-border/60 bg-card/60 hover:bg-card text-left ${focusRing}`}
         >
           <div className="flex items-center gap-2">
             <Bookmark className="size-4 text-primary" />
@@ -1191,7 +1208,7 @@ function DataTab() {
 
         <button
           onClick={clearHistory}
-          className="w-full flex items-center justify-between p-3 rounded-xl border border-border/60 bg-card/60 hover:bg-card text-left"
+          className={`w-full flex items-center justify-between p-3 rounded-xl border border-border/60 bg-card/60 hover:bg-card text-left ${focusRing}`}
         >
           <div className="flex items-center gap-2">
             <History className="size-4 text-accent" />
@@ -1202,7 +1219,7 @@ function DataTab() {
 
         <button
           onClick={clearLocalStorage}
-          className="w-full flex items-center justify-between p-3 rounded-xl border border-border/60 bg-card/60 hover:bg-card text-left"
+          className={`w-full flex items-center justify-between p-3 rounded-xl border border-border/60 bg-card/60 hover:bg-card text-left ${focusRing}`}
         >
           <div className="flex items-center gap-2">
             <Database className="size-4 text-muted-foreground" />
@@ -1224,7 +1241,7 @@ function DataTab() {
             <Button
               size="sm"
               variant="destructive"
-              className="rounded-full"
+              className={`rounded-full ${focusRing}`}
               onClick={clearAllData}
             >
               <Trash2 className="size-3.5 mr-1" />

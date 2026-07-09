@@ -7,9 +7,10 @@ import Image from 'next/image'
 import { X, Bookmark, Trash2, Play, CheckSquare, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { revealChildren } from '@/lib/motion'
 
 export function WatchlistModal() {
   const open = useUIStore(s => s.watchlistOpen)
@@ -18,6 +19,7 @@ export function WatchlistModal() {
   const openPlayer = useUIStore(s => s.openPlayer)
   const qc = useQueryClient()
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const contentRef = useRef<HTMLDivElement>(null)
 
   const { data, isLoading } = useQuery<{ items: any[] }>({
     queryKey: ['watchlist'],
@@ -31,6 +33,10 @@ export function WatchlistModal() {
   })
 
   const items = data?.items ?? []
+
+  useEffect(() => {
+    if (open && contentRef.current) revealChildren(contentRef.current, { y: 12, staggerMs: 50 })
+  }, [open, items.length])
 
   const toggleSelect = (key: string) => {
     setSelected(prev => {
@@ -64,7 +70,7 @@ export function WatchlistModal() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent showCloseButton={false} className="max-w-4xl w-[95vw] h-[85vh] p-0 gap-0 overflow-hidden bg-card border-border rounded-3xl flex flex-col">
+      <DialogContent showCloseButton={false} className="max-w-4xl w-[95vw] h-[85vh] p-0 gap-0 overflow-hidden glass-strong border border-border/60 rounded-3xl flex flex-col">
         <DialogTitle className="sr-only">My Watchlist</DialogTitle>
         {/* Header */}
         <div className="px-6 py-4 border-b border-border/60 flex items-center justify-between shrink-0">
@@ -75,23 +81,23 @@ export function WatchlistModal() {
           </div>
           <div className="flex items-center gap-2">
             {selected.size > 0 && (
-              <Button size="sm" variant="outline" className="rounded-full gap-1.5 text-destructive border-destructive/30 hover:bg-destructive/10" onClick={removeSelected}>
+              <Button size="sm" variant="outline" className="rounded-full gap-1.5 text-destructive border-destructive/30 hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={removeSelected}>
                 <Trash2 className="size-3.5" />
                 Remove ({selected.size})
               </Button>
             )}
             {items.length > 0 && (
-              <Button size="sm" variant="ghost" className="rounded-full text-muted-foreground" onClick={clearAll}>
+              <Button size="sm" variant="ghost" className="rounded-full text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={clearAll}>
                 Clear All
               </Button>
             )}
-            <Button variant="ghost" size="icon" className="rounded-full" onClick={() => setOpen(false)}>
+            <Button variant="ghost" size="icon" className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setOpen(false)}>
               <X className="size-5" />
             </Button>
           </div>
         </div>
         {/* Content */}
-        <div className="flex-1 overflow-y-auto overflow-x-hidden p-6">
+        <div ref={contentRef} className="flex-1 overflow-y-auto overflow-x-hidden p-6">
           {isLoading ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
               {Array.from({ length: 8 }).map((_, i) => (
@@ -155,10 +161,22 @@ function WatchlistCard({ item, isSelected, onToggleSelect, onOpen, onPlay }: {
   const rating = title?.voteAverage
 
   return (
-    <div className={cn(
-      'group relative rounded-xl overflow-hidden bg-card border transition-colors cursor-pointer',
-      isSelected ? 'border-primary ring-2 ring-primary/30' : 'border-border/40 hover:border-primary/40'
-    )} onClick={onOpen}>
+    <div
+      tabIndex={0}
+      role="button"
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onOpen()
+        }
+      }}
+      className={cn(
+        'group relative rounded-xl overflow-hidden bg-card border transition-colors cursor-pointer',
+        isSelected ? 'border-primary ring-2 ring-primary/30' : 'border-border/40 hover:border-primary/40',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+      )}
+      onClick={onOpen}
+    >
       <div className="aspect-poster relative bg-muted">
         {poster ? (
           <Image src={poster} alt={titleName} fill sizes="200px" className="object-cover" unoptimized />
@@ -168,7 +186,7 @@ function WatchlistCard({ item, isSelected, onToggleSelect, onOpen, onPlay }: {
         {/* Select checkbox */}
         <button
           onClick={(e) => { e.stopPropagation(); onToggleSelect() }}
-          className="absolute top-2 left-2 size-6 rounded-md bg-black/60 backdrop-blur-md flex items-center justify-center z-10"
+          className="absolute top-2 left-2 size-6 rounded-md bg-black/60 backdrop-blur-md flex items-center justify-center z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label="Select"
         >
           {isSelected ? <CheckSquare className="size-4 text-primary" /> : <Square className="size-4 text-white/60" />}

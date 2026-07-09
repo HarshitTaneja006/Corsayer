@@ -6,6 +6,7 @@ import { Search, Film, Tv, Star, X, SlidersHorizontal } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useUIStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { revealChildren } from '@/lib/motion'
 
 interface SearchHit {
   id: number
@@ -42,6 +43,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const [showAdvanced, setShowAdvanced] = useState(false)
   const [highlightedIndex, setHighlightedIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
+  const resultsRef = useRef<HTMLDivElement>(null)
   const openTitleDetail = useUIStore(s => s.openTitleDetail)
 
   // Cmd+K / Ctrl+K
@@ -70,6 +72,10 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       }, 0)
     }
   }, [open])
+
+  useEffect(() => {
+    if (resultsRef.current && open) revealChildren(resultsRef.current, { y: 12, staggerMs: 50 })
+  }, [open, q, filterType, filterGenre, filterYear, showAdvanced, results.length])
 
   // Search query
   const { data: searchData } = useQuery<{ results: SearchHit[] }>({
@@ -139,7 +145,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="max-w-3xl w-[92vw] max-h-[85vh] p-0 gap-0 overflow-hidden bg-card/80 backdrop-blur-2xl border border-border/40 rounded-3xl shadow-2xl flex flex-col"
+        className="max-w-3xl w-[92vw] max-h-[85vh] p-0 gap-0 overflow-hidden glass-strong border border-border/60 rounded-3xl shadow-2xl flex flex-col"
         onKeyDown={onKeyDown}
       >
         <DialogTitle className="sr-only">Search</DialogTitle>
@@ -153,13 +159,13 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             value={q}
             onChange={(e) => { setQ(e.target.value); setHighlightedIndex(0) }}
             placeholder="Search movies, TV shows… (type:movie year:2024 for advanced)"
-            className="flex-1 bg-transparent outline-none text-body-lg text-foreground placeholder:text-muted-foreground placeholder:text-sm"
+            className="flex-1 bg-transparent outline-none text-body-lg text-foreground placeholder:text-muted-foreground placeholder:text-sm focus-visible:ring-2 focus-visible:ring-ring"
           />
           {/* Advanced toggle */}
           <button
             onClick={() => setShowAdvanced(!showAdvanced)}
             className={cn(
-              'size-8 rounded-full flex items-center justify-center transition-colors shrink-0',
+              'size-8 rounded-full flex items-center justify-center transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               showAdvanced || activeFilterCount > 0
                 ? 'bg-primary/10 text-primary'
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -171,7 +177,8 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
           {activeFilterCount > 0 && (
             <button
               onClick={() => { setFilterType('all'); setFilterGenre(null); setFilterYear(null) }}
-              className="flex items-center gap-1 px-2 py-1 rounded-full bg-primary/10 text-primary text-xs font-medium hover:bg-primary/20 transition-colors shrink-0"
+              className="flex items-center gap-1 px-2 py-1 rounded-full bg-primary/10 text-primary text-xs font-medium hover:bg-primary/20 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label="Clear filters"
             >
               {activeFilterCount}
               <X className="size-3" />
@@ -194,7 +201,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                     key={t}
                     onClick={() => setFilterType(t)}
                     className={cn(
-                      'px-3 py-1 rounded-full text-xs font-medium transition-colors',
+                      'px-3 py-1 rounded-full text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       filterType === t ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
                     )}
                   >
@@ -211,7 +218,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                 <button
                   onClick={() => setFilterYear(null)}
                   className={cn(
-                    'px-2.5 py-1 rounded-full text-xs font-medium transition-colors',
+                    'px-2.5 py-1 rounded-full text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     !filterYear ? 'bg-accent text-accent-foreground' : 'bg-background border border-border text-muted-foreground hover:text-foreground'
                   )}
                 >
@@ -222,7 +229,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                     key={y}
                     onClick={() => setFilterYear(filterYear === y ? null : y)}
                     className={cn(
-                      'px-2.5 py-1 rounded-full text-xs font-medium transition-colors',
+                      'px-2.5 py-1 rounded-full text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       filterYear === y ? 'bg-accent text-accent-foreground' : 'bg-background border border-border text-muted-foreground hover:text-foreground'
                     )}
                   >
@@ -239,7 +246,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                 <button
                   onClick={() => setFilterGenre(null)}
                   className={cn(
-                    'px-2.5 py-1 rounded-full text-xs font-medium transition-colors',
+                    'px-2.5 py-1 rounded-full text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     !filterGenre ? 'bg-accent text-accent-foreground' : 'bg-background border border-border text-muted-foreground hover:text-foreground'
                   )}
                 >
@@ -250,7 +257,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                     key={g.id}
                     onClick={() => setFilterGenre(filterGenre === g.id ? null : g.id)}
                     className={cn(
-                      'px-2.5 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap',
+                      'px-2.5 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       filterGenre === g.id
                         ? 'bg-accent text-accent-foreground'
                         : 'bg-background border border-border text-muted-foreground hover:text-foreground hover:border-primary/30'
@@ -279,7 +286,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
               <p className="text-body-sm">Start typing or use filters to search</p>
             </div>
           ) : (
-            <div className="p-3">
+            <div ref={resultsRef} className="p-3">
               <p className="text-overline text-muted-foreground px-2 py-1.5 font-semibold">
                 {results.length} result{results.length !== 1 ? 's' : ''}
               </p>
@@ -290,7 +297,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                     onClick={() => go(() => openTitleDetail(r.type, r.id))}
                     onMouseEnter={() => setHighlightedIndex(i)}
                     className={cn(
-                      'w-full flex items-center gap-3 p-2.5 rounded-xl text-left transition-colors',
+                      'w-full flex items-center gap-3 p-2.5 rounded-xl text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       highlightedIndex === i ? 'bg-primary/10' : 'hover:bg-muted/40'
                     )}
                   >
@@ -315,7 +322,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                       </div>
                       <div className="flex items-center gap-2 mt-0.5">
                         <span className="text-[10px] text-muted-foreground uppercase">{r.type}</span>
-                        {r.year && <span className="text-[10px] text-muted-foreground">· {r.year}</span>}
+                        {r.year && <span className="text-[10px] text-muted-foreground">{r.year}</span>}
                       </div>
                       {r.overview && (
                         <p className="text-[10px] text-muted-foreground/70 line-clamp-1 mt-0.5">{r.overview}</p>
