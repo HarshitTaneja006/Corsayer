@@ -15,10 +15,11 @@
  *    torrent info-hash (resolved via Jackett/Prowlarr search), return a direct
  *    high-speed HTTP stream. Played in our own player.
  *
- * SECURITY: All embed iframes are sandboxed with `allow-scripts allow-same-origin`
- * but NO `allow-top-navigation`. We never pass user tokens to embeds. We do
- * load a Content-Security-Policy on the watch page that restricts iframe srcs
- * to the configured provider list.
+ * SECURITY: Embed iframes now default to no `sandbox` attribute at all
+ * (`sandboxMode: 'none'`) for maximum playback compatibility. That is the
+ * least restrictive option, so we still rely on the watch-page CSP to limit
+ * iframe srcs to the configured provider list and never pass user tokens to
+ * embeds.
  */
 
 export type SourceTier = 'embed' | 'scraper' | 'debrid'
