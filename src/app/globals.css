@@ -303,6 +303,203 @@
   .shadow-teal {
     box-shadow: 0 4px 24px -4px var(--teal-glow), 0 0 0 1px var(--accent) inset;
   }
+  /* Compass mark - compact instrument dial used for brand badges and hero art */
+  @keyframes compass-needle-sway {
+    from { transform: translate(-50%, -50%) rotate(-3deg); }
+    50% { transform: translate(-50%, -50%) rotate(3deg); }
+    to { transform: translate(-50%, -50%) rotate(-3deg); }
+  }
+  .compass-mark {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: var(--compass-size);
+    height: var(--compass-size);
+    overflow: visible;
+    isolation: isolate;
+    --compass-dial-scale: 0.76;
+    --compass-shell-opacity: 1;
+    --compass-halo-opacity: 0;
+    --compass-tick-length: max(4px, calc(var(--compass-size) * 0.12));
+    --compass-tick-width: max(1px, calc(var(--compass-size) * 0.012));
+    --compass-needle-width: max(1.5px, calc(var(--compass-size) * 0.022));
+    --compass-needle-height: calc(var(--compass-size) * 0.42);
+    --compass-cap-size: max(5px, calc(var(--compass-size) * 0.12));
+  }
+  .compass-mark--bare {
+    --compass-dial-scale: 1;
+    --compass-shell-opacity: 0;
+  }
+  .compass-mark--badge {
+    --compass-dial-scale: 0.74;
+  }
+  .compass-mark--hero {
+    --compass-dial-scale: 0.82;
+    --compass-halo-opacity: 1;
+  }
+  .compass-mark__shell {
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    z-index: 0;
+    opacity: var(--compass-shell-opacity);
+    background: linear-gradient(
+      180deg,
+      color-mix(in oklch, var(--card) 84%, transparent) 0%,
+      color-mix(in oklch, var(--card) 66%, transparent) 100%
+    );
+    border: 1px solid color-mix(in oklch, var(--border) 78%, var(--primary) 22%);
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklch, white 10%, transparent),
+      0 14px 28px -20px var(--gold-glow);
+  }
+  .compass-mark--hero .compass-mark__shell {
+    background: linear-gradient(
+      180deg,
+      color-mix(in oklch, var(--card) 90%, transparent) 0%,
+      color-mix(in oklch, var(--card) 58%, transparent) 100%
+    );
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklch, white 12%, transparent),
+      0 18px 38px -22px var(--gold-glow),
+      0 0 0 1px color-mix(in oklch, var(--primary) 24%, transparent);
+  }
+  .compass-mark__halo {
+    position: absolute;
+    inset: -16%;
+    border-radius: 9999px;
+    z-index: 0;
+    opacity: var(--compass-halo-opacity);
+    background: radial-gradient(
+      circle,
+      color-mix(in oklch, var(--gold-glow) 40%, transparent) 0%,
+      transparent 64%
+    );
+    box-shadow:
+      0 0 0 1px color-mix(in oklch, var(--primary) 28%, transparent),
+      0 0 34px var(--gold-glow),
+      0 0 52px var(--teal-glow);
+    pointer-events: none;
+  }
+  .compass-mark__dial {
+    position: relative;
+    z-index: 1;
+    width: calc(var(--compass-size) * var(--compass-dial-scale));
+    height: calc(var(--compass-size) * var(--compass-dial-scale));
+    border-radius: 9999px;
+    overflow: hidden;
+    background:
+      radial-gradient(
+        circle at 50% 36%,
+        color-mix(in oklch, var(--card) 90%, var(--background) 10%) 0%,
+        color-mix(in oklch, var(--card) 72%, var(--background) 28%) 58%,
+        color-mix(in oklch, var(--background) 94%, var(--card) 6%) 100%
+      );
+    box-shadow:
+      inset 0 0 0 max(1px, calc(var(--compass-size) * 0.015)) color-mix(in oklch, var(--primary) 78%, var(--primary-foreground) 22%),
+      inset 0 0 0 max(2px, calc(var(--compass-size) * 0.03)) color-mix(in oklch, var(--border) 76%, transparent);
+  }
+  .compass-mark__ring {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .compass-mark__ring--outer {
+    border: max(1px, calc(var(--compass-size) * 0.016)) solid color-mix(in oklch, var(--primary) 82%, var(--primary-foreground) 18%);
+    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--gold-glow) 65%, transparent);
+    opacity: 0.88;
+  }
+  .compass-mark__ring--inner {
+    inset: 14%;
+    border: max(1px, calc(var(--compass-size) * 0.01)) solid color-mix(in oklch, var(--border) 72%, var(--primary) 28%);
+    opacity: 0.92;
+  }
+  .compass-mark__tick {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: var(--compass-tick-width);
+    height: var(--compass-tick-length);
+    border-radius: 9999px;
+    background: linear-gradient(
+      180deg,
+      color-mix(in oklch, var(--primary) 88%, white 12%) 0%,
+      color-mix(in oklch, var(--primary) 64%, var(--card) 36%) 100%
+    );
+    box-shadow: 0 0 0 1px color-mix(in oklch, var(--gold-glow) 60%, transparent);
+    transform: translate(-50%, -50%) rotate(var(--compass-tick-rotation)) translateY(calc(var(--compass-size) * -0.38));
+    transform-origin: center center;
+    opacity: 0.72;
+  }
+  .compass-mark__needle {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: calc(var(--compass-needle-width) * 2.4);
+    height: var(--compass-needle-height);
+    transform: translate(-50%, -50%) rotate(0deg);
+    transform-origin: 50% 82%;
+    will-change: transform;
+  }
+  .compass-mark__needle::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 50%;
+    width: var(--compass-needle-width);
+    transform: translateX(-50%);
+    border-radius: 9999px;
+    background: linear-gradient(
+      180deg,
+      color-mix(in oklch, var(--accent) 94%, white 6%) 0%,
+      color-mix(in oklch, var(--accent) 78%, var(--foreground) 22%) 56%,
+      color-mix(in oklch, var(--accent) 62%, var(--background) 38%) 100%
+    );
+    box-shadow:
+      0 0 0 1px color-mix(in oklch, var(--teal-glow) 55%, transparent),
+      0 0 14px var(--teal-glow);
+  }
+  .compass-mark__needle::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: calc(var(--compass-needle-width) * 3.6);
+    height: calc(var(--compass-needle-width) * 3.6);
+    transform: translateX(-50%) rotate(45deg);
+    border-radius: 1px;
+    background: color-mix(in oklch, var(--accent) 80%, white 20%);
+    box-shadow: 0 0 12px var(--teal-glow);
+  }
+  .compass-mark__cap {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: var(--compass-cap-size);
+    height: var(--compass-cap-size);
+    border-radius: 9999px;
+    transform: translate(-50%, -50%);
+    background: linear-gradient(
+      180deg,
+      color-mix(in oklch, var(--primary) 88%, white 12%) 0%,
+      color-mix(in oklch, var(--primary) 60%, var(--card) 40%) 100%
+    );
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklch, white 14%, transparent),
+      0 0 0 1px color-mix(in oklch, var(--primary) 64%, transparent),
+      0 0 10px var(--gold-glow);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .compass-mark--animated .compass-mark__needle {
+      animation: compass-needle-sway 4.2s ease-in-out infinite;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .compass-mark--animated .compass-mark__needle {
+      animation: none;
+    }
+  }
   /* Scrim gradients for hero overlays */
   .scrim-bottom {
     background: linear-gradient(to top, var(--scrim-strong) 0%, var(--scrim) 40%, transparent 100%);
