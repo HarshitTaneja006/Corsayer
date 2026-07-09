@@ -1,12 +1,13 @@
 'use client'
 
-import { Compass, ArrowUp } from 'lucide-react'
+import { ArrowUp } from 'lucide-react'
 import { FooterLinks } from '@/components/footer-links'
 import { useEffect, useState } from 'react'
 import { useReveal } from '@/hooks/use-reveal'
 import { prefersReducedMotion } from '@/lib/motion'
 import { useUIStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { CompassMark } from '@/components/compass-mark'
 
 export function Footer() {
   const revealRef = useReveal<HTMLElement>({ y: 16, staggerMs: 60 })
@@ -19,7 +20,7 @@ export function Footer() {
           <div className="max-w-sm space-y-4">
             <div className="flex items-center gap-3">
               <span className="flex size-9 items-center justify-center rounded-md border border-primary/20 bg-primary/10 text-primary">
-                <Compass className="size-5" />
+                <CompassMark size={28} variant="badge" />
               </span>
               <span className="font-display text-lg font-semibold text-foreground">Corsayer</span>
             </div>

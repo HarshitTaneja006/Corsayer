@@ -5,13 +5,14 @@ import { useQuery } from '@tanstack/react-query'
 import { HeroBanner, HeroSkeleton } from '@/components/hero-banner'
 import { CarouselRow, type CarouselItem } from '@/components/carousel'
 import { PeopleRow, type PeopleItem } from '@/components/people-row'
-import { TrendingUp, Film, Tv, Star, Flame, ContinueWatchingIcon, Bookmark, Sparkles, Compass } from '@/components/icons'
+import { TrendingUp, Film, Tv, Star, Flame, ContinueWatchingIcon, Bookmark, Sparkles } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { ChevronRight, Swords, Calendar } from 'lucide-react'
 import { useUIStore } from '@/lib/store'
 import { GenreChipsRow } from '@/components/genre-chips-row'
 import { EmptyStatePrompt } from '@/components/empty-state-prompt'
 import { prefersReducedMotion } from '@/lib/motion'
+import { CompassMark } from '@/components/compass-mark'
 
 const CompassLoader = dynamic(() => import('@/components/three/compass-loader'), { ssr: false })
 
@@ -258,9 +259,11 @@ export default function Home() {
             </div>
 
             <div className="flex min-h-48 items-center justify-center lg:min-h-72 lg:justify-end">
-              <Compass
+              <CompassMark
+                size={160}
+                variant="hero"
                 aria-hidden="true"
-                className="size-40 text-primary/10 motion-reduce:animate-none animate-[spin_60s_linear_infinite]"
+                className="text-primary/10"
               />
             </div>
           </div>

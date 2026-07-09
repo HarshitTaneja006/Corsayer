@@ -1,10 +1,11 @@
 'use client'
 
 import { useUIStore } from '@/lib/store'
-import { Shuffle, Compass, ChevronRight } from 'lucide-react'
+import { Shuffle, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { prefersReducedMotion } from '@/lib/motion'
+import { CompassMark } from '@/components/compass-mark'
 
 const POPULAR_GENRES = [
   { id: 28, name: 'Action', section: 'trending' },
@@ -38,7 +39,7 @@ export function GenreChipsRow({ onLucky }: GenreChipsRowProps) {
       <div className="rounded-2xl border border-border/60 bg-card/40 backdrop-blur-sm p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3 mb-3">
           <div className="flex items-center gap-2">
-            <Compass className="size-5 text-primary" />
+            <CompassMark size={18} variant="bare" className="text-primary" />
             <h3 className="font-display text-h3 font-semibold tracking-tight">Explore</h3>
           </div>
           <Button

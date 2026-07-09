@@ -8,10 +8,11 @@ import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Slider } from '@/components/ui/slider'
 import { PosterGrid } from '@/components/carousel'
-import { X, Compass, Film, Tv, ChevronDown, RotateCcw } from 'lucide-react'
-import { useEffect, useRef, useState, useMemo } from 'react'
+import { X, Film, Tv, RotateCcw } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { revealChildren } from '@/lib/motion'
+import { CompassMark } from '@/components/compass-mark'
 
 interface DiscoverResult {
   id: number
@@ -143,7 +144,7 @@ export function BrowseModal() {
         {/* Header */}
         <div className="px-6 py-4 border-b border-border/60 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <Compass className="size-5 text-primary" />
+            <CompassMark size={20} variant="bare" className="text-primary" />
             <h2 className="text-h4 font-semibold">Browse Catalog</h2>
             {data && (
               <Badge variant="secondary" className="rounded-full">
@@ -254,7 +255,7 @@ export function BrowseModal() {
               <PosterGrid items={[]} loading emptyMessage="" />
             ) : !data || data.results.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20 text-center">
-                <Compass className="size-12 text-muted-foreground/40 mb-4" />
+                <CompassMark size={56} variant="hero" animated className="mb-4 text-muted-foreground/40" />
                 <p className="text-muted-foreground">No titles match these filters.</p>
                 <Button variant="outline" className="rounded-full mt-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={handleReset}>
                   Clear filters
