@@ -4,6 +4,7 @@ import { Compass, ArrowUp } from 'lucide-react'
 import { FooterLinks } from '@/components/footer-links'
 import { useEffect, useState } from 'react'
 import { useReveal } from '@/hooks/use-reveal'
+import { prefersReducedMotion } from '@/lib/motion'
 import { useUIStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 
@@ -73,17 +74,38 @@ function BackToTop() {
   const [visible, setVisible] = useState(false)
 
   useEffect(() => {
-    const onScroll = () => setVisible(window.scrollY > 600)
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
+    const sentinel = document.createElement('div')
+    sentinel.setAttribute('aria-hidden', 'true')
+    sentinel.style.position = 'absolute'
+    sentinel.style.top = '0'
+    sentinel.style.left = '0'
+    sentinel.style.width = '1px'
+    sentinel.style.height = '1px'
+    sentinel.style.pointerEvents = 'none'
+    sentinel.style.opacity = '0'
+    document.body.appendChild(sentinel)
+
+    const observer = new IntersectionObserver(([entry]) => {
+      setVisible(!entry.isIntersecting)
+    })
+    observer.observe(sentinel)
+
+    return () => {
+      observer.disconnect()
+      sentinel.remove()
+    }
   }, [])
 
   if (!visible) return null
 
   return (
     <button
-      onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+      onClick={() =>
+        window.scrollTo({
+          top: 0,
+          behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+        })
+      }
       className={cn(
         'fixed bottom-6 right-6 z-40 size-11 rounded-full',
         'bg-primary text-primary-foreground shadow-gold',

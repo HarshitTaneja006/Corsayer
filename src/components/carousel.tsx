@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef } from 'react'
+import { useCallback, useRef } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -35,11 +35,21 @@ interface CarouselRowProps {
 export function CarouselRow({ title, items, loading, icon, variant = 'default', sectionId }: CarouselRowProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const trackRef = useReveal<HTMLDivElement>({ y: 16, staggerMs: 40 })
+  const setTrackRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      scrollRef.current = node
+      trackRef.current = node
+    },
+    [trackRef],
+  )
 
   const scrollBy = (dir: -1 | 1) => {
     if (!scrollRef.current) return
     const w = scrollRef.current.clientWidth * 0.8
-    scrollRef.current.scrollBy({ left: dir * w, behavior: 'smooth' })
+    scrollRef.current.scrollBy({
+      left: dir * w,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    })
   }
 
   return (
@@ -73,7 +83,7 @@ export function CarouselRow({ title, items, loading, icon, variant = 'default', 
       </div>
 
       <div
-        ref={loading ? undefined : trackRef}
+        ref={loading ? undefined : setTrackRef}
         className="fade-x flex gap-3 sm:gap-4 overflow-x-auto scrollbar-hide px-4 sm:px-6 lg:px-8 max-w-screen-2xl mx-auto pb-2"
         style={{ scrollSnapType: 'x proximity' }}
       >

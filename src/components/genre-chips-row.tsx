@@ -4,6 +4,7 @@ import { useUIStore } from '@/lib/store'
 import { Shuffle, Compass, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { prefersReducedMotion } from '@/lib/motion'
 
 const POPULAR_GENRES = [
   { id: 28, name: 'Action', section: 'trending' },
@@ -26,7 +27,10 @@ interface GenreChipsRowProps {
 
 export function GenreChipsRow({ onLucky }: GenreChipsRowProps) {
   const scrollTo = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    document.getElementById(id)?.scrollIntoView({
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      block: 'start',
+    })
   }
 
   return (

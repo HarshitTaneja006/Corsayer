@@ -1,6 +1,7 @@
 'use client'
 
 import { useUIStore } from '@/lib/store'
+import { prefersReducedMotion } from '@/lib/motion'
 
 export function FooterLinks({ section, settings, label }: { section?: string; settings?: boolean; label: string }) {
   const setSettingsOpen = useUIStore(s => s.setSettingsOpen)
@@ -10,7 +11,9 @@ export function FooterLinks({ section, settings, label }: { section?: string; se
     if (settings) {
       setSettingsOpen(true)
     } else if (section) {
-      document.getElementById(section)?.scrollIntoView({ behavior: 'smooth' })
+      document.getElementById(section)?.scrollIntoView({
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      })
     }
   }
 

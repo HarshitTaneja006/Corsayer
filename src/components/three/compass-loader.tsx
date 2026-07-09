@@ -9,23 +9,27 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { cn } from '@/lib/utils'
+import { prefersReducedMotion } from '@/lib/motion'
 
 export function CompassLoader({
   size = 96,
   label,
   className,
+  status = true,
 }: {
   size?: number
   label?: string
   className?: string
+  status?: boolean
 }) {
   const mountRef = useRef<HTMLDivElement>(null)
   const [mode, setMode] = useState<'webgl' | 'css'>('css')
 
   useEffect(() => {
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (!reduce) setMode('webgl')
+    if (!prefersReducedMotion()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setMode('webgl')
+    }
   }, [])
 
   useEffect(() => {
@@ -93,18 +97,21 @@ export function CompassLoader({
   }, [mode, size])
 
   return (
-    <div className={cn('flex flex-col items-center gap-3', className)} role="status">
+    <div className={cn('flex flex-col items-center gap-3', className)} role={status ? 'status' : undefined} aria-hidden={status ? undefined : true}>
       {mode === 'webgl' ? (
         <div ref={mountRef} style={{ width: size, height: size }} aria-hidden />
       ) : (
         <div
           aria-hidden
           style={{ width: size * 0.6, height: size * 0.6 }}
-          className="rounded-full border-2 border-muted border-t-primary animate-spin"
+          className={cn(
+            'rounded-full border-2 border-muted border-t-primary',
+            prefersReducedMotion() ? 'animate-none' : 'animate-spin',
+          )}
         />
       )}
-      {label && <p className="text-body-sm text-muted-foreground">{label}</p>}
-      <span className="sr-only">{label ?? 'Loading'}</span>
+      {status && label && <p className="text-body-sm text-muted-foreground">{label}</p>}
+      {status && <span className="sr-only">{label ?? 'Loading'}</span>}
     </div>
   )
 }

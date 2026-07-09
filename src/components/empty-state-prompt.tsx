@@ -19,7 +19,7 @@ export function EmptyStatePrompt({ icon, title, description, actionLabel, onActi
   return (
     <section className="px-4 sm:px-6 lg:px-8 max-w-screen-2xl mx-auto">
       <div className="flex flex-col items-center gap-4 p-5 rounded-2xl border border-dashed border-border/60 bg-card/30 text-center">
-        <CompassLoader size={72} />
+        <CompassLoader size={72} status={false} />
         <div className="flex flex-col items-center gap-1 max-w-md">
           <h3 className="font-semibold text-body-sm">{title}</h3>
           <p className="text-xs text-muted-foreground line-clamp-2">{description}</p>

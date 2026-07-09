@@ -11,6 +11,7 @@ import { ChevronRight, Swords, Calendar } from 'lucide-react'
 import { useUIStore } from '@/lib/store'
 import { GenreChipsRow } from '@/components/genre-chips-row'
 import { EmptyStatePrompt } from '@/components/empty-state-prompt'
+import { prefersReducedMotion } from '@/lib/motion'
 
 const CompassLoader = dynamic(() => import('@/components/three/compass-loader'), { ssr: false })
 
@@ -35,6 +36,10 @@ interface HomeData {
 export default function Home() {
   const setSettingsOpen = useUIStore(s => s.setSettingsOpen)
   const openTitleDetail = useUIStore(s => s.openTitleDetail)
+  const scrollToTrending = () =>
+    document.getElementById('trending')?.scrollIntoView({
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    })
   const { data, isLoading, error } = useQuery<HomeData>({
     queryKey: ['home'],
     queryFn: async () => {
@@ -80,7 +85,7 @@ export default function Home() {
     return (
       <div className="flex-1 flex items-center justify-center p-8">
         <div className="text-center max-w-md flex flex-col items-center gap-4">
-          <CompassLoader />
+          <CompassLoader status={false} />
           <div>
             <h2 className="text-h3 font-display font-semibold mb-2">Couldn&apos;t load the deck</h2>
             <p className="text-muted-foreground mb-4">
@@ -115,7 +120,7 @@ export default function Home() {
             title="No watch history yet"
             description="Pick a movie or TV show to start watching. Your progress will be saved here so you can pick up where you left off."
             actionLabel="Browse Trending"
-            onAction={() => document.getElementById('trending')?.scrollIntoView({ behavior: 'smooth' })}
+            onAction={scrollToTrending}
           />
         )}
 
@@ -133,7 +138,7 @@ export default function Home() {
             title="Your watchlist is empty"
             description="Hover over any poster and click the + button to save titles here for later. Build your personal watchlist."
             actionLabel="Discover Titles"
-            onAction={() => document.getElementById('trending')?.scrollIntoView({ behavior: 'smooth' })}
+            onAction={scrollToTrending}
           />
         )}
 
