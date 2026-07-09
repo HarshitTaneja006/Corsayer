@@ -57,8 +57,8 @@ export async function GET(
     // Build embed sources — merge defaults with user overrides
     const defaultSources = embedSourcesFor(t).map(s => {
       const userOverride = userSources.find(us => us.sourceKey === s.key)
-      // User's sandboxMode override takes precedence, then source default, then 'full'
-      const sandboxMode = (userOverride?.sandboxMode as 'full' | 'minimal' | 'none' | null) ?? s.sandboxMode ?? 'full'
+      // User's sandboxMode override takes precedence, then source default, then none
+      const sandboxMode = (userOverride?.sandboxMode as 'full' | 'minimal' | 'none' | null) ?? s.sandboxMode ?? 'none'
       return {
         key: s.key,
         name: userOverride?.name ?? s.name,
@@ -87,6 +87,7 @@ export async function GET(
           .replace('{type}', t),
         description: 'Custom source',
         qualities: ['HD'],
+        sandboxMode: (us.sandboxMode as 'full' | 'minimal' | 'none' | null) ?? 'none',
         enabled: us.enabled,
       }))
 

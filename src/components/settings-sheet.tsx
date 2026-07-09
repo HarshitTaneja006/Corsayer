@@ -131,12 +131,12 @@ function SourceRow({ source }: { source: any }) {
   const qc = useQueryClient()
   const [enabled, setEnabled] = useState(source.userOverride?.enabled ?? source.defaultEnabled)
   const [expanded, setExpanded] = useState(false)
-  // Effective sandbox mode: user override ?? source default
+  // Effective sandbox mode: user override ?? source default ?? none
   const [sandboxMode, setSandboxMode] = useState<'full' | 'minimal' | 'none'>(
     (source.userOverride?.sandboxMode as 'full' | 'minimal' | 'none') ??
     source.sandboxMode ??
     source.defaultSandboxMode ??
-    'full'
+    'none'
   )
 
   const saveSource = useMutation({

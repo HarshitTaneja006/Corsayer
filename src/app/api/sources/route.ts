@@ -40,9 +40,9 @@ export const GET = withErrors(async (req: Request) => {
         supportsTv: s.supportsTv,
         qualities: s.qualities,
         defaultEnabled: s.defaultEnabled,
-        defaultSandboxMode: s.sandboxMode ?? 'full',
-        // Effective sandbox mode = user override ?? source default
-        sandboxMode: (userOverride?.sandboxMode as 'full' | 'minimal' | 'none' | null) ?? s.sandboxMode ?? 'full',
+        defaultSandboxMode: s.sandboxMode ?? 'none',
+        // Effective sandbox mode = user override ?? source default ?? none
+        sandboxMode: (userOverride?.sandboxMode as 'full' | 'minimal' | 'none' | null) ?? s.sandboxMode ?? 'none',
         userOverride,
       }
     }),
