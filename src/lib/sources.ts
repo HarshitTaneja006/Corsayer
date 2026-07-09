@@ -4,7 +4,8 @@
  * Sources are categorized into three tiers:
  *
  * 1. **Embed providers** (apiplayer.ru, vidlink.pro, wfs.lol) — return an
- *    iframe URL that we embed in a sandboxed container. These are the
+ *    iframe URL that we embed for playback, with configurable sandboxing
+ *    and a default of `none` (no `sandbox` attribute). These are the
  *    "shifting" public providers that may go up/down.
  *
  * 2. **Self-hosted scrapers** (VidSrc-Bypass, Movie-Scraper, Jackett,
