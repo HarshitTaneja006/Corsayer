@@ -320,7 +320,7 @@ export function CompassLoader({
         />
       )}
       {status && label && <p className="text-body-sm text-muted-foreground">{label}</p>}
-      {status && <span className="sr-only">{label ?? 'Loading'}</span>}
+      {status && !label && <span className="sr-only">Loading</span>}
     </div>
   )
 }
