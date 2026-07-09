@@ -73,10 +73,6 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     }
   }, [open])
 
-  useEffect(() => {
-    if (resultsRef.current && open) revealChildren(resultsRef.current, { y: 12, staggerMs: 50 })
-  }, [open, q, filterType, filterGenre, filterYear, showAdvanced, results.length])
-
   // Search query
   const { data: searchData } = useQuery<{ results: SearchHit[] }>({
     queryKey: ['search', q, filterType],
@@ -118,6 +114,10 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   } else if (filterGenre || filterYear) {
     results = discoverData?.results ?? []
   }
+
+  useEffect(() => {
+    if (resultsRef.current && open) revealChildren(resultsRef.current, { y: 12, staggerMs: 50 })
+  }, [open, q, filterType, filterGenre, filterYear, showAdvanced, results.length])
 
   const go = (action: () => void) => {
     onOpenChange(false)

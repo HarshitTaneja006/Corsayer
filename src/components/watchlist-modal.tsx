@@ -192,11 +192,16 @@ function WatchlistCard({ item, isSelected, onToggleSelect, onOpen, onPlay }: {
           {isSelected ? <CheckSquare className="size-4 text-primary" /> : <Square className="size-4 text-white/60" />}
         </button>
         {/* Play overlay */}
-        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center" onClick={(e) => { e.stopPropagation(); onPlay() }}>
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onPlay() }}
+          aria-label="Play"
+          className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
           <span className="size-10 rounded-full bg-primary/90 flex items-center justify-center shadow-gold">
             <Play className="size-4 text-primary-foreground fill-primary-foreground ml-0.5" />
           </span>
-        </div>
+        </button>
       </div>
       <div className="p-2">
         <p className="text-body-sm font-medium truncate">{titleName}</p>
