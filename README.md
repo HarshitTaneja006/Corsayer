@@ -53,7 +53,7 @@ Corsayer is an open-source, self-hosted media center that helps you discover, tr
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/corsayer.git
+git clone https://github.com/HarshitTaneja006/corsayer.git
 cd corsayer
 
 # Install dependencies
