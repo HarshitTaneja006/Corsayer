@@ -1,6 +1,6 @@
 {
-  "name": "Corsair — Streaming Console",
-  "short_name": "Corsair",
+  "name": "Corsayer — Streaming Console",
+  "short_name": "Corsayer",
   "description": "Self-hostable pirate streaming console",
   "start_url": "/",
   "scope": "/",

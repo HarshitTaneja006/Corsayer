@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Corsair Recommendations Engine
+ * Corsayer Recommendations Engine
  * ─────────────────────────────────────────────────────────────────────────────
  * A pure-function engine that computes personalized recommendations from the
  * user's watch history + watchlist.
@@ -311,7 +311,7 @@ export function getRecommendations(
   // 3) TRENDING FALLBACK — when watch history is short (< 3 titles).
   // ─────────────────────────────────────────────────────────────────────
   if (watchHistory.length < 3) {
-    const reason = "Trending now on Corsair";
+    const reason = "Trending now on Corsayer";
     // Top-rated catalog titles the user hasn't watched yet.
     const trending = CATALOG.filter((t) => !watchedIds.has(t.id))
       .sort((a, b) => b.voteCount - a.voteCount)

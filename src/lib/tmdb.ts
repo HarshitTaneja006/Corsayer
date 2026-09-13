@@ -7,7 +7,7 @@ import { searchTitles } from "./catalog";
  * TMDB live-mode client lib.
  *
  * All requests go through `/api/tmdb` (server-side proxy). The server route
- * checks both `process.env.CORSAIR_TMDB_KEY` / `process.env.TMDB_API_KEY` AND
+ * checks both `process.env.CORSAYER_TMDB_KEY` / `process.env.TMDB_API_KEY` AND
  * the AppSetting db row, so the user can paste a key at runtime via Settings
  * without restarting the app.
  *

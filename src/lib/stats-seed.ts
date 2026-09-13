@@ -4,7 +4,7 @@
  * Demo data seeding for the Stats view.
  *
  * On first visit to the Stats view (when there is no real watch history AND
- * the `corsair-stats-seeded` localStorage flag is not set), we populate the
+ * the `corsayer-stats-seeded` localStorage flag is not set), we populate the
  * Zustand store with a realistic demo watch history so the charts/insights
  * look rich instead of empty.
  *
@@ -34,8 +34,8 @@ export interface WatchHistoryEntry {
   updatedAt: number; // epoch ms
 }
 
-const SEED_FLAG = "corsair-stats-seeded";
-const COUNTS_KEY = "corsair-stats-watch-counts";
+const SEED_FLAG = "corsayer-stats-seeded";
+const COUNTS_KEY = "corsayer-stats-watch-counts";
 
 /**
  * Curated demo seed plan.
@@ -115,7 +115,7 @@ const SEED_COUNTS: Record<string, number> = {
 function readPersistedHistory(): unknown[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = window.localStorage.getItem("corsair-app");
+    const raw = window.localStorage.getItem("corsayer-app");
     if (!raw) return [];
     const parsed = JSON.parse(raw) as { state?: { continueWatching?: unknown[] } };
     const history = parsed?.state?.continueWatching;

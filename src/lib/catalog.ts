@@ -2,8 +2,8 @@ import type { Title, ContentRail } from "./types";
 
 /**
  * TMDB image CDN is public (no API key required for serving images).
- * This built-in catalog makes Corsair look production-ready out of the box
- * even without a TMDB API key configured. When CORSAIR_TMDB_KEY is set,
+ * This built-in catalog makes Corsayer look production-ready out of the box
+ * even without a TMDB API key configured. When CORSAYER_TMDB_KEY is set,
  * the /api/tmdb route can fetch live data instead.
  */
 

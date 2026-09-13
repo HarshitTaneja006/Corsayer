@@ -49,20 +49,20 @@ export function ContentRail({ title, subtitle, children, className, seeAllLabel,
 
   return (
     <section className={cn("group/rail relative", className)}>
-      <div className="mb-3 flex items-end justify-between gap-4 rounded-xl border border-white/5 bg-background/60 px-4 py-2 shadow-lg shadow-black/20 backdrop-blur-md -mx-4 sm:-mx-6 lg:-mx-8">
-        <div>
-          <h2 className="text-lg font-bold tracking-tight text-foreground sm:text-xl">
+      <div className="mb-3 flex items-end justify-between gap-4 rounded-xl border border-white/5 bg-background/60 px-4 py-2 shadow-lg shadow-black/20 backdrop-blur-md">
+        <div className="min-w-0">
+          <h2 className="truncate text-lg font-bold tracking-tight text-foreground sm:text-xl">
             {title}
           </h2>
           {subtitle && (
-            <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">{subtitle}</p>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground sm:text-sm">{subtitle}</p>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {seeAllLabel && onSeeAll && (
             <button
               onClick={onSeeAll}
-              className="opacity-0 transition-all duration-200 hover:text-primary group-hover/rail:opacity-100 group-hover/rail:translate-x-0 translate-x-1 inline-flex items-center gap-0.5 text-xs font-semibold text-primary"
+              className="translate-x-1 inline-flex items-center gap-0.5 text-xs font-semibold text-primary opacity-0 transition-all duration-200 hover:text-primary group-hover/rail:translate-x-0 group-hover/rail:opacity-100"
             >
               {seeAllLabel}
               <ChevronRight className="h-3 w-3" />
@@ -74,7 +74,7 @@ export function ContentRail({ title, subtitle, children, className, seeAllLabel,
               disabled={!canScrollLeft}
               className={cn(
                 "flex h-9 w-9 items-center justify-center rounded-full border border-border/60 bg-card/60 text-muted-foreground backdrop-blur transition-all",
-                canScrollLeft ? "opacity-60 hover:opacity-100 hover:bg-accent hover:border-primary/40 hover:text-primary" : "opacity-20 cursor-default"
+                canScrollLeft ? "opacity-60 hover:opacity-100 hover:bg-accent hover:border-primary/40 hover:text-primary" : "cursor-default opacity-20"
               )}
               aria-label="Scroll left"
             >
@@ -85,7 +85,7 @@ export function ContentRail({ title, subtitle, children, className, seeAllLabel,
               disabled={!canScrollRight}
               className={cn(
                 "flex h-9 w-9 items-center justify-center rounded-full border border-border/60 bg-card/60 text-muted-foreground backdrop-blur transition-all",
-                canScrollRight ? "opacity-60 hover:opacity-100 hover:bg-accent hover:border-primary/40 hover:text-primary" : "opacity-20 cursor-default"
+                canScrollRight ? "opacity-60 hover:opacity-100 hover:bg-accent hover:border-primary/40 hover:text-primary" : "cursor-default opacity-20"
               )}
               aria-label="Scroll right"
             >
@@ -97,7 +97,7 @@ export function ContentRail({ title, subtitle, children, className, seeAllLabel,
       <div className="relative">
         <div
           ref={scrollerRef}
-          className="no-scrollbar flex gap-3 overflow-x-auto scroll-smooth px-4 pb-4 sm:px-6 sm:gap-4 lg:px-8"
+          className="no-scrollbar flex gap-3 overflow-x-auto scroll-smooth px-1 pb-4 sm:gap-4"
         >
           {children}
         </div>

@@ -12,14 +12,13 @@ interface Shortcut {
 }
 
 /**
- * Global keyboard shortcuts for Corsair.
+ * Global keyboard shortcuts for Corsayer.
  *   g h  → Home
  *   g b  → Browse
  *   g s  → Search
  *   g w  → Watchlist
  *   g o  → Sources
  *   g d  → Debrid
- *   g x  → Security
  *   /    → Focus search
  *   Esc  → Go back / close
  *   ?    → Toggle shortcuts help
@@ -83,7 +82,6 @@ export function useKeyboardShortcuts() {
           w: "watchlist",
           o: "sources",
           d: "debrid",
-          x: "security",
           t: "settings",
         };
         const v = map[e.key.toLowerCase()];
@@ -112,7 +110,6 @@ export const SHORTCUTS_LIST: { keys: string; desc: string }[] = [
   { keys: "g w", desc: "Go to Watchlist" },
   { keys: "g o", desc: "Stream Sources" },
   { keys: "g d", desc: "Debrid Manager" },
-  { keys: "g x", desc: "Security Audit" },
   { keys: "g t", desc: "Settings" },
   { keys: "/", desc: "Focus Search" },
   { keys: "Esc", desc: "Back / Close" },

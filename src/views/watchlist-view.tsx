@@ -158,7 +158,7 @@ export function WatchlistView() {
     const lines = watchlist.map(
       (t) => `• ${t.title} (${t.year || "—"}) ★${t.voteAverage.toFixed(1)}`
     );
-    const text = `My Corsair Watchlist:\n${lines.join("\n")}`;
+    const text = `My Corsayer Watchlist:\n${lines.join("\n")}`;
     try {
       if (navigator.clipboard && window.isSecureContext) {
         await navigator.clipboard.writeText(text);
@@ -324,7 +324,7 @@ export function WatchlistView() {
       {continueWatching.length > 0 && (
         <div className="mt-12">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-xl font-bold">
+            <h2 className="flex items-center gap-2 text-lg font-bold sm:text-xl">
               <History className="h-5 w-5 text-primary" /> Continue Watching
             </h2>
             <button
@@ -339,7 +339,7 @@ export function WatchlistView() {
               <button
                 key={item.id}
                 onClick={() => openDetail(item.id)}
-                className="group flex items-center gap-3 rounded-xl border border-border/60 bg-card/40 p-3 text-left transition-colors hover:border-primary/40 hover:bg-accent"
+                className="group flex h-full items-center gap-3 rounded-xl border border-border/60 bg-card/40 p-3 text-left transition-colors hover:border-primary/40 hover:bg-accent"
               >
                 <div className="relative h-16 w-12 shrink-0 overflow-hidden rounded">
                   <SmartImage src={posterUrl(item.posterPath, "w200")} alt={item.title} className="h-full w-full object-cover" />

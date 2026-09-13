@@ -4,20 +4,20 @@ import path from "node:path";
 
 /**
  * Encryption layer for stored credentials (debrid API keys).
- * Uses AES-256-GCM. The app secret is read from CORSAIR_SECRET env; if missing we
+ * Uses AES-256-GCM. The app secret is read from CORSAYER_SECRET env; if missing we
  * derive a stable per-install secret from a persisted random value (dev fallback).
- * NOTE: In production you MUST set CORSAIR_SECRET.
+ * NOTE: In production you MUST set CORSAYER_SECRET.
  */
 
 const ALGO = "aes-256-gcm";
 const IV_LEN = 12;
 
 function getSecret(): string {
-  const env = process.env.CORSAIR_SECRET;
+  const env = process.env.CORSAYER_SECRET;
   if (env && env.length >= 16) return env;
   // Dev fallback — derive from a persisted install id so encrypted values remain
   // decryptable across restarts in the sandbox.
-  const idFile = path.join(process.cwd(), ".corsair-install-id");
+  const idFile = path.join(process.cwd(), ".corsayer-install-id");
   let id: string;
   try {
     id = fs.readFileSync(idFile, "utf8").trim();
@@ -29,7 +29,7 @@ function getSecret(): string {
       /* ignore */
     }
   }
-  return crypto.createHash("sha256").update("corsair:" + id).digest("hex");
+  return crypto.createHash("sha256").update("corsayer:" + id).digest("hex");
 }
 
 function key(): Buffer {
@@ -124,9 +124,15 @@ export function isAllowedHost(hostname: string): boolean {
   if (BLOCKED_HOST_FRAGMENTS.some((f) => host === f || host.endsWith("." + f))) return false;
   // Block obvious private IP ranges
   if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
-    const [a] = host.split(".").map(Number);
-    if (a === 10 || a === 127 || a === 0 || (a === 172 && true) || a === 192) {
-      // 172.16/12 and 192.168/16 — be conservative and block all 172/192 IPs
+    const [a, b] = host.split(".").map(Number);
+    if (
+      a === 10 ||                          // 10.0.0.0/8
+      a === 127 ||                         // 127.0.0.0/8 (loopback)
+      a === 0 ||                           // 0.0.0.0/8
+      (a === 172 && b >= 16 && b <= 31) || // 172.16.0.0/12  (allows public 172.64.x Cloudflare)
+      (a === 192 && b === 168) ||          // 192.168.0.0/16
+      (a === 169 && b === 254)             // 169.254.0.0/16 (link-local / cloud metadata)
+    ) {
       return false;
     }
   }
@@ -174,14 +180,4 @@ export function rateLimit(
   }
   b.tokens -= 1;
   buckets.set(key, b);
-  return { ok: true, remaining: Math.floor(b.tokens) };
-}
-
-/** Sanitize a free-text query for safe usage (TMDB/search). */
-export function sanitizeQuery(q: string, max = 80): string {
-  return q
-    .replace(/[\u0000-\u001f\u007f]/g, "")
-    .replace(/[<>]/g, "")
-    .trim()
-    .slice(0, max);
-}
+  retur

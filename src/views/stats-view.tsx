@@ -267,7 +267,7 @@ export function StatsView() {
   const recentSearches = useApp((s) => s.recentSearches);
 
   // ── Demo data seeding ───────────────────────────────────────────────────
-  // On first visit (no watch history AND the `corsair-stats-seeded` flag is
+  // On first visit (no watch history AND the `corsayer-stats-seeded` flag is
   // not set in localStorage), populate the store with a realistic demo watch
   // history so the Stats view doesn't look empty. The flag makes it
   // idempotent — subsequent visits / re-renders are no-ops.
@@ -500,7 +500,7 @@ function OverviewKPIs({
           <div
             key={c.label}
             className={cn(
-              "relative overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-primary/8 via-card to-card p-5 shadow-sm",
+              "relative flex h-full flex-col overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-primary/8 via-card to-card p-5 shadow-sm",
               "transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[0_0_20px_oklch(0.83_0.14_95/15%)]"
             )}
           >
@@ -1151,7 +1151,7 @@ function WatchlistVsWatched({
       ) : (
         <div>
           <div className="grid grid-cols-2 gap-4">
-            <div className="rounded-xl border border-border/40 bg-background/40 p-4 text-center">
+            <div className="flex h-full flex-col rounded-xl border border-border/40 bg-background/40 p-4 text-center">
               <div className="text-3xl font-extrabold tabular-nums text-foreground">
                 <CountUp value={watchlist.length} />
               </div>
@@ -1159,7 +1159,7 @@ function WatchlistVsWatched({
                 In Watchlist
               </div>
             </div>
-            <div className="rounded-xl border border-primary/30 bg-primary/8 p-4 text-center">
+            <div className="flex h-full flex-col rounded-xl border border-primary/30 bg-primary/8 p-4 text-center">
               <div className="text-3xl font-extrabold tabular-nums text-primary">
                 <CountUp value={watchedFromList} />
               </div>
@@ -1280,7 +1280,7 @@ function DiscoveryStats({
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* Most searched queries */}
-        <div className="rounded-xl border border-border/40 bg-background/40 p-4">
+        <div className="flex h-full flex-col rounded-xl border border-border/40 bg-background/40 p-4">
           <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
             <Search className="h-3.5 w-3.5 text-primary" />
             Recent Searches
@@ -1314,7 +1314,7 @@ function DiscoveryStats({
         </div>
 
         {/* Favorite type */}
-        <div className="rounded-xl border border-border/40 bg-background/40 p-4">
+        <div className="flex h-full flex-col rounded-xl border border-border/40 bg-background/40 p-4">
           <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
             <FavIcon className="h-3.5 w-3.5 text-primary" />
             Favorite Type
@@ -1350,7 +1350,7 @@ function DiscoveryStats({
         </div>
 
         {/* Total time invested */}
-        <div className="rounded-xl border border-border/40 bg-background/40 p-4">
+        <div className="flex h-full flex-col rounded-xl border border-border/40 bg-background/40 p-4">
           <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
             <Clock className="h-3.5 w-3.5 text-primary" />
             Total Time Invested
@@ -1596,7 +1596,7 @@ function Insights({
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.05 + i * 0.07, type: "spring", stiffness: 200, damping: 24 }}
-              className="stats-insight-card group relative overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-card/80 via-card/60 to-background/40 p-5 transition-all duration-200 hover:border-primary/30 hover:shadow-[0_0_24px_oklch(0.83_0.14_95/10%)]"
+              className="stats-insight-card group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-card/80 via-card/60 to-background/40 p-5 transition-all duration-200 hover:border-primary/30 hover:shadow-[0_0_24px_oklch(0.83_0.14_95/10%)]"
             >
               {/* ambient gold glow on hover */}
               <div
@@ -1988,7 +1988,7 @@ function EmptyStats() {
           Your stats dashboard awaits
         </p>
         <p className="mt-2 text-sm text-muted-foreground">
-          Watch a movie, bookmark a show, or search for something new — your statistics will come to life as you explore. The more you use Corsair, the richer your insights become.
+          Watch a movie, bookmark a show, or search for something new — your statistics will come to life as you explore. The more you use Corsayer, the richer your insights become.
         </p>
       </div>
       <div className="flex flex-wrap items-center justify-center gap-3">

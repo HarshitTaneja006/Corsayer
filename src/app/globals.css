@@ -44,7 +44,7 @@
 }
 
 /*
-  Corsair Design System
+  Corsayer Design System
   Inspired by gmicloud.ai console (dark, olive-gold accent, technical mood)
   + Behance streaming concept (cinematic, full-bleed imagery).
   Default = dark cinematic. Light mode available via .light class.
@@ -137,6 +137,29 @@
   --sidebar-ring: oklch(0.68 0.15 90 / 50%);
 }
 
+:root {
+  /* ─── Corsayer design tokens (Task 21-a) ──────────────────────────────────
+     Exposed as CSS custom properties so any view can opt into the same
+     spacing / typography scale without hardcoding Tailwind classes. */
+  --space-page-x: 1rem;     /* px-4 — base horizontal page gutter */
+  --space-page-x-sm: 1.5rem;/* sm:px-6 */
+  --space-page-x-lg: 2rem;  /* lg:px-8 */
+  --space-page-y: 2rem;     /* py-8 — top + bottom page breathing room */
+  --space-section: 3rem;    /* space-y-12 — between major page sections */
+
+  /* Modular type scale (1.2 ratio) — view titles, section headers, body */
+  --text-display: 1.875rem;  /* sm:text-3xl — view h1 */
+  --text-h1: 1.5rem;         /* text-2xl    — view h1 base */
+  --text-h2: 1.25rem;        /* text-xl     — section header */
+  --text-h3: 1rem;           /* text-base   — card header */
+  --text-h4: 0.875rem;       /* text-sm     — sub-card header */
+  --text-label: 0.75rem;     /* text-xs     — uppercase labels */
+  --text-micro: 0.6875rem;   /* text-[11px] — captions */
+
+  --radius-card: 1rem;       /* rounded-2xl — large cards */
+  --radius-pill: 0.75rem;    /* rounded-xl  — medium cards / pills */
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -148,6 +171,24 @@
     @apply bg-background text-foreground;
     font-feature-settings: "ss01", "cv01", "cv03";
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    /* Cinematic ambient vignette — two soft radial gradients anchored to the
+       top-center and bottom-right of the viewport. Subtle enough that it
+       reads as depth rather than a colored background, and the olive-gold
+       tint matches the primary accent. Fixed so it doesn't scroll. */
+    background-image:
+      radial-gradient(ellipse 80% 60% at 50% -10%, oklch(0.83 0.14 95 / 3%) 0%, transparent 65%),
+      radial-gradient(ellipse 60% 50% at 100% 100%, oklch(0.83 0.14 95 / 2%) 0%, transparent 60%);
+    background-attachment: fixed;
+  }
+  /* Headings inherit the foreground color + tracking by default so views
+     don't need to re-apply text-foreground on every <h1>/<h2>. Font size +
+     weight remain per-element (utility classes) because the app uses h1-h4
+     for everything from page titles to micro-labels. */
+  h1, h2, h3, h4, h5, h6 {
+    color: var(--foreground);
+    text-wrap: balance;
   }
   /* Cinematic scrollbar */
   ::-webkit-scrollbar {
@@ -432,6 +473,42 @@
   .detail-poster-wrap {
     transition: box-shadow 300ms ease-out, ring-color 300ms ease-out;
   }
+
+  /* ============ Task 21-a: Styling Consistency Pass ============ */
+  /* Reusable utility classes for view-level layout & polish. These encode the
+     design system so views can opt into a consistent look without restating
+     the same Tailwind class string on every page. */
+
+  /* Standard page gutter — equivalent to:
+     mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8
+     Compose with a max-w-* utility (e.g. max-w-5xl) to narrow the column. */
+  .page-shell {
+    @apply mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8;
+  }
+
+  /* Standard view h1 — equivalent to:
+     flex items-center gap-2 text-2xl font-extrabold tracking-tight sm:text-3xl
+     Apply on the <h1> element along with the page-icon (text-primary). */
+  .view-title {
+    @apply flex items-center gap-2 text-2xl font-extrabold tracking-tight sm:text-3xl;
+  }
+
+  /* Standard view subtitle — the muted-foreground line under each view h1. */
+  .view-subtitle {
+    @apply mt-1 text-sm text-muted-foreground;
+  }
+
+  /* Interactive card — adds the consistent gold-tinted hover border used
+     across the app. Apply on the outermost element of any clickable card. */
+  .interactive-card {
+    @apply transition-colors duration-200 hover:border-primary/30;
+  }
+
+  /* Section divider — thin gold-tinted top border + breathing room for
+     separating major page sections. Apply on the section's outer wrapper. */
+  .section-divider {
+    @apply mt-8 border-t border-border/40 pt-8;
+  }
 };
 
 @keyframes overlay-fade {
@@ -491,13 +568,13 @@
   70% { transform: translate(10px, -20px); opacity: 0.6; }
 }
 
-/* Corsair shimmer text animation — used by IframeLoader and branded elements */
-@keyframes corsair-shimmer {
+/* Corsayer shimmer text animation — used by IframeLoader and branded elements */
+@keyframes corsayer-shimmer {
   0% { background-position: -200% center; }
   100% { background-position: 200% center; }
 }
 
-.corsair-shimmer {
+.corsayer-shimmer {
   background: linear-gradient(
     90deg,
     rgba(255, 255, 255, 0.5) 0%,
@@ -510,7 +587,7 @@
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  animation: corsair-shimmer 3s linear infinite;
+  animation: corsayer-shimmer 3s linear infinite;
 }
 
 /* Framer-motion friendly focus ring */

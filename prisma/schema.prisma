@@ -1,4 +1,4 @@
-// Corsair — Prisma schema
+// Corsayer — Prisma schema
 // Self-hostable streaming console: debrid credentials, source config, history.
 
 generator client {

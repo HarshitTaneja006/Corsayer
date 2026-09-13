@@ -52,3 +52,21 @@ prompt
 server.log
 # Skills directory
 /skills/
+
+# ── Corsayer: secrets & local state (NEVER commit) ──
+db/*.db
+db/*.db-journal
+.corsayer-install-id
+.corsair-install-id
+
+# ── Corsayer: dev artifacts & agent tooling (not part of the app) ──
+worklog.md
+qa-*.png
+/screenshots/
+/download/
+/upload/
+/tool-results/
+/agent-ctx/
+/.zscripts/
+/.agents/
+skills-lock.json

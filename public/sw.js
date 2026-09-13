@@ -1,5 +1,5 @@
-/* Corsair service worker — minimal app-shell caching for offline use. */
-const CACHE = "corsair-v1";
+/* Corsayer service worker — minimal app-shell caching for offline use. */
+const CACHE = "corsayer-v1";
 const ASSETS = ["/", "/manifest.json", "/icon.svg"];
 
 self.addEventListener("install", (event) => {

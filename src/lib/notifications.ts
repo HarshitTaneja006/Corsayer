@@ -69,7 +69,7 @@ export function showNotification(
 export function notifyAlmostFinished(title: string): void {
   showNotification("Almost finished!", {
     body: `${title} is 90% complete`,
-    tag: "corsair-almost-finished",
+    tag: "corsayer-almost-finished",
   });
 }
 
@@ -81,9 +81,9 @@ export function notifyTest(): boolean {
   if (!notificationsSupported() || Notification.permission !== "granted") {
     return false;
   }
-  showNotification("Corsair test notification", {
+  showNotification("Corsayer test notification", {
     body: "Desktop notifications are working. You'll see alerts here when streams are ready.",
-    tag: "corsair-test",
+    tag: "corsayer-test",
   });
   return true;
 }

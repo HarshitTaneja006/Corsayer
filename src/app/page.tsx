@@ -10,7 +10,6 @@ import { WatchlistView } from "@/views/watchlist-view";
 import { SettingsView } from "@/views/settings-view";
 import { SourcesView } from "@/views/sources-view";
 import { DebridView } from "@/views/debrid-view";
-import { SecurityView } from "@/views/security-view";
 import { WatchPartyView } from "@/views/watchparty-view";
 import { StatsView } from "@/views/stats-view";
 import { useEffect } from "react";
@@ -41,8 +40,6 @@ export default function Home() {
         return <SourcesView />;
       case "debrid":
         return <DebridView />;
-      case "security":
-        return <SecurityView />;
       case "watchparty":
         return <WatchPartyView />;
       case "stats":

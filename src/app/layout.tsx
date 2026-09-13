@@ -16,11 +16,11 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Corsair — Self-Hosted Streaming Console",
+  title: "Corsayer — Self-Hosted Streaming Console",
   description:
-    "Corsair is a self-hostable, console-style streaming application. Aggregate embed providers, open-source scrapers, and your own debrid accounts in one cinematic interface.",
+    "Corsayer is a self-hostable, console-style streaming application. Aggregate embed providers, open-source scrapers, and your own debrid accounts in one cinematic interface.",
   keywords: [
-    "Corsair",
+    "Corsayer",
     "streaming",
     "debrid",
     "real-debrid",
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     "TMDB",
     "self-hosted",
   ],
-  authors: [{ name: "Corsair" }],
+  authors: [{ name: "Corsayer" }],
   manifest: "/manifest.json",
   icons: {
     icon: [
@@ -40,7 +40,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Corsair",
+    title: "Corsayer",
   },
 };
 
@@ -66,7 +66,7 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-        <meta name="apple-mobile-web-app-title" content="Corsair" />
+        <meta name="apple-mobile-web-app-title" content="Corsayer" />
       </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground`}

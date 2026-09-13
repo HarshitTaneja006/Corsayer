@@ -14,7 +14,7 @@ interface SmartImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
 
 /**
  * Image with graceful fallback. If the source fails to load (e.g. a TMDB path
- * is stale), it swaps to a branded gradient placeholder (Corsair film glyph).
+ * is stale), it swaps to a branded gradient placeholder (Corsayer film glyph).
  *
  * Loads with a subtle blur-up transition: starts as opacity-0 + blur(8px) +
  * scale(1.04), then transitions to opacity-1 + blur(0) + scale(1) over 320ms
@@ -47,7 +47,7 @@ export function SmartImage({
         aria-label={alt}
         role="img"
       >
-        {/* Branded Corsair film glyph (anchor + film) */}
+        {/* Branded Corsayer film glyph (anchor + film) */}
         <div className="flex flex-col items-center gap-1.5 opacity-50">
           <svg
             viewBox="0 0 24 24"
@@ -64,7 +64,7 @@ export function SmartImage({
             <circle cx="4.5" cy="8" r="0.6" fill="currentColor" />
           </svg>
           <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-primary/50">
-            Corsair
+            Corsayer
           </span>
         </div>
       </div>

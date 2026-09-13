@@ -1,10 +1,24 @@
 :81 {
-	@transform_port_query {
-		query XTransformPort=*
+	# Dynamic port proxy — RESTRICTED to known app ports (3000 app, 3003 watchparty).
+	# Previously proxied to localhost:{query.XTransformPort} for ANY port, an SSRF
+	# that let clients reach arbitrary local services (SSH, DBs, cloud metadata…).
+	@transform_3003 {
+		query XTransformPort=3003
+	}
+	handle @transform_3003 {
+		reverse_proxy localhost:3003 {
+			header_up Host {host}
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Real-IP {remote_host}
+		}
 	}
 
-	handle @transform_port_query {
-		reverse_proxy localhost:{query.XTransformPort} {
+	@transform_3000 {
+		query XTransformPort=3000
+	}
+	handle @transform_3000 {
+		reverse_proxy localhost:3000 {
 			header_up Host {host}
 			header_up X-Forwarded-For {remote_host}
 			header_up X-Forwarded-Proto {scheme}

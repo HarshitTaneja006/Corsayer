@@ -1,4 +1,4 @@
-// Core domain types for Corsair
+// Core domain types for Corsayer
 
 export type MediaType = "movie" | "tv";
 

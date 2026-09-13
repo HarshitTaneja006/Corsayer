@@ -35,7 +35,7 @@ async function safeFetch(url: string, init: RequestInit = {}, apiKey: string) {
   const rl = rateLimit(`debrid:${url}`, { capacity: 5, refillPerSec: 1 });
   if (!rl.ok) throw new Error("Rate limit exceeded for debrid API. Slow down.");
   const headers = new Headers(init.headers);
-  headers.set("User-Agent", "Corsair/1.0 (+self-hosted streaming console)");
+  headers.set("User-Agent", "Corsayer/1.0 (+self-hosted streaming console)");
   return fetch(url, {
     ...init,
     headers,
@@ -155,7 +155,7 @@ async function pmResolve(apiKey: string, hash: string): Promise<DebridResolvedSt
 // ───────────────────────── ALLDEBRID ─────────────────────────
 
 async function adTest(apiKey: string): Promise<DebridAccountInfo> {
-  const res = await safeFetch(`${AD_BASE}/user?agent=Corsair&apikey=${encodeURIComponent(apiKey)}`, {}, apiKey);
+  const res = await safeFetch(`${AD_BASE}/user?agent=Corsayer&apikey=${encodeURIComponent(apiKey)}`, {}, apiKey);
   if (!res.ok) throw new Error(`AllDebrid error ${res.status}`);
   const j = await res.json();
   const u = j.data?.user;
@@ -169,18 +169,18 @@ async function adTest(apiKey: string): Promise<DebridAccountInfo> {
 
 async function adResolve(apiKey: string, magnet: string): Promise<DebridResolvedStream> {
   const m = magnet.startsWith("magnet:") ? magnet : `magnet:?xt=urn:btih:${magnet}`;
-  const res = await safeFetch(`${AD_BASE}/magnet/upload?agent=Corsair&apikey=${encodeURIComponent(apiKey)}&magnets[]=${encodeURIComponent(m)}`, {}, apiKey);
+  const res = await safeFetch(`${AD_BASE}/magnet/upload?agent=Corsayer&apikey=${encodeURIComponent(apiKey)}&magnets[]=${encodeURIComponent(m)}`, {}, apiKey);
   if (!res.ok) throw new Error(`AllDebrid upload failed: ${res.status}`);
   const j = await res.json();
   const id = j.data?.magnets?.[0]?.id;
   if (!id) throw new Error("AllDebrid could not accept magnet.");
   // poll status
-  const statusRes = await safeFetch(`${AD_BASE}/magnet/status?agent=Corsair&apikey=${encodeURIComponent(apiKey)}&id=${id}`, {}, apiKey);
+  const statusRes = await safeFetch(`${AD_BASE}/magnet/status?agent=Corsayer&apikey=${encodeURIComponent(apiKey)}&id=${id}`, {}, apiKey);
   const sj = await statusRes.json();
   const mag = sj.data?.magnets?.[0];
   const link = mag?.links?.[0]?.link;
   if (!link) throw new Error("Not cached on AllDebrid yet. Upload triggered — retry shortly.");
-  const unRes = await safeFetch(`${AD_BASE}/link/unlock?agent=Corsair&apikey=${encodeURIComponent(apiKey)}&link=${encodeURIComponent(link)}`, {}, apiKey);
+  const unRes = await safeFetch(`${AD_BASE}/link/unlock?agent=Corsayer&apikey=${encodeURIComponent(apiKey)}&link=${encodeURIComponent(link)}`, {}, apiKey);
   const uj = await unRes.json();
   return {
     url: uj.data?.link,

@@ -22,7 +22,7 @@ export function Footer({ onShortcuts }: { onShortcuts?: () => void }) {
               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <Anchor className="h-3.5 w-3.5" />
               </div>
-              <span className="text-sm font-extrabold tracking-tight">Corsair</span>
+              <span className="text-sm font-extrabold tracking-tight">Corsayer</span>
               <span className="ml-1 inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary">
                 <Tag className="h-2.5 w-2.5" />
                 {APP_VERSION}
@@ -79,11 +79,6 @@ export function Footer({ onShortcuts }: { onShortcuts?: () => void }) {
                 </button>
               </li>
               <li>
-                <button onClick={() => setView("security")} className="flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-primary">
-                  <ShieldCheck className="h-3 w-3" /> Security Audit
-                </button>
-              </li>
-              <li>
                 <button onClick={() => setView("settings")} className="text-muted-foreground transition-colors hover:text-primary">
                   Settings
                 </button>
@@ -114,7 +109,7 @@ export function Footer({ onShortcuts }: { onShortcuts?: () => void }) {
 
         <div className="mt-6 flex flex-col items-center justify-between gap-3 border-t border-border/60 pt-4 sm:flex-row">
           <p className="text-[11px] text-muted-foreground">
-            © {new Date().getFullYear()} Corsair · For educational use only. Use with
+            © {new Date().getFullYear()} Corsayer · For educational use only. Use with
             content you have the rights to stream.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-4 text-[11px] text-muted-foreground">

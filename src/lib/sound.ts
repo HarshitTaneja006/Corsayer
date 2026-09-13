@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Corsair UI sound-effects library.
+ * Corsayer UI sound-effects library.
  *
  * Generates subtle "premium UI" cues using the WebAudio API — no audio files,
  * no network, no dependencies. Each `play*` function is a no-op when the
@@ -11,12 +11,12 @@
  * peaks are < 1.0, so effective amplitudes stay below 0.15 — designed to
  * feel like a tasteful haptic click, not an arcade beep.
  *
- * Enabled state is persisted to `localStorage["corsair-sound-enabled"]` and
+ * Enabled state is persisted to `localStorage["corsayer-sound-enabled"]` and
  * mirrored in a module-level flag so callers can read it synchronously
  * (no React state required).
  */
 
-const STORAGE_KEY = "corsair-sound-enabled";
+const STORAGE_KEY = "corsayer-sound-enabled";
 const MASTER_GAIN = 0.15;
 
 let ctx: AudioContext | null = null;

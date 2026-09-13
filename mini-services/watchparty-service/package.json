@@ -1,5 +1,5 @@
 {
-  "name": "corsair-watchparty-service",
+  "name": "corsayer-watchparty-service",
   "version": "1.0.0",
   "scripts": {
     "dev": "bun --hot index.ts"

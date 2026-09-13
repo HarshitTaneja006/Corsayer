@@ -2,7 +2,7 @@
 
 /**
  * ShortcutsCustomizer — a self-contained panel that lets users view and
- * customize Corsair's keyboard shortcuts.
+ * customize Corsayer's keyboard shortcuts.
  *
  * Renders a list of all customizable shortcuts (sourced from a stable
  * BINDINGS table that mirrors the existing `useKeyboardShortcuts` hook +
@@ -11,7 +11,7 @@
  * button. Clicking "Change" enters a "listening" mode where the next key
  * press (or 2-key chord within 1000ms) is captured as the new binding.
  *
- * Custom bindings are persisted to `localStorage["corsair-shortcut-bindings"]`
+ * Custom bindings are persisted to `localStorage["corsayer-shortcut-bindings"]`
  * as a JSON object: `{ [actionId]: "keyCombo" }`. The hook itself is NOT
  * modified — we just expose `getCustomBindings()` so a future hook upgrade
  * can read the overrides.
@@ -35,7 +35,6 @@ import {
   Users,
   Server,
   Cloud,
-  ShieldCheck,
   Settings as SettingsIcon,
   HelpCircle,
   CornerDownLeft,
@@ -106,7 +105,6 @@ const BINDINGS: ShortcutBinding[] = [
   { actionId: "go-watchparty", desc: "Go to Watch Party", defaultKeys: "g p", icon: Users,        category: "navigation" },
   { actionId: "go-sources",    desc: "Go to Sources",     defaultKeys: "g o", icon: Server,       category: "navigation" },
   { actionId: "go-debrid",     desc: "Go to Debrid",      defaultKeys: "g d", icon: Cloud,        category: "navigation" },
-  { actionId: "go-security",   desc: "Go to Security",    defaultKeys: "g x", icon: ShieldCheck,  category: "navigation" },
   { actionId: "go-settings",   desc: "Go to Settings",    defaultKeys: "g t", icon: SettingsIcon, category: "navigation" },
   // Global single-key shortcuts
   { actionId: "toggle-help",   desc: "Toggle keyboard help", defaultKeys: "?",      icon: HelpCircle,    category: "global" },
@@ -114,7 +112,7 @@ const BINDINGS: ShortcutBinding[] = [
   { actionId: "focus-search",  desc: "Focus search",         defaultKeys: "/",      icon: CornerDownLeft, category: "global" },
 ];
 
-const STORAGE_KEY = "corsair-shortcut-bindings";
+const STORAGE_KEY = "corsayer-shortcut-bindings";
 /** Window (ms) during which a second key press is captured as part of a chord. */
 const CHORD_WINDOW_MS = 1000;
 
@@ -542,7 +540,7 @@ export function ShortcutsCustomizer() {
             <AlertDialogDescription>
               This will clear all {Object.keys(custom).length} custom shortcut
               {Object.keys(custom).length === 1 ? "" : "s"} you&apos;ve set and
-              restore the original Corsair key bindings. This cannot be undone.
+              restore the original Corsayer key bindings. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

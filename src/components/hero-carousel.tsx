@@ -25,13 +25,21 @@ export function HeroCarousel({ titles }: HeroCarouselProps) {
 
   const ROTATION_MS = 7000;
 
-  // Mouse-move parallax handler
+  // Mouse-move parallax handler.
+  // NOTE: We must read `e.currentTarget.getBoundingClientRect()` synchronously
+  // here — React nullifies `currentTarget` after the event handler returns, so
+  // accessing it inside the requestAnimationFrame callback throws
+  // "Cannot read properties of null (reading 'getBoundingClientRect')".
+  // We capture both the rect and the clientY now, and only defer the state set.
   const handleMouseMove = React.useCallback((e: React.MouseEvent<HTMLElement>) => {
+    const target = e.currentTarget;
+    const clientY = e.clientY;
+    if (!target) return;
+    const rect = target.getBoundingClientRect();
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     rafRef.current = requestAnimationFrame(() => {
-      const rect = e.currentTarget.getBoundingClientRect();
       const centerY = rect.top + rect.height / 2;
-      const offset = ((e.clientY - centerY) / (rect.height / 2)) * -20;
+      const offset = ((clientY - centerY) / (rect.height / 2)) * -20;
       setParallaxY(Math.max(-20, Math.min(20, offset)));
     });
   }, []);

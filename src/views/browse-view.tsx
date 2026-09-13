@@ -369,7 +369,10 @@ export function BrowseView() {
         <>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
             {shown.map((t, i) => (
-              <PosterCard key={t.id} title={t} index={i} className="w-full" />
+              // `fill` makes the card track its grid-cell width at every
+              // breakpoint (w-full h-full, no shrink-0, no fixed dims) so
+              // cards never overflow or leave gaps on the right at sm+.
+              <PosterCard key={t.id} title={t} index={i} fill />
             ))}
           </div>
           {hasMore && (

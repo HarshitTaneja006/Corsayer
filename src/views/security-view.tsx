@@ -30,7 +30,7 @@ export function SecurityView() {
             <ShieldCheck className="h-6 w-6 text-primary" /> Security Audit
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Live posture snapshot of your Corsair install.
+            Live posture snapshot of your Corsayer install.
           </p>
         </div>
         <button
@@ -81,11 +81,11 @@ export function SecurityView() {
         <ul className="mt-3 space-y-2 text-xs text-muted-foreground">
           <li className="flex items-start gap-2">
             <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
-            <span>Set <code className="rounded bg-muted px-1.5 py-0.5 text-foreground">CORSAIR_SECRET</code> to a 32+ char random string in production.</span>
+            <span>Set <code className="rounded bg-muted px-1.5 py-0.5 text-foreground">CORSAYER_SECRET</code> to a 32+ char random string in production.</span>
           </li>
           <li className="flex items-start gap-2">
             <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
-            <span>Set <code className="rounded bg-muted px-1.5 py-0.5 text-foreground">CORSAIR_TMDB_KEY</code> to enable live metadata (key stays server-side).</span>
+            <span>Set <code className="rounded bg-muted px-1.5 py-0.5 text-foreground">CORSAYER_TMDB_KEY</code> to enable live metadata (key stays server-side).</span>
           </li>
           <li className="flex items-start gap-2">
             <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
@@ -93,7 +93,7 @@ export function SecurityView() {
           </li>
           <li className="flex items-start gap-2">
             <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
-            <span>Put Corsair behind a reverse proxy with HTTPS and rate limiting at the edge.</span>
+            <span>Put Corsayer behind a reverse proxy with HTTPS and rate limiting at the edge.</span>
           </li>
           <li className="flex items-start gap-2">
             <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
@@ -107,20 +107,20 @@ export function SecurityView() {
       </div>
 
       {/* Security Tips */}
-      <div className="mt-6">
+      <div className="mt-8">
         <h3 className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-muted-foreground">
           <ShieldCheck className="h-4 w-4 text-primary" /> Security Tips
         </h3>
         <div className="grid gap-3 sm:grid-cols-2">
           <TipCard
             icon={RefreshCcw}
-            title="Rotate your CORSAIR_SECRET periodically"
+            title="Rotate your CORSAYER_SECRET periodically"
             desc="Generate a fresh secret every few months. Re-encryption happens automatically on next start; old keys become unreadable."
           />
           <TipCard
             icon={KeyRound}
             title="Use a dedicated debrid API key"
-            desc="Create a separate API token for Corsair rather than reusing your main account key — easy to revoke without disrupting other apps."
+            desc="Create a separate API token for Corsayer rather than reusing your main account key — easy to revoke without disrupting other apps."
           />
           <TipCard
             icon={FileLock}
@@ -135,7 +135,7 @@ export function SecurityView() {
           <TipCard
             icon={Globe}
             title="Stream over HTTPS only"
-            desc="If you expose Corsair remotely, terminate TLS at your reverse proxy. Mixed-content warnings mean streams won't play on secure pages."
+            desc="If you expose Corsayer remotely, terminate TLS at your reverse proxy. Mixed-content warnings mean streams won't play on secure pages."
           />
           <TipCard
             icon={ShieldAlert}
@@ -155,7 +155,7 @@ function StatCard({ icon: Icon, label, value, tone }: { icon: any; label: string
     fail: "text-destructive bg-destructive/10",
   };
   return (
-    <div className="rounded-2xl border border-border/60 bg-card/40 p-6">
+    <div className="rounded-2xl border border-border/60 bg-card/40 p-6 transition-colors duration-200 hover:border-primary/30">
       <div className="flex items-center justify-between">
         <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{label}</span>
         <div className={cn("flex h-9 w-9 items-center justify-center rounded-lg", colors[tone])}>

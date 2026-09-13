@@ -5,37 +5,21 @@ import { HeroCarousel } from "@/components/hero-carousel";
 import { ContentRail } from "@/components/content-rail";
 import { PosterCard } from "@/components/poster-card";
 import { RailPreviewCard } from "@/components/rail-preview-card";
-import { RAILS, HERO_TITLES, ALL_GENRES, CATALOG, similarTitles } from "@/lib/catalog";
+import { RAILS, HERO_TITLES, CATALOG, similarTitles } from "@/lib/catalog";
 import { useApp, useNav } from "@/lib/store";
 import { posterUrl } from "@/lib/catalog";
 import { SmartImage } from "@/components/smart-image";
-import { ChevronRight, Flame, Compass, Sparkles, Film, Star, Tv, Play, X, RefreshCw, ChevronLeft } from "lucide-react";
+import { ChevronRight, Flame, Sparkles, Play, X, RefreshCw, ChevronLeft } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { getRecommendations, type RecommendationResult } from "@/lib/recommendations";
 import { playClick } from "@/lib/sound";
-
-/** Relative time formatter for activity timeline. */
-function timeAgo(ts: number): string {
-  const diff = Date.now() - ts;
-  const sec = Math.floor(diff / 1000);
-  const min = Math.floor(sec / 60);
-  const hr = Math.floor(min / 60);
-  const day = Math.floor(hr / 24);
-  if (sec < 60) return "just now";
-  if (min < 60) return `${min}m ago`;
-  if (hr < 24) return `${hr}h ago`;
-  if (day === 1) return "yesterday";
-  if (day < 7) return `${day}d ago`;
-  return new Date(ts).toLocaleDateString();
-}
 
 export function HomeView() {
   const continueWatching = useApp((s) => s.continueWatching);
   const watchlist = useApp((s) => s.watchlist);
   const openDetail = useNav((s) => s.openDetail);
   const setView = useNav((s) => s.setView);
-  const setSearchQuery = useNav((s) => s.setSearchQuery);
 
   // Track whether the user has dismissed the persistent Resume Watching banner.
   // Persisted in sessionStorage so it doesn't re-appear on every route change
@@ -43,7 +27,7 @@ export function HomeView() {
   const [bannerDismissed, setBannerDismissed] = React.useState(false);
   React.useEffect(() => {
     try {
-      if (sessionStorage.getItem("corsair-resume-banner-dismissed") === "1") {
+      if (sessionStorage.getItem("corsayer-resume-banner-dismissed") === "1") {
         setBannerDismissed(true);
       }
     } catch {
@@ -53,13 +37,12 @@ export function HomeView() {
   const dismissBanner = React.useCallback(() => {
     setBannerDismissed(true);
     try {
-      sessionStorage.setItem("corsair-resume-banner-dismissed", "1");
+      sessionStorage.setItem("corsayer-resume-banner-dismissed", "1");
     } catch {
       /* no-op */
     }
   }, []);
 
-  const recentGenres = ALL_GENRES.slice(0, 8);
   const topRatedRail = RAILS.find((r) => r.id === "top-rated")!;
   const railsToShow = RAILS.filter((r) => r.id !== "top-rated");
 
@@ -94,10 +77,6 @@ export function HomeView() {
 
   // Resume-watching banner target — the most recently updated item.
   const resumeTarget = continueWatching[0] ?? null;
-
-  // Stats
-  const totalTitles = CATALOG.length;
-  const avgRating = (CATALOG.reduce((s, x) => s + x.voteAverage, 0) / CATALOG.length).toFixed(1);
 
   return (
     <div className="pb-10">
@@ -152,53 +131,6 @@ export function HomeView() {
           watchlist={watchlist.map((w) => ({ id: w.id }))}
           openDetail={openDetail}
         />
-
-        {/* Quick Stats Bar */}
-        <div className="px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="inline-flex h-9 items-center gap-2 rounded-full border border-border/60 bg-card/40 px-3 py-1.5 text-xs font-semibold text-muted-foreground backdrop-blur">
-              <Film className="h-3.5 w-3.5 text-primary" />
-              <span className="text-foreground">{totalTitles}</span> titles in catalog
-            </div>
-            <span aria-hidden="true" className="hidden h-5 w-px bg-border/60 sm:inline-block" />
-            <div className="inline-flex h-9 items-center gap-2 rounded-full border border-border/60 bg-card/40 px-3 py-1.5 text-xs font-semibold text-muted-foreground backdrop-blur">
-              <Star className="h-3.5 w-3.5 fill-primary text-primary" />
-              <span className="text-foreground">{avgRating}</span> avg rating
-            </div>
-            <span aria-hidden="true" className="hidden h-5 w-px bg-border/60 sm:inline-block" />
-            <div className="inline-flex h-9 items-center gap-2 rounded-full border border-border/60 bg-card/40 px-3 py-1.5 text-xs font-semibold text-muted-foreground backdrop-blur">
-              <Tv className="h-3.5 w-3.5 text-primary" />
-              Movies &amp; Series
-            </div>
-          </div>
-        </div>
-
-        {/* Genre quick-nav chips */}
-        <div className="px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="mr-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              <Compass className="h-3.5 w-3.5" /> Explore
-            </span>
-            {recentGenres.map((g, i) => (
-              <motion.button
-                key={g}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.03 }}
-                onClick={() => {
-                  setSearchQuery(g);
-                  setView("search");
-                }}
-                className="inline-flex h-8 items-center rounded-full border border-border/60 bg-card/60 px-3 text-xs font-semibold text-muted-foreground backdrop-blur transition-colors hover:border-primary hover:bg-primary/10 hover:text-primary"
-              >
-                {g}
-              </motion.button>
-            ))}
-          </div>
-        </div>
-
-        {/* Your Activity — recently watched timeline (above Continue Watching) */}
-        {continueWatching.length > 0 && <ActivityTimeline />}
 
         {/* Continue watching */}
         {continueWatching.length > 0 && (
@@ -283,7 +215,7 @@ export function HomeView() {
         ))}
 
         {/* CTA banner — debrid */}
-        <div className="mx-4 sm:mx-6 lg:px-8">
+        <div className="px-4 sm:px-6 lg:px-8">
           <DebridCTA setView={setView} />
         </div>
 
@@ -321,7 +253,7 @@ export function HomeView() {
  *   • The first 3 cards get a "For You" badge.
  *
  * Fallback: when watch history is empty, the engine still returns trending
- * catalog titles (with reason "Trending now on Corsair"). When the result set
+ * catalog titles (with reason "Trending now on Corsayer"). When the result set
  * is empty for any reason, the rail hides entirely (returns null).
  */
 function RecommendedForYouRail({
@@ -341,7 +273,7 @@ function RecommendedForYouRail({
 
   const recommendations = React.useMemo<RecommendationResult[]>(() => {
     // Empty history → fall back to top-rated catalog titles tagged as
-    // "Trending now on Corsair". The engine already does this internally,
+    // "Trending now on Corsayer". The engine already does this internally,
     // but we also guard here so the rail never renders empty when the catalog
     // has content.
     const results = getRecommendations(watchHistory, watchlist, { limit: 10 });
@@ -353,7 +285,7 @@ function RecommendedForYouRail({
       .slice(0, 10)
       .map((title) => ({
         title,
-        reason: "Trending now on Corsair",
+        reason: "Trending now on Corsayer",
         score: 45,
         source: "trending" as const,
       }));
@@ -406,21 +338,21 @@ function RecommendedForYouRail({
   return (
     <section className="group/rail relative">
       {/* Header row — mirrors ContentRail but with Sparkles icon + Refresh button */}
-      <div className="mb-3 flex items-end justify-between gap-4 rounded-xl border border-white/5 bg-background/60 px-4 py-2 shadow-lg shadow-black/20 backdrop-blur-md -mx-4 sm:-mx-6 lg:-mx-8">
-        <div className="flex items-start gap-2.5">
+      <div className="mb-3 flex items-end justify-between gap-4 rounded-xl border border-white/5 bg-background/60 px-4 py-2 shadow-lg shadow-black/20 backdrop-blur-md">
+        <div className="flex min-w-0 items-start gap-2.5">
           <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary ring-1 ring-primary/30">
             <Sparkles className="h-4 w-4" />
           </span>
-          <div>
-            <h2 className="text-lg font-bold tracking-tight text-foreground sm:text-xl">
+          <div className="min-w-0">
+            <h2 className="truncate text-lg font-bold tracking-tight text-foreground sm:text-xl">
               Recommended for You
             </h2>
-            <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
+            <p className="mt-0.5 truncate text-xs text-muted-foreground sm:text-sm">
               Personalized picks based on your watch history
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {/* Refresh button — bumps the memo key to recompute */}
           <button
             type="button"
@@ -475,7 +407,7 @@ function RecommendedForYouRail({
         <motion.div
           key={refreshKey}
           ref={scrollerRef}
-          className="no-scrollbar flex gap-3 overflow-x-auto scroll-smooth px-4 pb-4 sm:gap-4 sm:px-6 lg:px-8"
+          className="no-scrollbar flex gap-3 overflow-x-auto scroll-smooth px-1 pb-4 sm:gap-4"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.25 }}
@@ -596,80 +528,6 @@ function NewReleaseCard({ title, index }: { title: import("@/lib/types").Title; 
   return (
     <div className="shrink-0 w-36 sm:w-40">
       <PosterCard title={title} index={index} />
-    </div>
-  );
-}
-
-/**
- * ActivityTimeline — a horizontal scrollable strip of "recently watched"
- * activity cards. Each card shows a small poster thumbnail, the title (with
- * an episode/season or "Movie" subtitle), a relative timestamp, and a
- * progress bar. Clicking opens the detail page.
- */
-function ActivityTimeline() {
-  const continueWatching = useApp((s) => s.continueWatching);
-  const openDetail = useNav((s) => s.openDetail);
-  const items = continueWatching.slice(0, 8);
-  if (items.length === 0) return null;
-
-  return (
-    <div className="px-4 sm:px-6 lg:px-8">
-      <div className="mb-3 flex items-end justify-between gap-3">
-        <div>
-          <h2 className="flex items-center gap-2.5 text-xl font-bold text-foreground md:text-2xl">
-            <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full bg-primary shadow-[0_0_8px_oklch(0.83_0.14_95/60%)]" />
-            Your Activity
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground/80">
-            Pick up where you left off
-          </p>
-        </div>
-      </div>
-
-      <div className="no-scrollbar -mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
-        {items.map((item, i) => (
-          <motion.button
-            key={item.id}
-            initial={{ opacity: 0, x: 12 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: Math.min(i * 0.05, 0.4), duration: 0.35 }}
-            onClick={() => openDetail(item.id)}
-            className="group flex w-64 shrink-0 items-center gap-3 rounded-xl border border-border/60 bg-card/50 p-3 text-left backdrop-blur transition-all hover:border-primary/50 hover:bg-card hover:shadow-[0_0_0_1px_oklch(0.83_0.14_95/40%),0_4px_16px_oklch(0.83_0.14_95/15%)]"
-          >
-            {/* Small poster thumbnail (32x48) */}
-            <div className="relative h-12 w-8 shrink-0 overflow-hidden rounded-md bg-sidebar-border">
-              <SmartImage
-                src={posterUrl(item.posterPath, "w200")}
-                alt={item.title}
-                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110"
-              />
-            </div>
-
-            {/* Title + subtitle + progress */}
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-bold text-foreground">
-                {item.title}
-              </div>
-              <div className="mt-0.5 text-[11px] text-muted-foreground">
-                {item.type === "tv" && item.season
-                  ? `S${item.season}E${item.episode}`
-                  : "Movie"}
-                <span className="mx-1 text-muted-foreground/40">·</span>
-                <span className="text-primary/80">{timeAgo(item.updatedAt)}</span>
-              </div>
-              <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-sidebar-border">
-                <div
-                  className="h-full rounded-full bg-primary transition-all"
-                  style={{ width: `${item.progress}%` }}
-                />
-              </div>
-            </div>
-
-            {/* Slide-in arrow on hover */}
-            <ChevronRight className="h-4 w-4 shrink-0 -translate-x-2 text-primary opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100" />
-          </motion.button>
-        ))}
-      </div>
     </div>
   );
 }

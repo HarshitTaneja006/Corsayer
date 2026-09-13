@@ -21,14 +21,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     const stored = (typeof window !== "undefined" &&
-      (localStorage.getItem("corsair-theme") as Theme)) || "dark";
+      (localStorage.getItem("corsayer-theme") as Theme)) || "dark";
     setThemeState(stored);
     applyTheme(stored);
   }, []);
 
   const setTheme = React.useCallback((t: Theme) => {
     setThemeState(t);
-    localStorage.setItem("corsair-theme", t);
+    localStorage.setItem("corsayer-theme", t);
     applyTheme(t);
   }, []);
 

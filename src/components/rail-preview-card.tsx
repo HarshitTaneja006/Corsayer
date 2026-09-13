@@ -34,6 +34,14 @@ import { posterUrl } from "@/lib/catalog";
 import { useNav, useApp } from "@/lib/store";
 import { SmartImage } from "./smart-image";
 import { cn } from "@/lib/utils";
+// Shared badge + play-button class strings — guarantees this card renders
+// pixel-identical badges + play affordance to PosterCard when both appear
+// in the same rail. Single source of truth lives in poster-card.tsx.
+import {
+  CARD_BADGE_CLASSES,
+  PLAY_BUTTON_CLASSES,
+  PLAY_LABEL_CLASSES,
+} from "./poster-card";
 import {
   Tooltip,
   TooltipContent,
@@ -167,10 +175,25 @@ export function RailPreviewCard({
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
-      <button
-        type="button"
+      <div
+        role="button"
+        tabIndex={0}
         onClick={handlePosterClick}
-        className="block w-full text-left focus-visible:outline-none"
+        onKeyDown={(e) => {
+          // Keyboard accessibility for the clickable poster container.
+          // We can't use a real <button> here because the hover overlay
+          // contains nested <button>s (watchlist toggle), and HTML forbids
+          // <button>-inside-<button> (causes a React hydration error).
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            if (onClick) {
+              onClick();
+            } else {
+              openDetail(title.id);
+            }
+          }
+        }}
+        className="block w-full cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-xl"
         aria-label={`View ${title.title}`}
       >
         <div
@@ -192,38 +215,43 @@ export function RailPreviewCard({
           {/* Top-edge inner highlight for depth. */}
           <div className="pointer-events-none absolute inset-x-0 top-0 h-8 rounded-t-xl bg-gradient-to-b from-white/5 to-transparent" />
 
-          {/* Top-left badges: type + optional badge prop + "New" for 2024+ */}
+          {/* Top-left badges: type + optional badge prop + "New" for 2024+.
+              All three badge variants share CARD_BADGE_CLASSES so they line
+              up on the same baseline with identical height/padding/font
+              (VLM fix #4 — match PosterCard exactly). */}
           <div className="absolute left-2 top-2 flex flex-wrap gap-1.5">
-            <span className="inline-flex items-center rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white backdrop-blur">
+            <span className={CARD_BADGE_CLASSES.type}>
               {title.type === "tv" ? (
-                <Tv className="mr-1 h-3 w-3" />
+                <Tv className="h-3 w-3" />
               ) : (
-                <Film className="mr-1 h-3 w-3" />
+                <Film className="h-3 w-3" />
               )}
               {title.type === "tv" ? "Series" : "Film"}
             </span>
             {badge && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-primary px-2 py-1 text-[11px] font-extrabold uppercase tracking-wide text-primary-foreground shadow">
+              <span className={CARD_BADGE_CLASSES.accent}>
                 <span className="pulse-dot inline-block h-1 w-1 rounded-full bg-primary-foreground" />
                 {badge}
               </span>
             )}
             {!badge && Number(title.year) >= 2024 && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-primary px-2 py-1 text-[11px] font-extrabold uppercase tracking-wide text-primary-foreground shadow">
+              <span className={CARD_BADGE_CLASSES.accent}>
                 <span className="pulse-dot inline-block h-1 w-1 rounded-full bg-primary-foreground" />
                 New
               </span>
             )}
           </div>
 
-          {/* Top-right rating */}
-          <div className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] font-bold text-primary backdrop-blur transition-transform duration-300 group-hover:scale-110">
+          {/* Top-right rating — same height/padding/font as the type badge */}
+          <div className={cn(CARD_BADGE_CLASSES.rating, "absolute right-2 top-2 transition-transform duration-300 group-hover:scale-110")}>
             <Star className="h-3 w-3 fill-primary" />
             {title.voteAverage.toFixed(1)}
           </div>
 
           {/* Default-state quick hint: play affordance at the bottom.
-              Fades out when the full overlay appears. */}
+              Fades out when the full overlay appears. Uses the shared
+              PLAY_BUTTON_CLASSES + PLAY_LABEL_CLASSES so the play affordance
+              renders identically to PosterCard (VLM fix #2/#4). */}
           <div
             className={cn(
               "absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/80 via-black/20 to-transparent p-3 transition-opacity duration-200",
@@ -231,10 +259,10 @@ export function RailPreviewCard({
             )}
           >
             <div className="flex translate-y-0 items-center gap-2">
-              <span className="play-pulse inline-flex h-9 w-9 scale-75 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-100">
+              <span className={PLAY_BUTTON_CLASSES}>
                 <Play className="h-4 w-4 translate-x-0.5 fill-primary-foreground" />
               </span>
-              <span className="text-xs font-semibold text-white">Play</span>
+              <span className={PLAY_LABEL_CLASSES}>Play</span>
             </div>
           </div>
 
@@ -355,12 +383,15 @@ export function RailPreviewCard({
             )}
           </AnimatePresence>
         </div>
-      </button>
+      </div>
 
       {/* Title + year row below the poster — mirrors PosterCard layout
-          so this card slots into existing rails without visual disruption. */}
+          so this card slots into existing rails without visual disruption.
+          items-center keeps the watchlist "+" vertically aligned with the
+          single-line title (VLM fix #5). Year + reason share a single
+          line-clamp-1 line so the card never overflows its fixed width. */}
       <div className="mt-2 px-0.5 transition-transform duration-300 group-hover:-translate-y-0.5">
-        <div className="flex items-start justify-between gap-1">
+        <div className="flex items-center justify-between gap-1">
           <TooltipProvider delayDuration={200}>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -389,10 +420,10 @@ export function RailPreviewCard({
             )}
           </button>
         </div>
-        <p className="text-xs text-muted-foreground">
+        <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">
           {title.year}
           {reason && (
-            <span className="ml-1 truncate text-[10px] italic text-primary/70">
+            <span className="ml-1 text-[10px] italic text-primary/70">
               · {reason}
             </span>
           )}

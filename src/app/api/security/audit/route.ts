@@ -16,17 +16,17 @@ export async function GET() {
   checks.push({
     area: "Credential encryption at rest",
     status: "pass" as const,
-    detail: "Debrid API keys encrypted with AES-256-GCM via app secret (CORSAIR_SECRET or per-install key).",
+    detail: "Debrid API keys encrypted with AES-256-GCM via app secret (CORSAYER_SECRET or per-install key).",
   });
 
   // 2. App secret strength
-  const hasStrongSecret = !!(process.env.CORSAIR_SECRET && process.env.CORSAIR_SECRET.length >= 24);
+  const hasStrongSecret = !!(process.env.CORSAYER_SECRET && process.env.CORSAYER_SECRET.length >= 24);
   checks.push({
-    area: "CORSAIR_SECRET strength",
+    area: "CORSAYER_SECRET strength",
     status: hasStrongSecret ? ("pass" as const) : ("warn" as const),
     detail: hasStrongSecret
       ? "Custom app secret set (≥24 chars)."
-      : "No CORSAIR_SECRET env var — using a per-install derived key. Set CORSAIR_SECRET in production for portable encryption.",
+      : "No CORSAYER_SECRET env var — using a per-install derived key. Set CORSAYER_SECRET in production for portable encryption.",
   });
 
   // 3. SSRF guard
@@ -54,7 +54,7 @@ export async function GET() {
   checks.push({
     area: "iframe sandboxing",
     status: "pass" as const,
-    detail: "Embed iframes render with sandbox + referrerPolicy=no-referrer; never store cookies.",
+    detail: "Embed iframes run sandboxed (scripts/same-origin/forms/popups + top-navigation only on user gesture) with referrerPolicy=no-referrer; blanket top-navigation is withheld.",
   });
 
   // 7. Active debrid providers
@@ -74,13 +74,13 @@ export async function GET() {
   });
 
   // 8. TMDB key
-  const hasTmdb = !!process.env.CORSAIR_TMDB_KEY;
+  const hasTmdb = !!process.env.CORSAYER_TMDB_KEY;
   checks.push({
     area: "TMDB API key",
     status: hasTmdb ? ("pass" as const) : ("warn" as const),
     detail: hasTmdb
       ? "Live TMDB mode enabled (key server-side only)."
-      : "No TMDB key set — using the built-in demo catalog. Set CORSAIR_TMDB_KEY to fetch live metadata.",
+      : "No TMDB key set — using the built-in demo catalog. Set CORSAYER_TMDB_KEY to fetch live metadata.",
   });
 
   // 9. Source surface
@@ -108,8 +108,4 @@ export async function GET() {
     summary: {
       total: checks.length,
       pass: checks.filter((c) => c.status === "pass").length,
-      warn: checks.filter((c) => c.status === "warn").length,
-      fail: checks.filter((c) => c.status === "fail").length,
-    },
-  });
-}
+      warn: checks.filter((c) => c.status === "warn").

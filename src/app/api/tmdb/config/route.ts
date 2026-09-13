@@ -1,33 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 import { db } from "@/lib/db";
-import { encrypt, decrypt, rateLimit, maskApiKey } from "@/lib/security";
+import { decrypt, rateLimit, maskApiKey } from "@/lib/security";
 
 export const runtime = "nodejs";
 
 /**
- * Manage the runtime-configured TMDB API key (stored AES-256-GCM encrypted in
- * the AppSetting table under key "tmdb_api_key").
+ * Read-only TMDB API key status endpoint.
  *
- *   GET    /api/tmdb/config          → { configured: boolean, masked?: string }
- *   POST   /api/tmdb/config          → body { apiKey: string }
- *   DELETE /api/tmdb/config          → { ok: true }
+ *   GET    /api/tmdb/config          → { configured: boolean, masked?: string, source?: "env"|"database" }
+ *   POST   /api/tmdb/config          → 403 (disabled — env-only policy)
+ *   DELETE /api/tmdb/config          → 403 (disabled — env-only policy)
+ *
+ * The TMDB API key is configured exclusively by the server operator via the
+ * CORSAYER_TMDB_KEY (or TMDB_API_KEY) environment variable. End-users cannot
+ * set, view (except masked), or remove the key. A legacy database-stored key
+ * is still honoured by GET for backward compatibility, but can no longer be
+ * written through this API.
  *
  * Security:
- *   - zod-validated input.
- *   - API key is encrypted at rest with AES-256-GCM (lib/security.ts).
  *   - The raw key is NEVER returned by GET — only a masked preview.
- *   - Rate limited per IP per method.
+ *   - GET is rate limited per IP.
  */
 
 const SETTING_KEY = "tmdb_api_key";
-
-const postSchema = z.object({
-  apiKey: z
-    .string()
-    .min(10, "API key looks too short")
-    .max(128, "API key is too long"),
-});
 
 function clientIp(req: NextRequest): string {
   return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
@@ -50,7 +45,7 @@ export async function GET(req: NextRequest) {
       where: { key: SETTING_KEY },
     });
     const envKey =
-      process.env.CORSAIR_TMDB_KEY || process.env.TMDB_API_KEY || "";
+      process.env.CORSAYER_TMDB_KEY || process.env.TMDB_API_KEY || "";
     const hasEnv = envKey.length >= 8;
     const hasDb = !!row?.value;
     if (hasDb) {
@@ -77,71 +72,29 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// POST — store (or replace) the TMDB API key, encrypted at rest.
+// POST — DISABLED. The TMDB API key is configured exclusively by the server
+// operator via the CORSAYER_TMDB_KEY / TMDB_API_KEY environment variable.
+// End-users cannot set, replace, or remove the key through the UI or API. This
+// keeps the key fully server-side and prevents accidental leakage or
+// tampering. The route returns 403 so any stale client code surfaces a clear
+// error rather than silently succeeding.
 export async function POST(req: NextRequest) {
-  const rl = rateLimit(`tmdb-config:post:${clientIp(req)}`, {
-    capacity: 8,
-    refillPerSec: 0.2,
-  });
-  if (!rl.ok) {
-    return NextResponse.json(
-      { error: "Too many requests." },
-      { status: 429, headers: { "Retry-After": "5" } }
-    );
-  }
-  try {
-    const body = await req.json().catch(() => null);
-    const parsed = postSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: "Invalid input", issues: parsed.error.flatten() },
-        { status: 400 }
-      );
-    }
-    const apiKey = parsed.data.apiKey.trim();
-    if (apiKey.length < 10) {
-      return NextResponse.json(
-        { error: "API key is too short." },
-        { status: 400 }
-      );
-    }
-    await db.appSetting.upsert({
-      where: { key: SETTING_KEY },
-      create: { key: SETTING_KEY, value: encrypt(apiKey) },
-      update: { value: encrypt(apiKey) },
-    });
-    return NextResponse.json({ ok: true, masked: maskApiKey(apiKey) });
-  } catch {
-    return NextResponse.json(
-      { error: "Failed to save TMDB API key." },
-      { status: 500 }
-    );
-  }
+  return NextResponse.json(
+    {
+      error:
+        "TMDB API key is configured by the server operator via the CORSAYER_TMDB_KEY environment variable and cannot be set from the UI.",
+    },
+    { status: 403 }
+  );
 }
 
-// DELETE — remove the stored TMDB API key from the database.
+// DELETE — DISABLED for the same reason as POST (env-only policy).
 export async function DELETE(req: NextRequest) {
-  const rl = rateLimit(`tmdb-config:del:${clientIp(req)}`, {
-    capacity: 8,
-    refillPerSec: 0.2,
-  });
-  if (!rl.ok) {
-    return NextResponse.json(
-      { error: "Too many requests." },
-      { status: 429, headers: { "Retry-After": "5" } }
-    );
-  }
-  try {
-    try {
-      await db.appSetting.delete({ where: { key: SETTING_KEY } });
-    } catch {
-      // P2025 (not found) — treat as success (idempotent delete).
-    }
-    return NextResponse.json({ ok: true });
-  } catch {
-    return NextResponse.json(
-      { error: "Failed to remove TMDB API key." },
-      { status: 500 }
-    );
-  }
+  return NextResponse.json(
+    {
+      error:
+        "TMDB API key is managed via the server environment variable CORSAYER_TMDB_KEY and cannot be removed from the UI.",
+    },
+    { status: 403 }
+  );
 }

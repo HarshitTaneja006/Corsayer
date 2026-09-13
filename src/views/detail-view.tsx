@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import {
   ArrowLeft, ArrowRight, Play, Star, Plus, Check, Calendar, Clock, Film, Tv,
   Server, Shield, Loader2, Download, AlertCircle, ChevronDown,
-  Share2, Globe, Zap, X, SkipForward,
+  Share2, Globe, Zap, X, SkipForward, RotateCcw,
 } from "lucide-react";
 import { useNav, useApp } from "@/lib/store";
 import { getTitle, similarTitles, fansAlsoWatched, backdropUrl, posterUrl, profileUrl } from "@/lib/catalog";
@@ -42,6 +42,10 @@ export function DetailView() {
   // is actually playing. The 15s timeout overlay handles that case.
   const [iframeLoaded, setIframeLoaded] = React.useState(false);
   const [iframeTimeout, setIframeTimeout] = React.useState(false);
+  // Reload nonce — incrementing this forces the iframe to remount (reload the
+  // current source without switching providers). Useful when a stream stalls
+  // or the user wants to retry the same embed.
+  const [reloadNonce, setReloadNonce] = React.useState(0);
   // User dismissed the timeout overlay (clicks the small "x"). Reset on
   // source/title change.
   const [overlayDismissed, setOverlayDismissed] = React.useState(false);
@@ -132,18 +136,46 @@ export function DetailView() {
     lastProgressTickRef.current = 0;
   }, [sourceKey, season, episode]);
 
-  // Iframe timeout fallback (15s) — fires regardless of whether the iframe
-  // fired onLoad, because in restricted environments the embed provider
-  // returns a tiny error page that loads "successfully" but isn't real video.
+  // Iframe timeout fallback (15s) — ONLY fires when the iframe has NOT loaded.
+  // Once onLoad fires (iframeLoaded=true) the timeout is cancelled so we never
+  // show a false "Stream Unavailable" popup over a stream that is actually
+  // playing. In restricted environments the embed provider returns a tiny error
+  // page that loads "successfully" but isn't real video — onLoad still fires
+  // there, but the user can dismiss the overlay manually if they see no video.
   React.useEffect(() => {
     if (sourceKey === "native-hls") return;
     setIframeTimeout(false);
     setOverlayDismissed(false);
+    // Already loaded (e.g. rapid re-render) — no timeout needed.
+    if (iframeLoaded) return;
     const timer = setTimeout(() => {
-      setIframeTimeout(true);
+      // Double-check we still haven't loaded before showing the overlay.
+      setIframeTimeout((prev) => prev || !iframeLoaded);
     }, 15000);
     return () => clearTimeout(timer);
-  }, [sourceKey, season, episode, detailId]);
+  }, [sourceKey, season, episode, detailId, iframeLoaded]);
+
+  // Keyboard shortcut: "R" reloads the current iframe player (remounts it).
+  // Ignored when the user is typing in an input/textarea/select, and when the
+  // native HLS player is active (reload only applies to iframe sources).
+  React.useEffect(() => {
+    if (sourceKey === "native-hls") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "r" && e.key !== "R") return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      const tag = t?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || t?.isContentEditable) return;
+      e.preventDefault();
+      setIframeError(false);
+      setIframeLoaded(false);
+      setIframeTimeout(false);
+      setOverlayDismissed(false);
+      setReloadNonce((n) => n + 1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sourceKey]);
 
   // Fetch native stream when native source selected
   React.useEffect(() => {
@@ -700,15 +732,19 @@ export function DetailView() {
               </div>
             ) : embedUrl ? (
               <div className="relative aspect-video w-full bg-black">
-                {/* Iframe stays mounted underneath so it can keep loading; overlays sit on top */}
+                {/* Iframe stays mounted underneath so it can keep loading; overlays sit on top.
+                    The key includes reloadNonce so the “Reload” button can force a remount. */}
+                {/* Sandbox relaxed (popup-escape + top-nav only on user gesture) so embed
+                    providers stop nagging "Please Disable Sandbox"; blanket
+                    allow-top-navigation is withheld (silent-redirect vector). */}
                 <iframe
-                  key={embedUrl}
+                  key={`${embedUrl}#${reloadNonce}`}
                   src={embedUrl}
                   title={`${title.title} player`}
                   className="h-full w-full"
                   allowFullScreen
                   referrerPolicy="no-referrer"
-                  sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-popups"
+                  sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
                   allow="encrypted-media; autoplay"
                   onError={() => setIframeError(true)}
                   onLoad={() => {
@@ -725,7 +761,7 @@ export function DetailView() {
                   <span
                     className={cn(
                       "player-status-dot inline-block h-2 w-2 rounded-full",
-                      iframeError || (iframeTimeout && !overlayDismissed)
+                      iframeError || (iframeTimeout && !overlayDismissed && !iframeLoaded)
                         ? "bg-rose-500 text-rose-500"
                         : iframeLoaded
                           ? "bg-emerald-400 text-emerald-400"
@@ -733,13 +769,33 @@ export function DetailView() {
                     )}
                   />
                   <span className="text-[10px] font-semibold uppercase tracking-wide text-white/80">
-                    {iframeError || (iframeTimeout && !overlayDismissed)
+                    {iframeError || (iframeTimeout && !overlayDismissed && !iframeLoaded)
                       ? "Failed"
                       : iframeLoaded
                         ? "Loaded"
                         : "Loading"}
                   </span>
                 </div>
+
+                {/* Reload player button (top-left) — remounts the iframe to retry
+                    the current source without switching providers. Handy when a
+                    stream stalls mid-playback or the provider throttles. */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIframeError(false);
+                    setIframeLoaded(false);
+                    setIframeTimeout(false);
+                    setOverlayDismissed(false);
+                    setReloadNonce((n) => n + 1);
+                  }}
+                  title="Reload player (R)"
+                  aria-label="Reload player"
+                  className="absolute left-3 top-3 z-30 inline-flex h-8 items-center gap-1.5 rounded-full bg-black/60 px-3 text-[11px] font-bold uppercase tracking-wide text-white/90 backdrop-blur transition-colors hover:bg-black/80 hover:text-primary"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Reload
+                </button>
 
                 {/* Loading overlay (spinner) — only while waiting, before any error/timeout */}
                 {!iframeLoaded && !iframeError && !iframeTimeout && (
@@ -750,8 +806,9 @@ export function DetailView() {
                 )}
 
                 {/* Stream unavailable overlay (timeout OR error) — iframe stays underneath.
+                    Only shows when the iframe genuinely failed to load (never when playing).
                     User can dismiss with the "x" if they can see video playing (unrestricted env). */}
-                {(iframeTimeout || iframeError) && !overlayDismissed && (
+                {((iframeTimeout && !iframeLoaded) || iframeError) && !overlayDismissed && (
                   <StreamUnavailableOverlay
                     title={title}
                     reason={

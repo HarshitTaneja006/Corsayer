@@ -11,7 +11,7 @@ export const runtime = "nodejs";
  *   GET /api/tmdb?endpoint=search/movie&query=batman
  *
  * Behavior:
- *   - If no API key is configured (env CORSAIR_TMDB_KEY / TMDB_API_KEY, OR the
+ *   - If no API key is configured (env CORSAYER_TMDB_KEY / TMDB_API_KEY, OR the
  *     AppSetting row "tmdb_api_key"), returns `{ error, live: false }` with 200.
  *   - Otherwise proxies the request to https://api.themoviedb.org/3/{endpoint}
  *     with `api_key` appended, and returns TMDB's JSON response verbatim.
@@ -58,7 +58,7 @@ function clientIp(req: NextRequest): string {
  */
 async function getApiKey(): Promise<string | null> {
   const envKey =
-    process.env.CORSAIR_TMDB_KEY || process.env.TMDB_API_KEY || "";
+    process.env.CORSAYER_TMDB_KEY || process.env.TMDB_API_KEY || "";
   if (envKey && envKey.length >= 8) return envKey.trim();
   try {
     const row = await db.appSetting.findUnique({
@@ -159,7 +159,7 @@ export async function GET(req: NextRequest) {
   try {
     const upstream = await fetch(target, {
       method: "GET",
-      headers: { Accept: "application/json", "User-Agent": "Corsair/1.0" },
+      headers: { Accept: "application/json", "User-Agent": "Corsayer/1.0" },
       // We never send credentials/cookies upstream.
       cache: "no-store",
     });

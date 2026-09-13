@@ -77,7 +77,7 @@ async function probeHost(url: string): Promise<{ latencyMs: number; reachable: b
       method: "GET",
       signal: ctrl.signal,
       redirect: "follow",
-      headers: { "User-Agent": "Corsair/1.0 StreamProbe" },
+      headers: { "User-Agent": "Corsayer/1.0 StreamProbe" },
     });
     clearTimeout(timer);
     const latencyMs = Date.now() - start;

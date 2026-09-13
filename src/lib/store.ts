@@ -102,6 +102,10 @@ interface PersistState {
   clearTitleTags: (titleId: string) => void;
   /** Record that a server was used for a title (most-recent-first, max 3). */
   recordServerUsage: (titleId: string, serverKey: string) => void;
+  /** Desktop sidebar collapsed (icon-only) state. Persisted across sessions. */
+  sidebarCollapsed: boolean;
+  toggleSidebar: () => void;
+  setSidebarCollapsed: (collapsed: boolean) => void;
 }
 
 export const useNav = create<NavState>((set) => ({
@@ -146,6 +150,9 @@ export const useApp = create<PersistState>()(
       watchlistSort: "added",
       displayName: "Captain",
       memberSince: DEFAULT_MEMBER_SINCE,
+      sidebarCollapsed: false,
+      toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
+      setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
       toggleWatchlist: (t) =>
         set((s) => {
           const exists = s.watchlist.some((x) => x.id === t.id);
@@ -350,9 +357,9 @@ export const useApp = create<PersistState>()(
         }),
     }),
     {
-      name: "corsair-app",
+      name: "corsayer-app",
       storage: createJSONStorage(() => localStorage),
-      version: 4,
+      version: 5,
       // Avoid SSR/CSR hydration mismatches: keep default (empty) state on the
       // first client render, then rehydrate from localStorage after mount.
       skipHydration: true,
@@ -417,6 +424,11 @@ export const useApp = create<PersistState>()(
             typeof next.recentlyUsedServers !== "object"
           ) {
             next.recentlyUsedServers = {};
+          }
+        }
+        if (version < 5) {
+          if (typeof next.sidebarCollapsed !== "boolean") {
+            next.sidebarCollapsed = false;
           }
         }
         return next as PersistState;

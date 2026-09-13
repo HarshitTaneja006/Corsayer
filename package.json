@@ -1,9 +1,10 @@
 {
-  "name": "nextjs_tailwind_shadcn_ts",
+  "name": "corsayer",
   "version": "0.2.0",
   "private": true,
+  "description": "Self-hostable, console-style streaming front-end built with Next.js, Prisma, and Zustand.",
   "scripts": {
-    "dev": "next dev -p 3000 2>&1 | tee dev.log",
+    "dev": "next dev -p 3000 2>&1",
     "build": "next build && cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/",
     "start": "NODE_ENV=production bun .next/standalone/server.js 2>&1 | tee server.log",
     "lint": "eslint .",
@@ -78,7 +79,6 @@
     "tailwindcss-animate": "^1.0.7",
     "uuid": "^11.1.0",
     "vaul": "^1.1.2",
-    "z-ai-web-dev-sdk": "^0.0.18",
     "zod": "^4.0.2",
     "zustand": "^5.0.6"
   },

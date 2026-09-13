@@ -2,10 +2,24 @@ import { createServer } from "http";
 import { Server, Socket } from "socket.io";
 
 const httpServer = createServer();
+
+// CORS: restrict Socket.IO connections to configured origins (comma-separated
+// WATCHPARTY_ALLOWED_ORIGINS env, defaulting to the local dev app). Was origin:"*",
+// which let any website open a socket and join/disrupt watch parties.
+const ALLOWED_ORIGINS = (process.env.WATCHPARTY_ALLOWED_ORIGINS ?? "http://localhost:3000")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+// Input length caps — payloads arrive from arbitrary clients.
+const MAX_CODE_LEN = 12;
+const MAX_NAME_LEN = 40;
+const MAX_MSG_LEN = 500;
+
 const io = new Server(httpServer, {
   path: "/",
   cors: {
-    origin: "*",
+    origin: ALLOWED_ORIGINS,
     methods: ["GET", "POST"],
   },
   pingTimeout: 60000,
@@ -67,6 +81,7 @@ io.on("connection", (socket: Socket) => {
     (payload: { sessionCode: string; name: string }) => {
       const { sessionCode, name } = payload;
       if (!sessionCode || !name) return;
+      if (sessionCode.length > MAX_CODE_LEN || name.length > MAX_NAME_LEN) return;
 
       const room = getRoom(sessionCode);
 
@@ -190,6 +205,12 @@ io.on("connection", (socket: Socket) => {
     (payload: { sessionCode: string; name: string; text: string }) => {
       const { sessionCode, name, text } = payload;
       if (!sessionCode || !name || !text) return;
+      if (
+        sessionCode.length > MAX_CODE_LEN ||
+        name.length > MAX_NAME_LEN ||
+        text.length > MAX_MSG_LEN
+      )
+        return;
 
       const msg = {
         id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,

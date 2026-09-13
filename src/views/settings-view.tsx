@@ -3,9 +3,9 @@
 import * as React from "react";
 import {
   Settings, Palette, Database, Trash2, Sun, Moon, Info,
-  PlayCircle, Bell, Download, RotateCcw, HardDrive, User, Pencil, Check,
+  PlayCircle, Bell, Download, RotateCcw, HardDrive, Check,
   CloudUpload, Loader2, BellRing, BellOff, Send,
-  KeyRound, Zap, ExternalLink, Eye, EyeOff, ChevronDown,
+  KeyRound, Zap, ChevronDown,
   Search, X, Keyboard,
 } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
@@ -70,14 +70,13 @@ interface SectionMeta {
 }
 
 const SECTION_META: SectionMeta[] = [
-  { id: "profile", title: "Profile", keywords: ["Display Name", "Avatar", "Captain", "Member Since", "Local profile"] },
   { id: "appearance", title: "Appearance", keywords: ["Theme", "Dark", "Light", "Cinematic", "Compact Mode", "Card Density", "Olive-gold"] },
   { id: "playback", title: "Playback", keywords: ["Default Quality", "Autoplay Next Episode", "Subtitle Language", "Skip Intro", "Resolution", "4K", "1080p"] },
   { id: "notifications", title: "Notifications", keywords: ["Browser Notifications", "Stream Ready", "New Episode", "Alerts", "Desktop"] },
   { id: "data", title: "Your Data", keywords: ["Sync to Server", "Watchlist", "Continue Watching", "Export", "Import", "Storage", "localStorage", "Clear History"] },
-  { id: "tmdb", title: "TMDB Integration", keywords: ["API Key", "TMDB", "Live Mode", "Catalog", "Connection", "Test"] },
+  { id: "tmdb", title: "TMDB Integration", keywords: ["Live Mode", "Catalog", "Connection", "Test", "Status"] },
   { id: "shortcuts", title: "Keyboard Shortcuts", keywords: ["Keyboard", "Shortcuts", "Hotkeys", "Bindings", "Customize", "Navigate", "g h", "g b"] },
-  { id: "about", title: "About Corsair", keywords: ["Version", "Tech Stack", "Architecture", "Embed API", "Scraper", "Debrid"] },
+  { id: "about", title: "About Corsayer", keywords: ["Version", "Tech Stack", "Architecture", "Embed API", "Scraper", "Debrid"] },
 ];
 
 /** Returns true if a section matches the active search query. */
@@ -96,15 +95,8 @@ export function SettingsView() {
   const setSourcePref = useApp((s) => s.setSourcePref);
   const clearHistory = useApp((s) => s.clearHistory);
   const syncFromServer = useApp((s) => s.syncFromServer);
-  const displayName = useApp((s) => s.displayName);
-  const setDisplayName = useApp((s) => s.setDisplayName);
-  const memberSince = useApp((s) => s.memberSince);
 
-  // Local editing state for the display name.
-  const [editingName, setEditingName] = React.useState(false);
-  const [nameDraft, setNameDraft] = React.useState(displayName);
   const [syncing, setSyncing] = React.useState(false);
-  React.useEffect(() => setNameDraft(displayName), [displayName]);
 
   // ─── Settings search state ────────────────────────────────────────────
   const [search, setSearch] = React.useState("");
@@ -125,11 +117,6 @@ export function SettingsView() {
   const confirmReset = () => {
     if (!resetTarget) return;
     switch (resetTarget) {
-      case "profile":
-        setDisplayName("Captain");
-        setNameDraft("Captain");
-        toast.success("Profile reset — display name back to \"Captain\"");
-        break;
       case "appearance":
         setTheme("dark");
         toast.success("Appearance reset — theme back to Dark");
@@ -210,12 +197,6 @@ export function SettingsView() {
     return () => clearTimeout(t);
   }, [serialized]);
 
-  const saveName = () => {
-    setDisplayName(nameDraft);
-    setEditingName(false);
-    toast.success("Display name updated");
-  };
-
   const clearAll = () => {
     if (!confirm("Clear watch history? Watchlist is kept.")) return;
     clearHistory();
@@ -227,7 +208,7 @@ export function SettingsView() {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url; a.download = "corsair-data.json"; a.click();
+    a.href = url; a.download = "corsayer-data.json"; a.click();
     URL.revokeObjectURL(url);
     toast.success("Data exported");
   };
@@ -259,7 +240,7 @@ export function SettingsView() {
         }
         toast.success("Data imported successfully");
       } catch {
-        toast.error("Invalid JSON file. Make sure it's a Corsair export.");
+        toast.error("Invalid JSON file. Make sure it's a Corsayer export.");
       }
     };
     input.click();
@@ -323,24 +304,6 @@ export function SettingsView() {
     }
   }, [watchlist, continueWatching, sourcePrefs]);
 
-  // Profile avatar initials from display name.
-  const initials = React.useMemo(() => {
-    const parts = displayName.trim().split(/\s+/).filter(Boolean);
-    if (parts.length === 0) return "C";
-    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-  }, [displayName]);
-
-  const memberSinceLabel = React.useMemo(() => {
-    try {
-      return new Date(memberSince).toLocaleDateString(undefined, {
-        year: "numeric", month: "long", day: "numeric",
-      });
-    } catch {
-      return memberSince;
-    }
-  }, [memberSince]);
-
   // ─── "Modified" indicators (gold dot for non-default values) ──────────
   // theme default is "dark"
   const themeModified = theme !== "dark";
@@ -358,8 +321,6 @@ export function SettingsView() {
   const notifyNewEpisodeModified = !sourcePrefs.notifyNewEpisode;
   // syncToServer default is false → modified when true
   const syncToServerModified = !!sourcePrefs.syncToServer;
-  // displayName default is "Captain"
-  const displayNameModified = displayName !== "Captain";
 
   // Reusable header-action reset button. Sections without resettable prefs
   // (About, TMDB) pass `disabled` to render no button.
@@ -443,64 +404,6 @@ export function SettingsView() {
         </div>
       ) : (
         <>
-          {/* Profile */}
-          <SectionCollapsible
-            id="profile"
-            icon={<User className="size-5" />}
-            title="Profile"
-            description="Your local display name and identity"
-            defaultOpen
-            forceOpen={searchActive}
-            visible={isSectionVisible("profile")}
-            headerAction={renderResetButton("profile")}
-          >
-            <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
-              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary/80 to-primary/40 text-2xl font-extrabold text-primary-foreground shadow-lg shadow-primary/20 ring-2 ring-primary/30">
-                {initials}
-              </div>
-              <div className="min-w-0 flex-1 text-center sm:text-left">
-                {editingName ? (
-                  <div className="flex flex-col items-center gap-2 sm:flex-row sm:items-center">
-                    <input
-                      value={nameDraft}
-                      autoFocus
-                      onChange={(e) => setNameDraft(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") saveName();
-                        if (e.key === "Escape") { setEditingName(false); setNameDraft(displayName); }
-                      }}
-                      maxLength={32}
-                      className="h-10 w-full max-w-xs rounded-lg border border-border/60 bg-background px-3 text-base font-bold text-foreground focus:border-primary/50 focus:outline-none"
-                    />
-                    <div className="flex gap-2">
-                      <button onClick={saveName} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-bold text-primary-foreground hover:bg-primary/90">
-                        <Check className="h-4 w-4" /> Save
-                      </button>
-                      <button onClick={() => { setEditingName(false); setNameDraft(displayName); }} className="rounded-lg px-3 py-2 text-sm font-semibold text-muted-foreground hover:text-foreground">
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex items-center justify-center gap-2 sm:justify-start">
-                    <ModifiedDot show={displayNameModified} label="Display name differs from default" />
-                    <span className="text-xl font-extrabold text-foreground">{displayName}</span>
-                    <button
-                      onClick={() => setEditingName(true)}
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-primary"
-                      aria-label="Edit display name"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                )}
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Member since <span className="font-semibold text-foreground/80">{memberSinceLabel}</span> · Local profile (no account)
-                </p>
-              </div>
-            </div>
-          </SectionCollapsible>
-
           {/* Appearance */}
           <SectionCollapsible
             id="appearance"
@@ -513,7 +416,7 @@ export function SettingsView() {
             headerAction={renderResetButton("appearance")}
           >
             <p className="text-xs text-muted-foreground">
-              Choose how Corsair looks. The olive-gold accent is shared across both themes.
+              Choose how Corsayer looks. The olive-gold accent is shared across both themes.
             </p>
             <div className="mt-4 grid grid-cols-2 gap-4">
               <ThemeCard active={theme === "dark"} modified={themeModified} onClick={() => { setTheme("dark"); toast.success("Theme updated"); }} label="Dark" desc="Cinematic console" icon={Moon} />
@@ -527,7 +430,7 @@ export function SettingsView() {
 
             <div className="mt-4 rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs text-muted-foreground">
               <Info className="mr-1 inline h-3 w-3 text-primary" />
-              Corsair defaults to dark — the cinematic mode inspired by gmicloud.ai console.
+              Corsayer defaults to dark — the cinematic mode inspired by gmicloud.ai console.
             </div>
           </SectionCollapsible>
 
@@ -604,7 +507,7 @@ export function SettingsView() {
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {notifSupported
-                      ? "Corsair can show desktop alerts when streams are ready or new episodes are available."
+                      ? "Corsayer can show desktop alerts when streams are ready or new episodes are available."
                       : "This browser doesn't support desktop notifications."}
                   </p>
                 </div>
@@ -777,7 +680,7 @@ export function SettingsView() {
           <SectionCollapsible
             id="about"
             icon={<Info className="size-5" />}
-            title="About Corsair"
+            title="About Corsayer"
             description="Version, architecture, and tech stack"
             defaultOpen={false}
             forceOpen={searchActive}
@@ -791,12 +694,12 @@ export function SettingsView() {
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
                   </span>
-                  Corsair v1.4.0
+                  Corsayer v1.4.0
                 </span>
                 <span className="text-muted-foreground/70">— Round 7 Build</span>
               </div>
 
-              <p>Corsair is a self-hostable, console-style streaming application implementing a 3-branch architecture:</p>
+              <p>Corsayer is a self-hostable, console-style streaming application implementing a 3-branch architecture:</p>
               <ul className="ml-4 space-y-1">
                 <li>• <strong className="text-foreground">Embed API</strong> → iframe Player (vidlink, apiplayer, wfs, vidsrc, …)</li>
                 <li>• <strong className="text-foreground">OS Scraper</strong> → Native HLS Player (self-hosted, ad-free)</li>
@@ -984,12 +887,12 @@ function SelectWithChevron({
 
 function Stat({ label, value, icon: Icon }: { label: string; value: any; icon?: any }) {
   return (
-    <div className="rounded-xl border border-border/60 bg-background p-4">
+    <div className="flex h-full flex-col rounded-xl border border-border/60 bg-background p-4">
       <div className="flex items-center gap-1.5">
         <span className="text-2xl font-extrabold text-foreground">{value}</span>
         {Icon && <Icon className="h-4 w-4 text-muted-foreground" />}
       </div>
-      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="mt-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">{label}</div>
     </div>
   );
 }
@@ -1048,20 +951,17 @@ function CompactModePreview() {
 /* ─── TMDB Integration ─── */
 
 /**
- * Self-contained body that lets the user paste a TMDB API key (stored
- * AES-256-GCM encrypted in the AppSetting table), test the connection, and
- * remove the key. When a key is present, search & details use live TMDB data;
- * otherwise the built-in 38-title catalog is used.
+ * Read-only TMDB status panel. The TMDB API key is configured exclusively by
+ * the server operator via the CORSAYER_TMDB_KEY (or TMDB_API_KEY) environment
+ * variable — end-users cannot set, view, or remove it from the UI. This keeps
+ * the key fully server-side and prevents accidental leakage. The panel only
+ * reports whether live mode is active and offers a "Test Connection" button.
  */
 function TMDBIntegrationBody() {
   const [live, setLive] = React.useState<boolean | null>(null);
   const [masked, setMasked] = React.useState<string>("");
   const [source, setSource] = React.useState<string>("");
-  const [apiKeyInput, setApiKeyInput] = React.useState("");
-  const [showKey, setShowKey] = React.useState(false);
-  const [saving, setSaving] = React.useState(false);
   const [testing, setTesting] = React.useState(false);
-  const [removing, setRemoving] = React.useState(false);
 
   // Pull the current config (configured flag + masked preview) from the server.
   const refresh = React.useCallback(async () => {
@@ -1092,39 +992,6 @@ function TMDBIntegrationBody() {
     refresh();
   }, [refresh]);
 
-  const handleSave = async () => {
-    const key = apiKeyInput.trim();
-    if (key.length < 10) {
-      toast.error("API key looks too short (min 10 characters).");
-      return;
-    }
-    setSaving(true);
-    try {
-      const res = await fetch("/api/tmdb/config", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ apiKey: key }),
-      });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
-        toast.error(data.error || "Failed to save API key.");
-        return;
-      }
-      setApiKeyInput("");
-      setShowKey(false);
-      // Refresh the configured-status pill from /api/tmdb/config (GET). This
-      // reports whether a key is stored, independent of whether TMDB accepts
-      // it — that's the right semantic for the "Status:" pill.
-      await refresh();
-      // Also force a fresh live-mode probe so the Search view picks up the
-      // new key immediately (rather than serving the 5-min cached value).
-      await isLiveMode(true);
-      toast.success("TMDB API key saved. Click “Test Connection” to verify it works.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const handleTest = async () => {
     setTesting(true);
     try {
@@ -1132,35 +999,19 @@ function TMDBIntegrationBody() {
       const ok = await isLiveMode(true);
       if (ok) {
         toast.success("TMDB live mode is working. Search will use live data.");
+        refresh();
       } else {
-        toast.error("TMDB is not reachable. Check that your API key is valid.");
+        toast.error("TMDB is not reachable. Ask the server operator to verify CORSAYER_TMDB_KEY.");
       }
     } finally {
       setTesting(false);
     }
   };
 
-  const handleRemove = async () => {
-    if (!confirm("Remove the stored TMDB API key? Live mode will be disabled.")) return;
-    setRemoving(true);
-    try {
-      const res = await fetch("/api/tmdb/config", { method: "DELETE" });
-      if (!res.ok) {
-        toast.error("Failed to remove API key.");
-        return;
-      }
-      await refresh();
-      await isLiveMode(true);
-      toast.success("TMDB API key removed. Using built-in catalog.");
-    } finally {
-      setRemoving(false);
-    }
-  };
-
   return (
     <>
       {/* Live mode status pill */}
-      <div className="mb-4 flex items-center gap-2">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         <span className="text-xs font-semibold text-muted-foreground">Status:</span>
         <span
           className={cn(
@@ -1197,57 +1048,17 @@ function TMDBIntegrationBody() {
         )}
       </div>
 
-      <p className="text-xs text-muted-foreground">
-        When enabled, search and details use live TMDB data. Without a key, the
-        built-in 38-title catalog is used. Get a free API key at{" "}
-        <a
-          href="https://www.themoviedb.org/settings/api"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-0.5 font-semibold text-primary hover:underline"
-        >
-          themoviedb.org
-          <ExternalLink className="h-3 w-3" />
-        </a>.
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        When live mode is active, search and details pull real-time metadata from
+        TMDB. Without a key, the built-in catalog is used. Live metadata is
+        configured by the <strong className="text-foreground/80">server operator</strong>{" "}
+        — the API key is set via the{" "}
+        <code className="rounded bg-muted/60 px-1 py-0.5 text-[10px] font-mono text-foreground/80">CORSAYER_TMDB_KEY</code>{" "}
+        environment variable and is never exposed in the UI.
       </p>
 
-      {/* API key input row */}
-      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            type={showKey ? "text" : "password"}
-            value={apiKeyInput}
-            onChange={(e) => setApiKeyInput(e.target.value)}
-            placeholder="Paste your TMDB API key (v3 auth)…"
-            autoComplete="off"
-            spellCheck={false}
-            className="h-10 w-full rounded-lg border border-border/60 bg-background pl-9 pr-10 text-sm font-medium text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none"
-          />
-          <button
-            type="button"
-            onClick={() => setShowKey((v) => !v)}
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:text-foreground"
-            aria-label={showKey ? "Hide API key" : "Show API key"}
-          >
-            {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-          </button>
-        </div>
-        <button
-          onClick={handleSave}
-          disabled={saving || apiKeyInput.trim().length < 10}
-          className={cn(
-            "inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90",
-            (saving || apiKeyInput.trim().length < 10) && "cursor-not-allowed opacity-50"
-          )}
-        >
-          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-          Save Key
-        </button>
-      </div>
-
       {/* Action buttons */}
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap gap-2">
         <button
           onClick={handleTest}
           disabled={testing || live === null}
@@ -1260,24 +1071,20 @@ function TMDBIntegrationBody() {
           Test Connection
         </button>
         <button
-          onClick={handleRemove}
-          disabled={removing || !live}
-          className={cn(
-            "inline-flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-2 text-sm font-semibold text-destructive hover:bg-destructive/10",
-            (removing || !live) && "cursor-not-allowed opacity-50"
-          )}
+          onClick={refresh}
+          className="inline-flex items-center gap-2 rounded-lg border border-border/60 bg-card px-4 py-2 text-sm font-semibold hover:bg-accent"
         >
-          {removing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-          Remove Key
+          <RotateCcw className="h-4 w-4" />
+          Refresh Status
         </button>
       </div>
 
-      <div className="mt-3 rounded-md bg-primary/5 px-3 py-2 text-[11px] text-muted-foreground">
+      <div className="mt-3 rounded-md bg-primary/5 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
         <Info className="mr-1 inline h-3 w-3 text-primary" />
-        The key is stored AES-256-GCM encrypted in the local SQLite database and
-        is never returned in clear text. You can also set{" "}
-        <code className="rounded bg-muted/60 px-1 py-0.5 text-[10px] font-mono">CORSAIR_TMDB_KEY</code>{" "}
-        in the server environment to enable live mode without pasting a key here.
+        Operator setup: set{" "}
+        <code className="rounded bg-muted/60 px-1 py-0.5 text-[10px] font-mono">CORSAYER_TMDB_KEY</code>{" "}
+        in the server environment, then restart. The key stays server-side and is
+        used only for outbound TMDB API requests.
       </div>
     </>
   );

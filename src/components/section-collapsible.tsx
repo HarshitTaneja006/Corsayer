@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 interface SectionCollapsibleProps {
-  /** Unique key for localStorage persistence (`corsair-section-{id}`). */
+  /** Unique key for localStorage persistence (`corsayer-section-{id}`). */
   id: string;
   /** Icon rendered inside a gold circle in the header. */
   icon: React.ReactNode;
@@ -34,7 +34,7 @@ interface SectionCollapsibleProps {
   children: React.ReactNode;
 }
 
-const STORAGE_PREFIX = "corsair-section-";
+const STORAGE_PREFIX = "corsayer-section-";
 
 /**
  * Reusable collapsible section used throughout the Settings view.

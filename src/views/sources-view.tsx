@@ -251,7 +251,7 @@ export function SourcesView() {
 
       {/* Default + preferences */}
       <div className="mb-6 grid gap-4 sm:grid-cols-2">
-        <div className="rounded-2xl border border-border/60 bg-card/40 p-5">
+        <div className="rounded-2xl border border-border/60 bg-card/40 p-5 transition-colors duration-200 hover:border-primary/30">
           <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Default source</label>
           <select
             value={sourcePrefs.default}
@@ -263,7 +263,7 @@ export function SourcesView() {
             ))}
           </select>
         </div>
-        <div className="rounded-2xl border border-border/60 bg-card/40 p-5">
+        <div className="rounded-2xl border border-border/60 bg-card/40 p-5 transition-colors duration-200 hover:border-primary/30">
           <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Playback</label>
           <div className="mt-2 space-y-3">
             <ToggleRow
@@ -291,7 +291,7 @@ export function SourcesView() {
           <div>
             <p className="text-base font-bold text-foreground">No sources configured</p>
             <p className="mt-1 max-w-xs text-sm text-muted-foreground">
-              Add your first streaming source to start playing titles. Corsair supports embed APIs, native HLS, and debrid resolvers.
+              Add your first streaming source to start playing titles. Corsayer supports embed APIs, native HLS, and debrid resolvers.
             </p>
           </div>
           <button
@@ -362,7 +362,7 @@ export function SourcesView() {
         </h3>
         <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
           The <strong className="text-foreground">Native HLS</strong> source is the bulletproof route.
-          Instead of embedding a third-party web player, Corsair resolves a direct{" "}
+          Instead of embedding a third-party web player, Corsayer resolves a direct{" "}
           <code className="rounded bg-muted px-1 text-foreground">.m3u8</code> /{" "}
           <code className="rounded bg-muted px-1 text-foreground">.mp4</code> stream via your self-hosted
           scraper or debrid account. Because it&apos;s raw logic hosted on your own server, it can&apos;t be
@@ -485,8 +485,8 @@ function SourceRow({
 
       {/* Source name + badges + last-tested timestamp */}
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-bold text-foreground">{s.label}</span>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="truncate text-sm font-bold text-foreground">{s.label}</span>
           {s.resilient && (
             <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-400">Resilient</span>
           )}

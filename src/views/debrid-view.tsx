@@ -490,7 +490,7 @@ function ProviderCard({ provider, onChanged }: { provider: DebridProvider; onCha
 
   return (
     <div className={cn(
-      "rounded-2xl border bg-card/40 p-4 transition-colors",
+      "rounded-2xl border bg-card/40 p-4 transition-colors duration-200 hover:border-primary/30",
       provider.isActive ? "border-primary/40 ring-1 ring-primary/20" : "border-border/60"
     )}>
       <div className="flex items-start gap-3">
@@ -498,16 +498,16 @@ function ProviderCard({ provider, onChanged }: { provider: DebridProvider; onCha
           <Anchor className="h-6 w-6 text-foreground" />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="text-base font-bold text-foreground">{provider.label}</span>
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-base font-bold text-foreground">{provider.label}</span>
             {provider.isActive && (
-              <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-primary">Active</span>
+              <span className="shrink-0 rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-primary">Active</span>
             )}
           </div>
-          <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
-            <span>{meta.label}</span>
+          <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span className="truncate">{meta.label}</span>
             <span className="text-muted-foreground/40">·</span>
-            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground/80">{provider.apiKeyMasked}</code>
+            <code className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground/80">{provider.apiKeyMasked}</code>
           </div>
           {info && (
             <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
